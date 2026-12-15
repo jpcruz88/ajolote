@@ -85,6 +85,7 @@ const CSS = BASE_CSS + `
 header{margin:12px 16px 0}
 h1{margin:4px 0 6px;font-size:1.5rem;line-height:1.2;letter-spacing:-.01em;overflow-wrap:anywhere}
 .meta{margin:0;color:var(--suave);font-size:.95rem}
+.nota{margin:12px 0 4px;padding:10px 14px;border-radius:10px;background:var(--barra);color:var(--suave);font-size:.9rem}
 .contenido{margin:16px 12px 0;padding:8px 20px 20px;background:var(--sup);border-radius:12px;box-shadow:0 1px 2px rgba(11,20,26,.12)}
 h2{margin:20px 0 8px;padding-top:14px;border-top:1px solid var(--borde);font-size:1.25rem;line-height:1.3}
 .contenido>h2:first-child{margin-top:12px;padding-top:0;border-top:0}
@@ -130,7 +131,7 @@ table.tareas td[data-etiqueta="Pidió"]::after{content:" · "}
 
 
 // mensajes: cuántos mensajes se resumieron. Con 0 no hay resumen y se explica por qué.
-export function renderReporte({ chat, nombre, desde, hasta, markdown, resumen, mensajes, guardados, version, enlaceConversacion }) {
+export function renderReporte({ chat, nombre, desde, hasta, markdown, resumen, mensajes, guardados, version, enlaceConversacion, aviso }) {
   const titulo = escaparHtml(nombre || chat || 'Resumen');
   const periodo = escaparHtml(etiquetaPeriodo(desde, hasta));
   const resumenCuenta = resumen ? ` · ${resumen.tareas.length} ${resumen.tareas.length === 1 ? 'tarea' : 'tareas'} · ${resumen.temas.length} ${resumen.temas.length === 1 ? 'tema' : 'temas'} · ${resumen.personal.length} personal` : '';
@@ -165,6 +166,7 @@ ${cuenta ? `<p class="meta">${cuenta}</p>` : ''}
 ${acciones}
 </header>
 <main class="contenido${vacio ? ' sin-tarjeta' : ''}">
+${aviso ? `<p class="nota">${escaparHtml(aviso)}</p>` : ''}
 ${cuerpo}
 </main>
 ${pie}

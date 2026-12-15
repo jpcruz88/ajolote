@@ -275,11 +275,12 @@ export async function arrancar(env = process.env) {
   const nombres = Object.assign(async () => new Map([...(await nombresWhatsapp()), ...(await leerNombresInstagram(dir))]), { precalentar: nombresWhatsapp.precalentar });
   const nombrePara = async (chat) => (await listarChats().catch(() => [])).find((c) => c.jid === chat)?.nombre;
   const sincronizacion = crearSincronizacion({ archivo: join(dir, 'sincronizacion.json') });
+  const recuperar = crearRecuperacion({ almacen, vigilados, evolution });
   const manejar = crearRouter({
     webhook: crearManejador({ almacen, secreto: cfg.secreto, evolution, avisar: avisarEnMac, sincronizacion }),
     conversacion: crearConversacion({ almacen, vigilados, nombrePara, nombres, version: pkg.version, dirReportes }),
     medios: crearMedios({ almacen, convertir }),
-    recuperar: crearRecuperacion({ almacen, vigilados, evolution }),
+    recuperar,
     transcribir: crearTranscripcion({ almacen, vigilados, medios }),
     panel: crearPanel({
       almacen,
@@ -299,7 +300,7 @@ export async function arrancar(env = process.env) {
         }
       },
       generar: ({ chat, nombre, desde, hasta }) =>
-        generarReporte({ chat, nombre, desde, hasta, almacen, vigilados, medios, dirReportes, evolution, nombres }),
+        generarReporte({ chat, nombre, desde, hasta, almacen, vigilados, medios, dirReportes, evolution, nombres, recuperar }),
     }),
     dirReportes,
     hosts: [`127.0.0.1:${puerto}`, `localhost:${puerto}`, ...cfg.panelHosts],

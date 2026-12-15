@@ -6,17 +6,51 @@ import { renderReporte, guardarReporte, nuevoIdReporte } from './reporte.js';
 import pkg from '../package.json' with { type: 'json' };
 
 // `evolution` es opcional: si falta el archivo de un medio, se intenta bajarlo una vez.
-export async function generarReporte({ chat, nombre, desde, hasta, almacen, vigilados, medios, dirReportes, evolution, nombres }) {
+// Audios e imágenes del historial que se cargan solos al resumir, y el tiempo máximo para hacerlo: el panel llega
+// por un túnel que corta las peticiones largas, y WhatsApp se pide de uno en uno con pausa.
+const TOPE_RECUPERAR = 30;
+const PRESUPUESTO_MS = 45_000;
+const SIMULTANEOS = 4; // transcripciones a la vez
+const esMedio = (m) => m.tipo === 'audio' || m.tipo === 'imagen';
+
+// Pide a WhatsApp los archivos del historial que faltan, los más recientes primero. Los que no se logran
+// quedan sin archivo y el resumen los marca como no disponibles.
+async function cargarDelHistorial({ chat, mensajes, almacen, recuperar, tope, presupuestoMs }) {
+  const faltan = [];
+  for (const m of mensajes) {
+    if (esMedio(m) && m.sinMedio && m.medio && !(await almacen.localizarMedio({ mediaId: m.mediaId, mimetype: m.mimetype }))) faltan.push(m);
+  }
+  const inicio = Date.now();
+  let intentos = 0;
+  for (const m of faltan.reverse()) {
+    if (intentos >= tope || Date.now() - inicio >= presupuestoMs) break;
+    intentos++;
+    try { await recuperar({ cuerpo: { chat, id: m.id } }); } catch { /* sigue sin archivo */ }
+  }
+}
+
+// Cuántos audios e imágenes del historial siguen sin archivo tras intentar cargarlos.
+async function contarFaltantes(mensajes, almacen) {
+  let n = 0;
+  for (const m of mensajes) {
+    if (esMedio(m) && m.sinMedio && !(await almacen.localizarMedio({ mediaId: m.mediaId, mimetype: m.mimetype }))) n++;
+  }
+  return n;
+}
+
+export async function generarReporte({ chat, nombre, desde, hasta, almacen, vigilados, medios, dirReportes, evolution, nombres, recuperar, topeRecuperar = TOPE_RECUPERAR, presupuestoMs = PRESUPUESTO_MS }) {
   // Primero el rechazo: antes de leer mensajes o mandar nada a Gemini.
   if (!(await vigilados.esVigilado(chat))) throw new Error('chat no vigilado');
 
   const { apiKey, model, fetchFn } = medios;
   const mensajes = await almacen.leer({ chat, desde, hasta });
 
-  for (const m of mensajes) {
-    if (m.tipo !== 'audio' && m.tipo !== 'imagen') continue;
+  if (recuperar) await cargarDelHistorial({ chat, mensajes, almacen, recuperar, tope: topeRecuperar, presupuestoMs });
+
+  const procesarMensaje = async (m) => {
+    if (m.tipo !== 'audio' && m.tipo !== 'imagen') return;
     // Historial de WhatsApp: solo se transcribe si ya se recuperó el archivo.
-    if (m.sinMedio && !(await almacen.localizarMedio({ mediaId: m.mediaId, mimetype: m.mimetype }))) continue;
+    if (m.sinMedio && !(await almacen.localizarMedio({ mediaId: m.mediaId, mimetype: m.mimetype }))) return;
     try {
       const procesar = (ruta, mimetype) => procesarMedio({ tipo: m.tipo, ruta, mimetype, apiKey, model, fetchFn });
       const hallado = await almacen.localizarMedio({ mediaId: m.mediaId, mimetype: m.mimetype });
@@ -36,7 +70,16 @@ export async function generarReporte({ chat, nombre, desde, hasta, almacen, vigi
     } catch {
       m.textoMedia = 'no se pudo procesar';
     }
-  }
+  };
+  // Varias transcripciones a la vez: con decenas de audios, una por una no cabe en el tiempo que aguanta el túnel.
+  const pendientes = [...mensajes];
+  await Promise.all(Array.from({ length: SIMULTANEOS }, async () => {
+    for (let m = pendientes.shift(); m; m = pendientes.shift()) await procesarMensaje(m);
+  }));
+  const faltantes = recuperar ? await contarFaltantes(mensajes, almacen) : 0;
+  const aviso = faltantes > 0
+    ? `${faltantes} ${faltantes === 1 ? 'audio o imagen del historial no se incluye' : 'audios o imágenes del historial no se incluyen'} en el resumen. Al resumir se cargan solos hasta ${topeRecuperar}, los más recientes; para el resto ábrelos en la conversación y pulsa «Cargar».`
+    : '';
 
   // A Gemini le llegan nombres de personas, no números internos de WhatsApp.
   const mapaNombres = await Promise.resolve(nombres?.()).catch(() => undefined);
@@ -49,7 +92,7 @@ export async function generarReporte({ chat, nombre, desde, hasta, almacen, vigi
   }
   const id = nuevoIdReporte(); // se conoce antes de escribir para que la conversación pueda volver a este reporte
   const enlaceConversacion = `/conversacion?${new URLSearchParams({ chat, desde, hasta, reporte: id })}`;
-  const html = renderReporte({ chat, nombre, desde, hasta, ...(typeof salida === 'string' ? { markdown: salida } : { resumen: salida }), mensajes: mensajes.length, guardados, version: pkg.version, enlaceConversacion });
+  const html = renderReporte({ chat, nombre, desde, hasta, ...(typeof salida === 'string' ? { markdown: salida } : { resumen: salida }), mensajes: mensajes.length, guardados, version: pkg.version, enlaceConversacion, aviso });
   await guardarReporte({ dir: dirReportes, html, id });
   return { id, url: `/reportes/${id}` };
 }

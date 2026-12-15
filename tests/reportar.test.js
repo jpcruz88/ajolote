@@ -158,3 +158,80 @@ test('si Gemini devuelve el resumen estructurado, el reporte lo muestra en tabla
   assert.match(html, /Entregar 50 copias/);
   assert.match(html, /<strong>Imprenta<\/strong>/);
 });
+
+// ---------- medios del historial: se cargan solos al resumir, con tope ----------
+
+async function conHistorial(cuantos, { sinDatos = 0 } = {}) {
+  const e = await montar(true);
+  for (let i = 1; i <= cuantos + sinDatos; i++) {
+    await e.almacen.guardar({
+      id: `h${i}`, chat: CHAT, tipo: 'audio', texto: '', mediaId: `H${i}`, mimetype: 'audio/ogg', sinMedio: true,
+      ...(i <= cuantos ? { medio: { directPath: '/x' } } : {}),
+      fecha: new Date(Date.UTC(2026, 10, 9, 10, i)).toISOString(), propio: false,
+    });
+  }
+  const pedidos = [];
+  e.recuperar = async ({ cuerpo }) => {
+    pedidos.push(cuerpo.id);
+    await e.almacen.guardarMedio({ chat: CHAT, mediaId: cuerpo.id.toUpperCase(), mimetype: 'audio/ogg', buffer: Buffer.from('x') });
+    return { estado: 200, cuerpo: { ok: true } };
+  };
+  e.pedidos = pedidos;
+  return e;
+}
+const periodo = { desde: '2026-11-09T00:00:00Z', hasta: '2026-11-10T00:00:00Z' };
+async function generar(e, extra = {}) {
+  const fetchFn = fakeFetch();
+  const { id } = await generarReporte({
+    chat: CHAT, ...periodo, almacen: e.almacen, vigilados: e.vigilados, medios: { apiKey: 'k', fetchFn },
+    dirReportes: join(e.base, 'r'), recuperar: e.recuperar, ...extra,
+  });
+  return { fetchFn, html: await readFile(join(e.base, 'r', `${id}.html`), 'utf8') };
+}
+
+test('al resumir, los audios del historial se cargan de WhatsApp y se transcriben', async () => {
+  const e = await conHistorial(3);
+  const { fetchFn, html } = await generar(e);
+  assert.deepEqual(e.pedidos.sort(), ['h1', 'h2', 'h3']);
+  assert.equal(fetchFn.llamadas.filter((b) => b.includes('audio/ogg')).length, 3, 'cada audio recuperado se transcribe');
+  assert.doesNotMatch(html, /no se incluyen en el resumen/);
+});
+
+test('se cargan como mucho 30, los más recientes, y el reporte dice cuántos quedaron fuera', async () => {
+  const e = await conHistorial(35);
+  const { html } = await generar(e);
+  assert.equal(e.pedidos.length, 30);
+  assert.ok(e.pedidos.includes('h35') && !e.pedidos.includes('h5'), 'primero los más recientes');
+  assert.match(html, /5 audios o imágenes del historial no se incluyen en el resumen/);
+});
+
+test('el tope y el tiempo máximo se pueden ajustar; sin tiempo no se pide nada', async () => {
+  const e = await conHistorial(4);
+  const { html } = await generar(e, { presupuestoMs: 0 });
+  assert.equal(e.pedidos.length, 0);
+  assert.match(html, /4 audios o imágenes del historial no se incluyen en el resumen/);
+  const e2 = await conHistorial(4);
+  await generar(e2, { topeRecuperar: 2 });
+  assert.equal(e2.pedidos.length, 2);
+});
+
+test('si WhatsApp ya no tiene el audio, el reporte sale igual y lo avisa', async () => {
+  const e = await conHistorial(2);
+  e.recuperar = async () => ({ estado: 502, cuerpo: { error: 'ya no está' } });
+  const { html } = await generar(e);
+  assert.match(html, /2 audios o imágenes del historial no se incluyen en el resumen/);
+});
+
+test('lo que no trae datos para pedirse a WhatsApp no se intenta, pero sí se cuenta', async () => {
+  const e = await conHistorial(1, { sinDatos: 2 });
+  const { html } = await generar(e);
+  assert.deepEqual(e.pedidos, ['h1']);
+  assert.match(html, /2 audios o imágenes del historial no se incluyen en el resumen/);
+});
+
+test('sin función de recuperación, todo sigue como antes: sin llamadas a WhatsApp', async () => {
+  const e = await conHistorial(2);
+  const { fetchFn } = await generar(e, { recuperar: undefined });
+  assert.equal(e.pedidos.length, 0);
+  assert.equal(fetchFn.llamadas.filter((b) => b.includes('audio/ogg')).length, 0);
+});

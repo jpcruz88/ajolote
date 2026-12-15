@@ -319,7 +319,7 @@ const JS_CHAT = String.raw`
     boton.disabled = true;
     boton.dataset.cargando = 'true';
     boton.textContent = 'Generando…';
-    mensaje('', 'Transcribiendo audios y armando el resumen. Puede tardar hasta un minuto.');
+    mensaje('', 'Cargando y transcribiendo audios y armando el resumen. Puede tardar un par de minutos si hay audios por cargar.');
     try {
       const r = await post('/resumen', { chat: form.dataset.chat, desde: p.desde, hasta: p.hasta });
       const d = await r.json().catch(() => ({}));
