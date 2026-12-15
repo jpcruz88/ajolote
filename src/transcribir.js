@@ -1,6 +1,7 @@
 // Transcribe a petición un audio ya guardado de la conversación (botón "Transcribir"). El resultado queda
 // en caché junto al archivo (<archivo>.txt), así que cada audio se manda a Gemini una sola vez.
 import { procesarMedio } from './medios.js';
+import { TEXTO_AVISO } from './estado-gemini.js';
 
 export function crearTranscripcion({ almacen, vigilados, medios }) {
   const enCurso = new Map(); // el mismo audio pedido dos veces a la vez: una sola consulta
@@ -14,7 +15,7 @@ export function crearTranscripcion({ almacen, vigilados, medios }) {
       console.error('transcripción fallida', m.mediaId, motivo);
       // 429: Gemini rechaza por cuota o por el tope de gasto del proyecto; reintentar no sirve hasta que se suba.
       const error = /\b429\b/.test(motivo)
-        ? 'Gemini no acepta más peticiones: se alcanzó el límite de uso o el tope de gasto de su proyecto. Súbelo en Google AI Studio y vuelve a intentar.'
+        ? TEXTO_AVISO
         : 'No se pudo transcribir el audio. Inténtalo de nuevo en un momento.';
       return { estado: 502, cuerpo: { error } };
     }

@@ -528,13 +528,13 @@ ${lateral(chats, version, aviso, ahora, null, conVideo)}
 
 // c: { jid, nombre, esGrupo, total, primero, ultimo, hoy }  hoy: ¿hay mensajes de hoy?
 // chats: la misma lista de la pantalla inicial, para mostrarla a la izquierda.
-export function paginaChat(c, version, ahora = new Date(), chats = [], conVideo = false) {
+export function paginaChat(c, version, ahora = new Date(), chats = [], conVideo = false, aviso = '') {
   const nombre = escaparHtml(c.nombre);
   const meta = `${plural(c.total)}, ${escaparHtml(etiquetaRango(c.primero, c.ultimo))}`;
   const dia = diaLocal(c.ultimo);
   const sugerencia = c.hoy ? '' : `<p class="ultimo">Hoy no hay mensajes. El último fue ${escaparHtml(etiquetaReciente(c.ultimo, ahora))}. <button type="button" class="enlace" data-dia="${escaparHtml(dia)}">Usar ese día</button></p>`;
   const cuerpo = `<div class="app con-chat">
-${lateral(chats, version, '', ahora, c.jid, conVideo)}
+${lateral(chats, version, aviso, ahora, c.jid, conVideo)}
 <main class="detalle">
 <header class="det-barra"><a class="volver solo-movil" href="/" aria-label="Todos los chats">${ICONO_ATRAS}</a>
 <span class="avatar" aria-hidden="true">${c.esGrupo ? svg(ICONO_GRUPO) : escaparHtml(inicial(c.nombre))}</span>

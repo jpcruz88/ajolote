@@ -4,17 +4,20 @@ import { pagina, paginaChat, paginaVideo } from './panel-pagina.js';
 import { urlValida } from './video.js';
 import { inicioDelDia, finDelDia, diaLocal } from './fechas.js';
 import { escaparHtml } from './reporte.js';
+import { TEXTO_AVISO } from './estado-gemini.js';
 import pkg from '../package.json' with { type: 'json' };
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 const AVISO_DESCONECTADO = 'WhatsApp está desconectado: no se puede cargar la lista de contactos. Los chats guardados y sus reportes siguen disponibles.';
 export const AVISO_SESION_CERRADA = 'WhatsApp está desconectado: no llegan mensajes nuevos. En la Mac abre http://127.0.0.1:8080/manager y escanea el QR otra vez.';
+export const AVISO_GEMINI = TEXTO_AVISO;
+const es429 = (e) => /\b429\b/.test(String(e?.message));
 const SOLO_NUMERO = /^\d{6,}$/;
 const esNombre = (n) => typeof n === 'string' && n.trim() !== '' && !SOLO_NUMERO.test(n.trim());
 // Respaldo cuando Evolution no nombra el chat: el nombre con que escribe la otra persona (ver almacen.resumenChats).
 const nombreEnMensajes = (c) => (esNombre(c?.nombreEnMensajes) ? c.nombreEnMensajes : undefined);
 
-export function crearPanel({ almacen, evolution, nombres, generar, video, sincronizacion, ahora = () => new Date() }) {
+export function crearPanel({ almacen, evolution, nombres, generar, video, sincronizacion, estadoGemini, ahora = () => new Date() }) {
   let videoEnCurso = false;
   // jid -> nombre, de los contactos y grupos de Evolution y del mapa de nombres. Si Evolution no responde, ok=false.
   async function leerNombres() {
@@ -62,14 +65,16 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, sincro
     return chats;
   }
 
+  // Los avisos que se ven en todas las pantallas: el de WhatsApp y, si aplica, el de Gemini.
+  const avisos = (...extra) => [...extra, estadoGemini?.sinSaldo() ? AVISO_GEMINI : ''].filter(Boolean).join(' ');
+
   return async function manejar({ metodo, ruta, consulta = '', cuerpo }) {
     if (metodo === 'GET' && ruta === '/') {
       const { mapa, ok } = await leerNombres();
       const chats = await listaDeChats(mapa);
       // Evolution puede estar arriba con la sesión cerrada: la lista sale de su base y no avisa. Si el estado no se lee, no se avisa.
       const cerrada = (await evolution.estadoConexion?.().catch(() => 'open')) === 'close';
-      const aviso = cerrada ? AVISO_SESION_CERRADA : ok ? '' : AVISO_DESCONECTADO;
-      return { estado: 200, html: pagina(chats, pkg.version, aviso, ahora(), Boolean(video)) };
+      return { estado: 200, html: pagina(chats, pkg.version, avisos(cerrada ? AVISO_SESION_CERRADA : ok ? '' : AVISO_DESCONECTADO), ahora(), Boolean(video)) };
     }
 
     if (metodo === 'GET' && ruta === '/sincronizacion') {
@@ -84,7 +89,7 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, sincro
       const { mapa } = await leerNombres();
       const hoy = diaLocal(ahora().toISOString()) === diaLocal(c.ultimo);
       const chats = await listaDeChats(mapa);
-      return { estado: 200, html: paginaChat({ jid: c.chat, nombre: await nombreDe(c, mapa), esGrupo: c.esGrupo, total: c.total, primero: c.primero, ultimo: c.ultimo, hoy }, pkg.version, ahora(), chats, Boolean(video)) };
+      return { estado: 200, html: paginaChat({ jid: c.chat, nombre: await nombreDe(c, mapa), esGrupo: c.esGrupo, total: c.total, primero: c.primero, ultimo: c.ultimo, hoy }, pkg.version, ahora(), chats, Boolean(video), avisos()) };
     }
 
     if (video && metodo === 'GET' && ruta === '/video') {
@@ -100,7 +105,7 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, sincro
       try {
         return { estado: 200, cuerpo: { resumen: await video(url) } };
       } catch (e) {
-        return { estado: 502, cuerpo: { error: e.message } };
+        return { estado: 502, cuerpo: { error: es429(e) ? AVISO_GEMINI : e.message } };
       } finally {
         videoEnCurso = false;
       }
@@ -115,8 +120,13 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, sincro
       // El nombre sale de la lista en memoria; si Evolution no responde, el reporte sigue sin nombre.
       const { mapa } = await leerNombres();
       const nombre = (await almacen.formas(chat)).map((f) => mapa.get(f)).find(Boolean) ?? nombreEnMensajes(await encontrar(chat));
-      const { url } = await generar({ chat, nombre, desde: inicioDelDia(desde), hasta: finDelDia(hasta) });
-      return { estado: 200, cuerpo: { url } };
+      try {
+        const { url } = await generar({ chat, nombre, desde: inicioDelDia(desde), hasta: finDelDia(hasta) });
+        return { estado: 200, cuerpo: { url } };
+      } catch (e) {
+        if (es429(e)) return { estado: 502, cuerpo: { error: AVISO_GEMINI } };
+        throw e;
+      }
     }
 
     return { estado: 404, cuerpo: { error: 'no encontrado' } };

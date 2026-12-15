@@ -18,6 +18,7 @@ import { crearConversacion } from './conversacion.js';
 import { crearMedios } from './medios-http.js';
 import { crearRecuperacion } from './recuperar.js';
 import { crearTranscripcion } from './transcribir.js';
+import { crearEstadoGemini } from './estado-gemini.js';
 import { buscarFfmpeg, convertirAM4a } from './audio.js';
 import { generarReporte } from './reportar.js';
 import { leerConfig } from './config.js';
@@ -258,7 +259,8 @@ export async function arrancar(env = process.env) {
   const vigilados = new TodosLosChats();
   const almacen = new Almacen({ dir, vigilados });
   const dirReportes = join(dir, 'reportes');
-  const medios = { apiKey: cfg.geminiKey, model: cfg.geminiModel };
+  const estadoGemini = crearEstadoGemini({ avisar: avisarEnMac });
+  const medios = { apiKey: cfg.geminiKey, model: cfg.geminiModel, fetchFn: estadoGemini.envolver(fetch) };
   const evolution = crearClienteEvolution(cfg.evolution);
   // Listar contactos y grupos tarda ~10 s (Evolution consulta a WhatsApp): se guarda en memoria y se
   // renueva por detrás, para que el panel abra al instante.
@@ -281,13 +283,14 @@ export async function arrancar(env = process.env) {
       almacen,
       nombres,
       sincronizacion,
+      estadoGemini,
       evolution: { listarChats, estadoConexion: () => evolution.estadoConexion() },
       // Resumen de un video de Instagram: se baja a una carpeta temporal, se resume y se borra.
       video: async (url) => {
         const temporal = await mkdtemp(join(tmpdir(), 'resumen-video-'));
         try {
           const ruta = await descargarVideo({ url, cookie: cfg.instagram?.cookie, dir: temporal });
-          return await resumirVideo({ ruta, apiKey: cfg.geminiKey, model: cfg.geminiModel });
+          return await resumirVideo({ ruta, apiKey: cfg.geminiKey, model: cfg.geminiModel, fetchFn: medios.fetchFn });
         } finally {
           await rm(temporal, { recursive: true, force: true });
         }
