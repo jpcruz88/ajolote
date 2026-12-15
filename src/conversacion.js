@@ -55,6 +55,9 @@ h1{margin:0 0 2px;font-size:1.2rem;line-height:1.25;font-weight:650;overflow-wra
 audio{display:block;width:min(300px,100%);height:40px;margin:4px 0}
 .transcripcion{margin:4px 0 0;color:var(--suave);font-size:.9rem}
 .transcripcion strong{color:var(--texto)}
+.transcribir{min-height:36px;padding:0 16px;border:1px solid var(--acento);border-radius:999px;background:transparent;color:var(--acento);font:inherit;font-weight:650;cursor:pointer}
+.transcribir:hover:not(:disabled){background:var(--chip-bg)}
+.transcribir:disabled{opacity:.6;cursor:wait}
 .sin-medio{display:flex;align-items:center;gap:10px;margin:2px 0 4px;padding:10px 12px;background:var(--sup2);border-radius:8px;color:var(--suave)}
 .msg.propio .sin-medio{background:rgba(0,0,0,.08)}
 .sin-medio svg{flex:none;width:22px;height:22px}
@@ -101,6 +104,34 @@ const JS = String.raw`
     const filtrando = q !== '' || tipo !== 'todo';
     resultado.textContent = !filtrando ? '' : visibles === 0 ? 'Ningún mensaje coincide en esta página.' : visibles + ' de ' + mensajes.length + ' mensajes en esta página.';
   }
+  // "Transcribir": manda el audio guardado a Gemini y pone el texto en su lugar.
+  async function transcribir(fila, parrafo) {
+    const boton = parrafo.querySelector('button');
+    if (boton) { boton.disabled = true; boton.textContent = 'Transcribiendo…'; } else { parrafo.textContent = 'Transcribiendo…'; }
+    try {
+      const r = await fetch('/medios/transcribir', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ chat: document.getElementById('lista').dataset.chat, id: fila.dataset.msg }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || 'No se pudo transcribir.');
+      const fuerte = document.createElement('strong');
+      fuerte.textContent = 'Transcripción';
+      parrafo.replaceChildren(fuerte, ' ' + d.texto);
+      fila._k = undefined; // el buscador vuelve a leer el texto, ahora con la transcripción
+    } catch (err) {
+      parrafo.replaceChildren();
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'transcribir boton secundario'; b.textContent = 'Reintentar transcripción';
+      const aviso = document.createElement('span'); aviso.textContent = ' ' + err.message;
+      parrafo.append(b, aviso);
+    }
+  }
+  document.addEventListener('click', (e) => {
+    const boton = e.target.closest('button.transcribir');
+    if (boton) transcribir(boton.closest('li.msg'), boton.closest('.transcripcion'));
+  });
   // "Cargar imagen / audio": lo pide a WhatsApp (de uno en uno) y lo pone en el lugar del aviso.
   document.addEventListener('click', async (e) => {
     const boton = e.target.closest('button.cargar');
@@ -136,6 +167,12 @@ const JS = String.raw`
         });
       }
       caja.replaceWith(nodo);
+      if (fila.dataset.tipo === 'audio') {
+        const p = document.createElement('p');
+        p.className = 'transcripcion';
+        nodo.after(p);
+        transcribir(fila, p);
+      }
     } catch (err) {
       boton.disabled = false;
       boton.textContent = 'Reintentar';
@@ -203,7 +240,9 @@ function cuerpoMedio(m) {
   }
   if (m.urlMedio) {
     const u = escaparHtml(m.urlMedio);
-    const transcripcion = m.transcripcion ? `<p class="transcripcion"><strong>Transcripción</strong> ${escaparHtml(m.transcripcion)}</p>` : '';
+    const transcripcion = m.transcripcion
+      ? `<p class="transcripcion"><strong>Transcripción</strong> ${escaparHtml(m.transcripcion)}</p>`
+      : '<p class="transcripcion"><button type="button" class="transcribir boton secundario">Transcribir</button></p>';
     return `<audio controls preload="none">\n<source src="${u}" type="audio/ogg">\n<source src="${u}.m4a" type="audio/mp4">\n</audio>${transcripcion}`;
   }
   return sinMedio(m, ICONO_AUDIO, 'Audio');

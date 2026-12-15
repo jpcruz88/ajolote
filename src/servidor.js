@@ -17,6 +17,7 @@ import pkg from '../package.json' with { type: 'json' };
 import { crearConversacion } from './conversacion.js';
 import { crearMedios } from './medios-http.js';
 import { crearRecuperacion } from './recuperar.js';
+import { crearTranscripcion } from './transcribir.js';
 import { buscarFfmpeg, convertirAM4a } from './audio.js';
 import { generarReporte } from './reportar.js';
 import { leerConfig } from './config.js';
@@ -121,7 +122,7 @@ export async function servirReporte({ dirReportes, id }) {
 
 // El webhook exige apikey; el panel y los reportes van por el tunel con Access.
 // Defensa contra CSRF y DNS rebinding en las rutas del panel (no aplica al webhook).
-export function crearRouter({ webhook, panel, conversacion, medios, recuperar, dirReportes, hosts = [] }) {
+export function crearRouter({ webhook, panel, conversacion, medios, recuperar, transcribir, dirReportes, hosts = [] }) {
   const permitidos = new Set(hosts.map((h) => h.toLowerCase()));
   return async function enrutar(peticion) {
     const { metodo, ruta, cabeceras = {} } = peticion;
@@ -134,6 +135,7 @@ export function crearRouter({ webhook, panel, conversacion, medios, recuperar, d
       return { estado: 415, cuerpo: { error: 'se requiere application/json' } };
     }
     if (metodo === 'POST' && camino === '/medios/recuperar' && recuperar) return recuperar(peticion);
+    if (metodo === 'POST' && camino === '/medios/transcribir' && transcribir) return transcribir(peticion);
     if (metodo === 'GET' && camino === '/conversacion' && conversacion) return conversacion(peticion);
     if (metodo === 'GET' && camino.startsWith('/medios/') && medios) return medios({ ...peticion, ruta: camino });
     if (metodo === 'GET' && camino.startsWith('/reportes/')) {
@@ -274,6 +276,7 @@ export async function arrancar(env = process.env) {
     conversacion: crearConversacion({ almacen, vigilados, nombrePara, nombres, version: pkg.version, dirReportes }),
     medios: crearMedios({ almacen, convertir }),
     recuperar: crearRecuperacion({ almacen, vigilados, evolution }),
+    transcribir: crearTranscripcion({ almacen, vigilados, medios }),
     panel: crearPanel({
       almacen,
       nombres,
