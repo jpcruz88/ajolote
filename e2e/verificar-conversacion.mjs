@@ -172,6 +172,12 @@ informe.verResumenPorReferente = await js("document.querySelector('.acciones a.b
 await ir(url, { ancho: 390, alto: 844, movil: true, oscuro: false });
 informe.sinReporteNoHayBoton = await js("!document.querySelector('.acciones a.boton-enlace')");
 
+// Desde el resumen se llega a un mensaje concreto: queda marcado y a la vista.
+await ir(url + '&msg=b2', { ancho: 390, alto: 844, movil: true, oscuro: false });
+await dormir(300);
+informe.mensajeEnlazadoALaVista = await js("(() => { const m = document.querySelector('li.msg.destacado'); if (!m || m.dataset.msg !== 'b2') return false; const r = m.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })()");
+await foto('movil-mensaje-enlazado');
+
 // Seguridad vista desde el navegador: un host ajeno y un id con ruta no sirven nada.
 informe.hostAjeno = await new Promise((resolve, reject) => {
   request({ host: '127.0.0.1', port: PUERTO, path: '/medios/IMG001', headers: { host: 'otro.example' } }, (res) => { res.resume(); resolve(res.statusCode); }).on('error', reject).end();
@@ -185,7 +191,7 @@ const esperado = {
   marcadoresSinArchivo: 4, filtroImagenes: '4:true', diasVisiblesConAudios: 2, buscaEnTranscripciones: 1, sinFiltroVuelveTodo: 9, botonesCargar: 2,
   idConRuta: 404, hostAjeno: 403, imagenRecuperada: true, botonesTrasCargar: 1,
   avisoSiYaNoEsta: true,
-  verResumenConId: '/reportes/r-1', alVolverEsElReporte: '/reportes/r-1|Resumen demo', verResumenPorReferente: '/reportes/r-1', sinReporteNoHayBoton: true,
+  verResumenConId: '/reportes/r-1', alVolverEsElReporte: '/reportes/r-1|Resumen demo', verResumenPorReferente: '/reportes/r-1', sinReporteNoHayBoton: true, mensajeEnlazadoALaVista: true,
   ...(hayAudioReal ? { rangoDelAudio: (informe.rangoDelAudio ?? '').startsWith('206 bytes 0-9/') ? informe.rangoDelAudio : '206 bytes 0-9/…', m4a: 200 } : {}),
 };
 const fallos = Object.entries(esperado).filter(([k, v]) => informe[k] !== v);

@@ -250,3 +250,28 @@ test('quién pidió sin nombre de chat ni nombre propio no escribe "contacto": o
   assert.ok(!html.includes('contacto'));
   assert.ok(!html.includes('class="origen"'));
 });
+
+const ENLACE = '/conversacion?chat=a%40g.us&desde=2026-11-10&hasta=2026-11-10&reporte=r1';
+
+test('cada tarea, tema y asunto personal enlaza a su mensaje en la conversación', () => {
+  const resumen = {
+    panorama: '',
+    tareas: [{ tarea: 'T1', contexto: '', mensaje: '', mensajeId: 'ID 1&', quien: 'Ana', cuando: '' }, { tarea: 'T2', contexto: '', mensaje: '', mensajeId: '', quien: 'Ana', cuando: '' }],
+    temas: [{ titulo: 'Tema', detalle: 'd', cuando: '', mensajeId: 'M2' }],
+    personal: [{ titulo: 'Pers', detalle: 'd', cuando: '', mensajeId: '' }],
+  };
+  const html = renderReporte({ chat: 'a@g.us', nombre: 'X', resumen, mensajes: 9, enlaceConversacion: ENLACE });
+  const filas = html.match(/<li class="tarea-fila">[\s\S]*?<\/li>/g);
+  assert.ok(filas[0].includes(`<a class="ver-mensaje" href="${ENLACE.replace(/&/g, '&amp;')}&amp;msg=ID%201%26"`), 'con id va al mensaje');
+  assert.match(filas[0], /aria-label="Ver en la conversación: T1"/);
+  assert.match(filas[0], />Ver en la conversación<\/a>/);
+  assert.ok(filas[1].includes(`href="${ENLACE.replace(/&/g, '&amp;')}"`) && !filas[1].includes('msg='), 'sin id va a la conversación del periodo');
+  const temas = html.match(/<ul class="temas">[\s\S]*?<\/ul>/g);
+  assert.ok(temas[0].includes('&amp;msg=M2'));
+  assert.ok(temas[1].includes('class="ver-mensaje"') && !temas[1].includes('msg='));
+});
+
+test('sin enlace a la conversación no se pintan enlaces a mensajes', () => {
+  const html = renderReporte({ chat: 'a@g.us', nombre: 'X', resumen: RESUMEN, mensajes: 9 });
+  assert.ok(!html.includes('class="ver-mensaje"'));
+});

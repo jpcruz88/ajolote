@@ -11,8 +11,8 @@ Responde en español, solo con JSON con un texto y tres listas. Escribe para alg
   "mensaje" (el mensaje donde me lo pidieron, copiado tal cual de la conversación, sin corregirlo y de 200 caracteres como máximo; si es más largo copia solo la parte que lo pide),
   "quien" (el nombre de quien la pidió) y
   "cuando" (cuándo me la pidieron: la fecha y hora del mensaje donde se pidió, citada tal cual en la forma [AAAA-MM-DD HH:MM]; no es una fecha límite).
-- "temas": temas de trabajo. Cada uno con "titulo" (de 2 a 5 palabras) y "detalle" (dos o tres frases: qué pasó, quién dijo o decidió qué y cómo quedó).
-- "personal": temas personales. Cada uno con "titulo" y "detalle" (igual de concreto); sin detalles sensibles innecesarios.
+- "temas": temas de trabajo. Cada uno con "titulo" (de 2 a 5 palabras), "detalle" (dos o tres frases: qué pasó, quién dijo o decidió qué y cómo quedó) y "cuando" (la fecha y hora del primer mensaje donde se habló del tema, en la forma [AAAA-MM-DD HH:MM]).
+- "personal": temas personales. Cada uno con "titulo", "detalle" (igual de concreto) y "cuando" (igual que en los temas); sin detalles sensibles innecesarios.
 Si un tema es ambiguo, ponlo en "personal" y escribe (?) al final del detalle.
 No inventes nada que no esté en los mensajes.`;
 
@@ -27,8 +27,8 @@ const ESQUEMA = (() => {
     properties: {
       panorama: cadena,
       tareas: lista({ tarea: cadena, contexto: cadena, mensaje: cadena, quien: cadena, cuando: cadena }),
-      temas: lista({ titulo: cadena, detalle: cadena }),
-      personal: lista({ titulo: cadena, detalle: cadena }),
+      temas: lista({ titulo: cadena, detalle: cadena, cuando: cadena }),
+      personal: lista({ titulo: cadena, detalle: cadena, cuando: cadena }),
     },
     required: ['panorama', 'tareas', 'temas', 'personal'],
   };
@@ -42,16 +42,29 @@ function leerEstructura(texto, mensajes = []) {
   let d;
   try { d = JSON.parse(texto); } catch { return null; }
   if (!d || !Array.isArray(d.tareas) || !Array.isArray(d.temas) || !Array.isArray(d.personal)) return null;
-  const tema = (x) => ({ titulo: limpio(x?.titulo), detalle: limpio(x?.detalle) });
   // La cita solo se conserva si de verdad aparece en la conversación: así no se muestra algo que Gemini inventó.
-  const textos = mensajes.map((m) => normalizar(textoDe(m)));
-  const citaReal = (cita) => {
-    const q = normalizar(cita.replace(/(\.{3}|…)\s*$/, ''));
-    return q && textos.some((t) => t.includes(q)) ? cita : '';
+  const filas = mensajes.map((m) => ({ id: m.id, ajeno: m.propio !== true, texto: normalizar(textoDe(m)), minuto: formatoLocal(m.fecha) }));
+  const sinPuntos = (cita) => normalizar(cita.replace(/(\.{3}|…)\s*$/, ''));
+  const citaReal = (cita) => { const q = sinPuntos(cita); return q && filas.some((f) => f.texto.includes(q)) ? cita : ''; };
+  // El mensaje al que enlaza cada punto: el de la cita si hay; si no, el de esa hora ("[AAAA-MM-DD HH:MM]").
+  // Con varios a la misma hora, en las tareas se prefiere el ajeno (quien la pidió).
+  const ubicar = ({ cita, cuando, preferirAjeno }) => {
+    const elegir = (lista) => (preferirAjeno ? lista.find((f) => f.ajeno) : undefined) ?? lista[0];
+    const q = cita ? sinPuntos(cita) : '';
+    const porCita = q ? filas.filter((f) => f.texto.includes(q)) : [];
+    if (porCita.length > 0) return elegir(porCita)?.id ?? '';
+    const minuto = /(\d{4}-\d{2}-\d{2} \d{2}:\d{2})/.exec(cuando ?? '')?.[1];
+    const porHora = minuto ? filas.filter((f) => f.minuto === minuto) : [];
+    return elegir(porHora)?.id ?? '';
   };
+  const tarea = (x) => {
+    const mensaje = citaReal(limpio(x?.mensaje));
+    return { tarea: limpio(x?.tarea), contexto: limpio(x?.contexto), mensaje, mensajeId: ubicar({ cita: mensaje, cuando: x?.cuando, preferirAjeno: true }), quien: limpio(x?.quien), cuando: limpio(x?.cuando) };
+  };
+  const tema = (x) => ({ titulo: limpio(x?.titulo), detalle: limpio(x?.detalle), cuando: limpio(x?.cuando), mensajeId: ubicar({ cuando: x?.cuando }) });
   return {
     panorama: limpio(d.panorama),
-    tareas: d.tareas.map((x) => ({ tarea: limpio(x?.tarea), contexto: limpio(x?.contexto), mensaje: citaReal(limpio(x?.mensaje)), quien: limpio(x?.quien), cuando: limpio(x?.cuando) })).filter((x) => x.tarea),
+    tareas: d.tareas.map(tarea).filter((x) => x.tarea),
     temas: d.temas.map(tema).filter((x) => x.titulo || x.detalle),
     personal: d.personal.map(tema).filter((x) => x.titulo || x.detalle),
   };

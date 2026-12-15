@@ -272,8 +272,8 @@ test('resumir pide JSON estructurado y devuelve las tres listas ya limpias', asy
   assert.ok(cuerpo.generationConfig.responseSchema, 'manda el esquema');
   assert.deepEqual(r, {
     panorama: '',
-    tareas: [{ tarea: 'Entregar 50 copias', contexto: '', mensaje: '', quien: 'Ana', cuando: '[2026-11-10 13:22]' }],
-    temas: [{ titulo: 'Imprenta', detalle: 'Se acordó la fecha.' }],
+    tareas: [{ tarea: 'Entregar 50 copias', contexto: '', mensaje: '', mensajeId: '', quien: 'Ana', cuando: '[2026-11-10 13:22]' }],
+    temas: [{ titulo: 'Imprenta', detalle: 'Se acordó la fecha.', cuando: '', mensajeId: '' }],
     personal: [],
   });
 });
@@ -337,4 +337,45 @@ test('el prompt pide hablarle al dueño de tú y no llamarlo "el usuario"', () =
   const p = construirPrompt([{ fecha: '2026-11-09T15:00:00.000Z', propio: false, tipo: 'texto', texto: 'hola' }]);
   assert.match(p, /de tú/);
   assert.match(p, /nunca lo llames «el usuario»/);
+});
+
+const LOCAL = (h, min) => new Date(2026, 10, 10, h, min, 0).toISOString();
+const CONVERSACION = [
+  { id: 'A1', fecha: LOCAL(13, 20), propio: true, texto: 'listo' },
+  { id: 'A2', fecha: LOCAL(13, 22), propio: false, texto: 'Ocupo 50 copias para el viernes' },
+  { id: 'A3', fecha: LOCAL(13, 22), propio: true, texto: 'va' },
+  { id: 'A4', fecha: LOCAL(15, 0), propio: false, texto: 'También manda la factura' },
+];
+
+test('cada tarea queda ligada al mensaje donde se pidió: por la cita y, si no hay, por la hora', async () => {
+  const datos = {
+    panorama: '',
+    tareas: [
+      { tarea: 'Por cita', contexto: '', mensaje: 'manda la factura', quien: '', cuando: '[2026-11-10 13:22]' },
+      { tarea: 'Por hora', contexto: '', mensaje: '', quien: '', cuando: '[2026-11-10 13:22]' },
+      { tarea: 'Sin dato', contexto: '', mensaje: '', quien: '', cuando: '' },
+    ],
+    temas: [], personal: [],
+  };
+  const r = await resumir({ mensajes: CONVERSACION, apiKey: 'k', fetchFn: respuesta(datos) });
+  assert.equal(r.tareas[0].mensajeId, 'A4', 'la cita manda aunque la hora no coincida');
+  assert.equal(r.tareas[1].mensajeId, 'A2', 'a la misma hora se prefiere el mensaje ajeno');
+  assert.equal(r.tareas[2].mensajeId, '');
+});
+
+test('los temas y lo personal traen la hora de su primer mensaje y quedan ligados a él', async () => {
+  const datos = {
+    panorama: '', tareas: [],
+    temas: [{ titulo: 'Imprenta', detalle: 'd', cuando: '[2026-11-10 13:22]' }, { titulo: 'Sin hora', detalle: 'd', cuando: '' }],
+    personal: [{ titulo: 'Cena', detalle: 'd', cuando: '[2026-11-10 15:00]' }],
+  };
+  const r = await resumir({ mensajes: CONVERSACION, apiKey: 'k', fetchFn: respuesta(datos) });
+  assert.equal(r.temas[0].mensajeId, 'A2');
+  assert.equal(r.temas[1].mensajeId, '');
+  assert.equal(r.personal[0].mensajeId, 'A4');
+});
+
+test('el prompt pide la hora del primer mensaje de cada tema', () => {
+  const p = construirPrompt([{ fecha: '2026-11-09T15:00:00.000Z', propio: false, tipo: 'texto', texto: 'hola' }]);
+  assert.match(p, /"titulo"[^\n]*"detalle"[^\n]*"cuando"|"cuando"[^\n]*primer mensaje/);
 });

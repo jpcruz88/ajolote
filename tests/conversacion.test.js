@@ -285,3 +285,38 @@ test('un periodo sin mensajes dice de qué fechas sí hay y deja ir a ese día',
     assert.match(r.html, /id="ir-dia"/);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+
+// ---------- ir a un mensaje concreto (desde el resumen) ----------
+
+test('con msg=<id> la conversación abre la página de ese mensaje y lo marca', async () => {
+  const { dir, almacen, manejar } = await montar();
+  try {
+    const total = POR_PAGINA + 5;
+    await almacen.guardarLote(Array.from({ length: total }, (_, i) => ({
+      id: `m${i}`, chat: CHAT, tipo: 'texto', texto: `mensaje-${String(i).padStart(4, '0')}`,
+      fecha: new Date(2026, 10, 9, 0, 0, i).toISOString(), propio: false, nombre: 'Ana', esGrupo: true,
+    })));
+    const r = await manejar({ ruta: q({ chat: CHAT, desde: '2026-11-09', hasta: '2026-11-09', msg: `m${total - 1}` }) });
+    assert.match(r.html, /Página 2 de 2/, 'cae en la página donde está el mensaje');
+    assert.match(r.html, /<li class="msg ajeno destacado"[^>]*id="m-m304"/);
+    assert.equal((r.html.match(/destacado"/g) || []).length, 1);
+    const otra = await manejar({ ruta: q({ chat: CHAT, desde: '2026-11-09', hasta: '2026-11-09', msg: 'm0' }) });
+    assert.match(otra.html, /Página 1 de 2/);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('un msg que no existe se ignora y no rompe la página', async () => {
+  const { dir, almacen, manejar } = await montar();
+  try {
+    await almacen.guardar({ id: 'a', chat: CHAT, tipo: 'texto', texto: 'hola', fecha: loc(2026, 10, 9, 10), propio: false, nombre: 'Ana', esGrupo: true });
+    const r = await manejar({ ruta: q({ chat: CHAT, desde: '2026-11-09', hasta: '2026-11-09', msg: '"><script>x</script>' }) });
+    assert.equal(r.estado, 200);
+    assert.ok(!r.html.includes('destacado"') && !r.html.includes('<script>x'));
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('la página sabe llevar la vista al mensaje marcado', () => {
+  const html = renderConversacion(base({ total: 1, mensajes: [msg({ id: 'M9' })], destacado: 'M9' }));
+  assert.match(html, /class="msg ajeno destacado"/);
+  assert.match(html, /\.destacado[\s\S]*scrollIntoView/);
+});

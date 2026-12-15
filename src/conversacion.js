@@ -42,6 +42,7 @@ h1{margin:0 0 2px;font-size:1.2rem;line-height:1.25;font-weight:650;overflow-wra
 .mensajes li[hidden]{display:none}
 .dia{align-self:center;margin:14px 0 8px;padding:5px 12px;border-radius:8px;background:var(--pastilla-dia);color:var(--suave);font-size:.8rem;font-weight:500;text-align:center;box-shadow:0 1px 1px rgba(11,20,26,.13)}
 .msg{max-width:86%;padding:6px 10px 5px;border-radius:12px;background:var(--sup);box-shadow:0 1px 1px rgba(11,20,26,.13);overflow-wrap:anywhere}
+.msg.destacado{outline:2px solid var(--acento);outline-offset:3px}
 .msg.ajeno{align-self:flex-start;border-top-left-radius:3px}
 .msg.propio{align-self:flex-end;background:var(--acento-suave);border-top-right-radius:3px}
 .autor{display:block;margin-bottom:1px;font-size:.82rem;font-weight:650}
@@ -81,6 +82,10 @@ audio{display:block;width:min(300px,100%);height:40px;margin:4px 0}
 // Filtro local, sin red: por texto (incluye las transcripciones) y por tipo de mensaje.
 const JS = String.raw`
 (() => {
+  // Si se llegó desde el resumen a un mensaje concreto, la vista lo centra (otra vez al cargar las imágenes).
+  const llevar = () => { const marcado = document.querySelector('.msg.destacado'); if (marcado) marcado.scrollIntoView({ block: 'center' }); };
+  llevar();
+  addEventListener('load', llevar);
   const items = Array.from(document.querySelectorAll('#lista > li'));
   const entrada = document.getElementById('buscar');
   const resultado = document.getElementById('resultado');
@@ -248,7 +253,7 @@ function cuerpoMedio(m) {
   return sinMedio(m, ICONO_AUDIO, 'Audio');
 }
 
-function mensajeHtml(m) {
+function mensajeHtml(m, destacado = '') {
   const propio = m.propio === true;
   const autor = m.esGrupo && !propio
     ? `<span class="autor t${tono(m.nombre)}">${escaparHtml(m.nombre || 'Alguien del grupo')}</span>`
@@ -257,7 +262,8 @@ function mensajeHtml(m) {
     ? cuerpoMedio(m)
     : `<p class="texto">${conEnlaces(m.texto ?? '')}</p>`;
   const tipo = m.tipo === 'imagen' || m.tipo === 'audio' ? m.tipo : 'texto';
-  return `<li class="msg ${propio ? 'propio' : 'ajeno'}" data-tipo="${tipo}" data-msg="${escaparHtml(m.id ?? '')}">\n${autor}${cuerpo}\n<time datetime="${escaparHtml(m.fecha)}">${hora(m.fecha)}</time>\n</li>`;
+  const marca = destacado && m.id === destacado ? ` destacado" id="m-${escaparHtml(m.id)}` : '';
+  return `<li class="msg ${propio ? 'propio' : 'ajeno'}${marca}" data-tipo="${tipo}" data-msg="${escaparHtml(m.id ?? '')}">\n${autor}${cuerpo}\n<time datetime="${escaparHtml(m.fecha)}">${hora(m.fecha)}</time>\n</li>`;
 }
 
 function navegacion({ chat, desde, hasta, reporte, pagina, totalPaginas }) {
@@ -273,7 +279,7 @@ ${pagina < totalPaginas ? enlace(pagina + 1, 'Siguiente') : '<span></span>'}
 </nav>`;
 }
 
-export function renderConversacion({ nombre, chat, desde, hasta, reporte, mensajes, total, pagina, totalPaginas, version, guardados }) {
+export function renderConversacion({ nombre, chat, desde, hasta, reporte, mensajes, total, pagina, totalPaginas, version, guardados, destacado }) {
   const titulo = escaparHtml(nombre || chat || 'Conversación');
   const cuenta = `${total} ${total === 1 ? 'mensaje' : 'mensajes'}`;
   let diaActual = null;
@@ -284,7 +290,7 @@ export function renderConversacion({ nombre, chat, desde, hasta, reporte, mensaj
       diaActual = clave;
       filas.push(`<li class="dia">${escaparHtml(etiquetaDia(m.fecha))}</li>`);
     }
-    filas.push(mensajeHtml(m));
+    filas.push(mensajeHtml(m, destacado));
   }
   const nav = navegacion({ chat, desde, hasta, reporte, pagina, totalPaginas });
   const acciones = reporte
@@ -389,7 +395,11 @@ export function crearConversacion({ almacen, vigilados, nombrePara, nombres, ver
     const h0 = Date.parse(hasta);
     const todos = delChat.filter((m) => { const t = Date.parse(m.fecha); return t >= d0 && t <= h0; });
     const totalPaginas = Math.max(1, Math.ceil(todos.length / POR_PAGINA));
-    let pagina = Number.parseInt(q.get('pagina') ?? '1', 10);
+    // msg=<id>: ir al mensaje que enlaza el resumen. Solo cuenta si existe en este periodo.
+    const pedido = q.get('msg');
+    const posicion = pedido && pedido.length <= 200 ? todos.findIndex((m) => m.id === pedido) : -1;
+    const destacado = posicion >= 0 ? pedido : '';
+    let pagina = Number.parseInt(q.get('pagina') ?? (posicion >= 0 ? String(Math.floor(posicion / POR_PAGINA) + 1) : '1'), 10);
     if (!Number.isInteger(pagina) || pagina < 1) pagina = 1;
     pagina = Math.min(pagina, totalPaginas);
     // Nombres reales en lugar de números internos; si Evolution no responde se muestra un rastro corto.
@@ -408,7 +418,7 @@ export function crearConversacion({ almacen, vigilados, nombrePara, nombres, ver
     const nombre = await Promise.resolve(nombrePara?.(chat)).catch(() => undefined);
     return {
       estado: 200,
-      html: renderConversacion({ nombre, chat, desde, hasta, reporte, mensajes, total: todos.length, pagina, totalPaginas, version, guardados }),
+      html: renderConversacion({ nombre, chat, desde, hasta, reporte, mensajes, total: todos.length, pagina, totalPaginas, version, guardados, destacado }),
     };
   };
 }

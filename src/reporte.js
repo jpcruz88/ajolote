@@ -46,12 +46,16 @@ function momento(cuando) {
 
 // Resumen estructurado { panorama, tareas, temas, personal }: de qué trata, qué te pidieron (con contexto y el
 // mensaje original) y los temas en dos columnas.
-export function resumenAHtml({ panorama, tareas, temas, personal }, nombre = '') {
+// enlace: la conversación del mismo periodo; con msg=<id> abre en ese mensaje.
+export function resumenAHtml({ panorama, tareas, temas, personal }, nombre = '', enlace = '') {
+  const ver = (id, que) => (enlace
+    ? `<a class="ver-mensaje" href="${escaparHtml(enlace + (id ? `&msg=${encodeURIComponent(id)}` : ''))}" aria-label="Ver en la conversación: ${escaparHtml(que)}">Ver en la conversación</a>`
+    : '');
   const fila = (t) => {
     const quien = quienPidio(t.quien, nombre);
     const cuando = t.cuando ? momento(t.cuando) : '';
     const de = quien === 'Tú' ? 'Lo pediste tú' : quien ? `Te lo pidió <strong>${escaparHtml(quien)}</strong>` : '';
-    const origen = [de, cuando].filter(Boolean).join(' · ');
+    const origen = [de, cuando, ver(t.mensajeId, t.tarea)].filter(Boolean).join(' · ');
     return `<li class="tarea-fila">
 <p class="tarea">${escaparHtml(t.tarea)}</p>
 ${t.contexto ? `<p class="contexto">${enLinea(escaparHtml(t.contexto))}</p>\n` : ''}${t.mensaje ? `<q class="mensaje">${escaparHtml(t.mensaje)}</q>\n` : ''}${origen ? `<p class="origen">${origen}</p>\n` : ''}</li>`;
@@ -63,7 +67,7 @@ ${tareas.map(fila).join('\n')}
 </ul>`;
   const lista = (items, vacio) => (items.length === 0
     ? `<p class="ninguna">${vacio}</p>`
-    : `<ul class="temas">${items.map((x) => `<li>${x.titulo ? `<strong>${escaparHtml(x.titulo)}</strong>` : ''}${x.detalle ? `<p>${enLinea(escaparHtml(x.detalle))}</p>` : ''}</li>`).join('')}</ul>`);
+    : `<ul class="temas">${items.map((x) => `<li>${x.titulo ? `<strong>${escaparHtml(x.titulo)}</strong>` : ''}${x.detalle ? `<p>${enLinea(escaparHtml(x.detalle))}</p>` : ''}${enlace ? `<p class="origen">${ver(x.mensajeId, x.titulo || x.detalle)}</p>` : ''}</li>`).join('')}</ul>`);
   const bloquePanorama = panorama ? `<section class="panorama"><h2>De qué trata</h2><p>${enLinea(escaparHtml(panorama))}</p></section>\n` : '';
   return `${bloquePanorama}<section class="bloque-tareas"><h2>Lo que te pidieron <span class="cuenta">${tareas.length}</span></h2>
 ${bloqueTareas}</section>
@@ -132,6 +136,9 @@ ul.tareas{list-style:none;margin:4px 0 0;padding:0}
 .mensaje{display:block;margin-top:8px;padding:8px 12px;max-width:68ch;border-radius:10px;background:var(--sup2);color:var(--suave);font-size:.95rem;overflow-wrap:anywhere}
 .mensaje::before{content:"“"}.mensaje::after{content:"”"}
 .origen{margin-top:6px!important;color:var(--suave);font-size:.9rem;font-variant-numeric:tabular-nums}
+.ver-mensaje{color:var(--acento);font-weight:600;text-decoration:none;white-space:nowrap}
+.ver-mensaje:hover{text-decoration:underline}
+.ver-mensaje:focus-visible{outline:2px solid var(--acento);outline-offset:2px;border-radius:4px}
 .origen strong{font-weight:600;color:var(--texto)}
 .ninguna{margin:6px 0 4px;color:var(--suave)}
 .columnas{display:grid;grid-template-columns:1fr;gap:0 40px}
@@ -140,6 +147,7 @@ ul.temas{list-style:none;margin:6px 0;padding:0}
 ul.temas li{margin:0;padding:12px 0;border-bottom:1px solid var(--borde)}
 ul.temas li:last-child{border-bottom:0}
 ul.temas p{margin:2px 0 0;color:var(--suave)}
+ul.temas p.origen{margin-top:6px;font-size:.9rem}
 @media(min-width:800px){.columnas{grid-template-columns:1fr 1fr}.columna>h2{padding-top:16px}}
 @media print{body{background:#fff;color:#000}.volver,.acciones{display:none}.contenido{border:0;padding:0}.pie{color:#444}}`;
 
@@ -156,7 +164,7 @@ export function renderReporte({ chat, nombre, desde, hasta, markdown, resumen, m
     : 'Todavía no hay ningún mensaje guardado de este chat. Los que lleguen se guardan solos.';
   const cuerpo = vacio
     ? `<div class="vacio"><p><strong>No hay mensajes guardados de este chat en ese periodo.</strong></p><p>${desdeVigilar}</p></div>`
-    : resumen ? resumenAHtml(resumen, nombre || '') : markdownAHtml(markdown);
+    : resumen ? resumenAHtml(resumen, nombre || '', enlaceConversacion || '') : markdownAHtml(markdown);
   const acciones = enlaceConversacion
     ? `<p class="acciones"><a class="boton-enlace" href="${escaparHtml(enlaceConversacion)}">${ICONO_CHAT}Ver conversación</a></p>`
     : '';
