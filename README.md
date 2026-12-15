@@ -53,6 +53,19 @@ Para abrir el panel desde el celular u otro lugar, con acceso protegido por Clou
 
 En el panel, **Ver conversación** abre los mensajes del chat y del periodo elegido como en WhatsApp: con hora, quién escribió, imágenes que se abren y audios con reproductor (y su transcripción si ya se generó un resumen). También hay un botón en cada reporte. No usa Gemini. Los audios de WhatsApp son `.ogg`; si hay `ffmpeg` instalado se convierten a `.m4a` para que suenen en el iPhone y en Safari.
 
+### Transcripción de audios en este equipo (opcional)
+
+Con `whisper.cpp` y `ffmpeg` instalados (`brew install whisper-cpp ffmpeg`) los audios se transcriben en tu propio equipo: sin costo y sin mandarlos a Gemini. Descarga un modelo (por ejemplo `ggml-large-v3-turbo.bin`, de `huggingface.co/ggerganov/whisper.cpp`) y pon su ruta en `.env`:
+
+```
+WHISPER_MODEL=/ruta/al/ggml-large-v3-turbo.bin
+# Opcionales: idioma (por omisión es; auto para detectarlo) y audios a la vez (por omisión 1)
+WHISPER_IDIOMA=es
+WHISPER_SIMULTANEOS=1
+```
+
+Si falta el programa, `ffmpeg` o el modelo, el servicio lo avisa al arrancar y usa Gemini. Si Whisper falla con un audio, ese audio se manda a Gemini. Las imágenes siempre usan Gemini. La transcripción queda guardada junto al audio (`<archivo>.txt`).
+
 Las imágenes y los audios que llegan se descargan al llegar, de todos los chats. Los del historial importado salen con un botón **Cargar**, que se los pide a WhatsApp de uno en uno (ver `docs/importar-historial.md`).
 
 ## Historial anterior

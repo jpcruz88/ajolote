@@ -13,6 +13,7 @@ export async function procesarMedio({
   apiKey,
   model = 'gemini-3.1-flash-lite',
   fetchFn = fetch,
+  transcribirLocal,
 }) {
   const prompt = PROMPTS[tipo];
   if (!prompt) throw new Error(`tipo de medio no soportado: ${tipo}`);
@@ -22,6 +23,17 @@ export async function procesarMedio({
     return await readFile(rutaTxt, 'utf8');
   } catch (e) {
     if (e.code !== 'ENOENT') throw e;
+  }
+
+  // Los audios se transcriben primero en este equipo (gratis y sin enviarlos); Gemini queda de respaldo.
+  if (tipo === 'audio' && transcribirLocal) {
+    try {
+      const local = String(await transcribirLocal({ ruta })).trim();
+      if (local) { await writeFile(rutaTxt, local); return local; }
+    } catch (cause) {
+      if (!apiKey) throw new Error('no se pudo procesar el medio', { cause });
+      console.error('transcripción local fallida, se usa Gemini:', String(cause.message).slice(0, 160));
+    }
   }
 
   try {

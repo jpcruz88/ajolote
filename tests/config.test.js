@@ -26,6 +26,7 @@ test('leerConfig devuelve el objeto con todas las variables', () => {
     geminiModel: 'gemini-x',
     panelHosts: [],
     instagram: null,
+    whisper: null,
     evolution: { url: 'http://127.0.0.1:8080', apiKey: 'ek', instancia: 'inst' },
   });
 });
@@ -80,4 +81,11 @@ test('INSTAGRAM_COOKIE es opcional: sin ella Instagram queda apagado', () => {
   const c = leerConfig({ ...base, INSTAGRAM_COOKIE: 'sessionid=1; csrftoken=2', INSTAGRAM_PAGINAS: '3' });
   assert.deepEqual(c.instagram, { cookie: 'sessionid=1; csrftoken=2', paginasMax: 3, enVivo: false });
   assert.equal(leerConfig({ ...base, INSTAGRAM_COOKIE: 'a=b', INSTAGRAM_LECTURA: '1' }).instagram.enVivo, true);
+});
+
+test('WHISPER_MODEL activa la transcripción local, con idioma y simultáneos opcionales', () => {
+  assert.equal(leerConfig(ENV).whisper, null);
+  assert.deepEqual(leerConfig({ ...ENV, WHISPER_MODEL: '/m/ggml.bin' }).whisper, { modelo: '/m/ggml.bin', idioma: 'es', simultaneos: 1 });
+  assert.deepEqual(leerConfig({ ...ENV, WHISPER_MODEL: '/m/ggml.bin', WHISPER_IDIOMA: 'auto', WHISPER_SIMULTANEOS: '2' }).whisper, { modelo: '/m/ggml.bin', idioma: 'auto', simultaneos: 2 });
+  assert.throws(() => leerConfig({ ...ENV, WHISPER_MODEL: '/m/ggml.bin', WHISPER_SIMULTANEOS: '0' }), /WHISPER_SIMULTANEOS/);
 });

@@ -42,7 +42,7 @@ export async function generarReporte({ chat, nombre, desde, hasta, almacen, vigi
   // Primero el rechazo: antes de leer mensajes o mandar nada a Gemini.
   if (!(await vigilados.esVigilado(chat))) throw new Error('chat no vigilado');
 
-  const { apiKey, model, fetchFn } = medios;
+  const { apiKey, model, fetchFn, transcribirLocal } = medios;
   const mensajes = await almacen.leer({ chat, desde, hasta });
 
   if (recuperar) await cargarDelHistorial({ chat, mensajes, almacen, recuperar, tope: topeRecuperar, presupuestoMs });
@@ -52,7 +52,7 @@ export async function generarReporte({ chat, nombre, desde, hasta, almacen, vigi
     // Historial de WhatsApp: solo se transcribe si ya se recuperó el archivo.
     if (m.sinMedio && !(await almacen.localizarMedio({ mediaId: m.mediaId, mimetype: m.mimetype }))) return;
     try {
-      const procesar = (ruta, mimetype) => procesarMedio({ tipo: m.tipo, ruta, mimetype, apiKey, model, fetchFn });
+      const procesar = (ruta, mimetype) => procesarMedio({ tipo: m.tipo, ruta, mimetype, apiKey, model, fetchFn, transcribirLocal });
       const hallado = await almacen.localizarMedio({ mediaId: m.mediaId, mimetype: m.mimetype });
       try {
         m.textoMedia = await procesar(

@@ -2,7 +2,7 @@ import { pathToFileURL } from 'node:url';
 // Servidor HTTP: recibe webhooks de Evolution y sirve resúmenes.
 // Solo lectura del chat: nunca envía mensajes a WhatsApp.
 import { createServer } from 'node:http';
-import { createReadStream } from 'node:fs';
+import { createReadStream, existsSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { timingSafeEqual } from 'node:crypto';
 import { parsearEventoEvolution, parsearHistorial } from './parse.js';
@@ -21,6 +21,7 @@ import { crearTranscripcion } from './transcribir.js';
 import { crearEstadoGemini } from './estado-gemini.js';
 import { crearUso } from './uso-gemini.js';
 import { buscarFfmpeg, convertirAM4a } from './audio.js';
+import { buscarWhisper, crearWhisperLocal } from './whisper-local.js';
 import { generarReporte } from './reportar.js';
 import { leerConfig } from './config.js';
 import { PALETA_CSS, DETECTAR_MARCO } from './estilos.js';
@@ -262,12 +263,23 @@ export async function arrancar(env = process.env) {
   const dirReportes = join(dir, 'reportes');
   const estadoGemini = crearEstadoGemini({ avisar: avisarEnMac });
   const uso = crearUso({ archivo: join(dir, 'uso-gemini.jsonl') });
-  const medios = { apiKey: cfg.geminiKey, model: cfg.geminiModel, fetchFn: estadoGemini.envolver(uso.envolver(fetch)) };
   const evolution = crearClienteEvolution(cfg.evolution);
   // Listar contactos y grupos tarda ~10 s (Evolution consulta a WhatsApp): se guarda en memoria y se
   // renueva por detrás, para que el panel abra al instante.
   const listarChats = conCache(() => evolution.listarChats(), { ttlMs: 5 * 60 * 1000 });
   const ffmpeg = buscarFfmpeg();
+  // Audios: whisper.cpp en este equipo si está configurado y completo; si no, Gemini.
+  let transcribirLocal;
+  if (cfg.whisper) {
+    const whisper = buscarWhisper();
+    if (whisper && ffmpeg && existsSync(cfg.whisper.modelo)) {
+      transcribirLocal = crearWhisperLocal({ ...cfg.whisper, whisper, ffmpeg });
+      console.log('Transcripción de audios: local con whisper.cpp (Gemini de respaldo)');
+    } else {
+      console.error('WHISPER_MODEL está definido pero falta', !whisper ? 'whisper-cli' : !ffmpeg ? 'ffmpeg' : 'el archivo del modelo', '; los audios se transcriben con Gemini');
+    }
+  }
+  const medios = { apiKey: cfg.geminiKey, model: cfg.geminiModel, fetchFn: estadoGemini.envolver(uso.envolver(fetch)), transcribirLocal };
   const convertir = ffmpeg ? (origen, destino) => convertirAM4a({ origen, destino, ffmpeg }) : null;
   const nombresWhatsapp = conCache(() => evolution.mapaNombres(), { ttlMs: 5 * 60 * 1000 });
   nombresWhatsapp.precalentar();

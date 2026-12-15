@@ -107,3 +107,43 @@ test('envía a Gemini el mimetype base, sin parámetros (audio/ogg; codecs=opus 
     assert.equal(inline.mimeType, 'audio/ogg');
   });
 });
+
+test('audio con transcripción local: no llama a Gemini y deja el texto en caché', async () => {
+  await conArchivo(async (ruta) => {
+    const f = fakeFetch('no debería usarse');
+    const local = async ({ ruta: r }) => { assert.equal(r, ruta); return 'texto local'; };
+    const r = await procesarMedio({ tipo: 'audio', ruta, mimetype: 'audio/ogg', apiKey: 'K', fetchFn: f, transcribirLocal: local });
+    assert.equal(r, 'texto local');
+    assert.equal(f.llamadas.length, 0);
+    assert.equal(await readFile(`${ruta}.txt`, 'utf8'), 'texto local');
+  });
+});
+
+test('audio: si la transcripción local falla usa Gemini', async () => {
+  await conArchivo(async (ruta) => {
+    const f = fakeFetch('texto de gemini');
+    const local = async () => { throw new Error('whisper no arrancó'); };
+    const r = await procesarMedio({ tipo: 'audio', ruta, mimetype: 'audio/ogg', apiKey: 'K', fetchFn: f, transcribirLocal: local });
+    assert.equal(r, 'texto de gemini');
+    assert.equal(f.llamadas.length, 1);
+  });
+});
+
+test('audio: si la transcripción local falla y no hay clave de Gemini, el error es el de la transcripción local', async () => {
+  await conArchivo(async (ruta) => {
+    const local = async () => { throw new Error('whisper no arrancó'); };
+    await assert.rejects(
+      procesarMedio({ tipo: 'audio', ruta, mimetype: 'audio/ogg', transcribirLocal: local }),
+      (e) => e.message === 'no se pudo procesar el medio' && /whisper no arrancó/.test(e.cause.message),
+    );
+  });
+});
+
+test('las imágenes siguen yendo a Gemini aunque haya transcripción local', async () => {
+  await conArchivo(async (ruta) => {
+    const f = fakeFetch('una foto');
+    const local = async () => { throw new Error('no debe llamarse'); };
+    const r = await procesarMedio({ tipo: 'imagen', ruta, mimetype: 'image/jpeg', apiKey: 'K', fetchFn: f, transcribirLocal: local });
+    assert.equal(r, 'una foto');
+  }, 'f.jpg');
+});

@@ -235,3 +235,17 @@ test('sin función de recuperación, todo sigue como antes: sin llamadas a Whats
   assert.equal(e.pedidos.length, 0);
   assert.equal(fetchFn.llamadas.filter((b) => b.includes('audio/ogg')).length, 0);
 });
+
+test('con transcripción local, el audio del resumen no se manda a Gemini', async () => {
+  const { base, vigilados, almacen } = await montar(true);
+  await almacen.guardar({ id: 'l1', chat: CHAT, tipo: 'audio', texto: '', mediaId: 'ML', mimetype: 'audio/ogg', fecha: '2026-11-09T10:00:00Z', propio: false });
+  await almacen.guardarMedio({ chat: CHAT, mediaId: 'ML', mimetype: 'audio/ogg', buffer: Buffer.from('ogg-local') });
+  const fetchFn = fakeFetch();
+  const transcribirLocal = async () => 'dicho en local';
+  await generarReporte({
+    chat: CHAT, desde: '2026-11-09T00:00:00Z', hasta: '2026-11-10T00:00:00Z',
+    almacen, vigilados, medios: { apiKey: 'k', fetchFn, transcribirLocal }, dirReportes: join(base, 'r'),
+  });
+  assert.equal(fetchFn.llamadas.filter((b) => b.includes('audio/ogg')).length, 0, 'ningún audio sale a Gemini');
+  assert.ok(fetchFn.llamadas.some((b) => b.includes('dicho en local')), 'el texto local llega al resumen');
+});
