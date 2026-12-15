@@ -83,7 +83,7 @@ export async function generarReporte({ chat, nombre, desde, hasta, almacen, vigi
 
   // A Gemini le llegan nombres de personas, no números internos de WhatsApp.
   const mapaNombres = await Promise.resolve(nombres?.()).catch(() => undefined);
-  const salida = await resumir({ mensajes: conNombres(mensajes, mapaNombres), apiKey, model, fetchFn });
+  const salida = await resumir({ mensajes: conNombres(mensajes, mapaNombres), apiKey, model, fetchFn, contacto: nombre });
   // Si el periodo no tiene mensajes, el reporte dice de qué fechas sí hay.
   let guardados = null;
   if (mensajes.length === 0) {

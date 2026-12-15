@@ -281,3 +281,15 @@ test('si Gemini no devuelve JSON válido, resumir regresa el texto tal cual', as
   const fetchFn = async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: '## Trabajo\n- algo' }] } }] }), { status: 200 });
   assert.equal(await resumir({ mensajes: [{ fecha: 'x', propio: false, texto: 'a' }], apiKey: 'k', fetchFn }), '## Trabajo\n- algo');
 });
+
+test('el prompt de un chat individual usa el nombre del contacto cuando se conoce', () => {
+  const p = construirPrompt([{ fecha: '2026-11-09T15:00:00.000Z', propio: false, tipo: 'texto', texto: 'hola' }], { contacto: 'Pedro Muñoz' });
+  assert.match(p, /Pedro Muñoz: hola/);
+  assert.ok(!p.includes('contacto: hola'));
+});
+
+test('el prompt pide tareas que se entiendan solas y define "cuando" como el momento en que se pidieron', () => {
+  const p = construirPrompt([{ fecha: '2026-11-09T15:00:00.000Z', propio: false, tipo: 'texto', texto: 'hola' }]);
+  assert.match(p, /se entienda sin leer la conversación/);
+  assert.match(p, /cuándo me la pidieron/);
+});

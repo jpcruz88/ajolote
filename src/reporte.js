@@ -30,16 +30,25 @@ function enLinea(texto) {
 }
 
 // Resumen estructurado { tareas, temas, personal }: las tareas en una tabla y los temas en dos columnas.
-export function resumenAHtml({ tareas, temas, personal }) {
+// nombre: el del chat; reemplaza los nombres genéricos que a veces deja el resumen ("contacto", "alguien del grupo").
+const GENERICOS = new Set(['', 'contacto', 'el contacto', 'alguien', 'alguien del grupo', 'otro', 'otra persona']);
+function quienPidio(quien, nombre) {
+  const q = String(quien ?? '').trim();
+  const k = q.toLowerCase();
+  if (k === 'yo' || k === 'tú' || k === 'tu') return 'Tú';
+  return GENERICOS.has(k) ? (nombre ? String(nombre) : '—') : q;
+}
+
+export function resumenAHtml({ tareas, temas, personal }, nombre = '') {
   const fila = (t) => `<tr>
 <td data-etiqueta="Tarea">${escaparHtml(t.tarea)}</td>
-<td data-etiqueta="Pidió">${escaparHtml(t.quien) || '—'}</td>
+<td data-etiqueta="Pidió">${escaparHtml(quienPidio(t.quien, nombre))}</td>
 <td data-etiqueta="Cuándo">${t.cuando ? conCitas(escaparHtml(t.cuando)) : '—'}</td>
 </tr>`;
   const bloqueTareas = tareas.length === 0
     ? '<p class="ninguna">Ninguna tarea en este periodo.</p>'
     : `<table class="tareas">
-<thead><tr><th scope="col">Tarea</th><th scope="col">Pidió</th><th scope="col">Cuándo</th></tr></thead>
+<thead><tr><th scope="col">Tarea</th><th scope="col">Quién la pidió</th><th scope="col">Cuándo la pidió</th></tr></thead>
 <tbody>
 ${tareas.map(fila).join('\n')}
 </tbody>
@@ -47,7 +56,7 @@ ${tareas.map(fila).join('\n')}
   const lista = (items, vacio) => (items.length === 0
     ? `<p class="ninguna">${vacio}</p>`
     : `<ul class="temas">${items.map((x) => `<li>${x.titulo ? `<strong>${escaparHtml(x.titulo)}</strong>` : ''}${x.detalle ? `<p>${enLinea(escaparHtml(x.detalle))}</p>` : ''}</li>`).join('')}</ul>`);
-  return `<section class="bloque-tareas"><h2>Tareas que me pidieron <span class="cuenta">${tareas.length}</span></h2>
+  return `<section class="bloque-tareas"><h2>Lo que te pidieron <span class="cuenta">${tareas.length}</span></h2>
 ${bloqueTareas}</section>
 <div class="columnas">
 <section class="columna"><h2>Temas de trabajo <span class="cuenta">${temas.length}</span></h2>${lista(temas, 'Sin temas de trabajo.')}</section>
@@ -103,10 +112,11 @@ p{margin:10px 0}
 .bloque-tareas>h2{margin-top:12px;padding-top:0;border-top:0}
 table.tareas{width:100%;border-collapse:collapse;margin:4px 0 0}
 table.tareas th{padding:8px 12px 8px 0;text-align:left;font-size:.85rem;font-weight:600;color:var(--suave);border-bottom:1px solid var(--borde)}
-table.tareas td{padding:12px 12px 12px 0;vertical-align:top;border-bottom:1px solid var(--borde);overflow-wrap:anywhere}
+table.tareas td{padding:12px 12px 12px 0;vertical-align:top;line-height:1.4;border-bottom:1px solid var(--borde);overflow-wrap:anywhere}
 table.tareas tr:last-child td{border-bottom:0}
-table.tareas td[data-etiqueta="Tarea"]{width:56%;font-weight:600}
-table.tareas td[data-etiqueta="Tarea"]::before{content:"";display:inline-block;width:16px;height:16px;margin:0 10px -3px 0;border:2px solid var(--acento);border-radius:50%}
+table.tareas td[data-etiqueta="Tarea"]{width:52%;font-weight:600}
+table.tareas td[data-etiqueta="Pidió"]{color:var(--texto)}
+table.tareas .cita{padding:0;background:none;color:var(--suave);font-size:inherit;font-weight:400}
 table.tareas td[data-etiqueta="Cuándo"]{white-space:nowrap}
 .ninguna{margin:6px 0 4px;color:var(--suave)}
 .columnas{display:grid;grid-template-columns:1fr;gap:0 40px}
@@ -142,7 +152,7 @@ export function renderReporte({ chat, nombre, desde, hasta, markdown, resumen, m
     : 'Todavía no hay ningún mensaje guardado de este chat. Los que lleguen se guardan solos.';
   const cuerpo = vacio
     ? `<div class="vacio"><p><strong>No hay mensajes guardados de este chat en ese periodo.</strong></p><p>${desdeVigilar}</p></div>`
-    : resumen ? resumenAHtml(resumen) : markdownAHtml(markdown);
+    : resumen ? resumenAHtml(resumen, nombre || '') : markdownAHtml(markdown);
   const acciones = enlaceConversacion
     ? `<p class="acciones"><a class="boton-enlace" href="${escaparHtml(enlaceConversacion)}">${ICONO_CHAT}Ver conversación</a></p>`
     : '';

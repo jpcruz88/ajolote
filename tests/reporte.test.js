@@ -181,7 +181,7 @@ const RESUMEN = {
 test('renderReporte con resumen estructurado muestra las tareas en una tabla de tres columnas', () => {
   const html = renderReporte({ chat: 'a@g.us', nombre: 'X', resumen: RESUMEN, mensajes: 344 });
   assert.match(html, /<table class="tareas">/);
-  for (const col of ['Tarea', 'Pidió', 'Cuándo']) assert.match(html, new RegExp('<th[^>]*>' + col + '</th>'));
+  for (const col of ['Tarea', 'Quién la pidió', 'Cuándo la pidió']) assert.match(html, new RegExp('<th[^>]*>' + col + '</th>'));
   assert.equal((html.match(/<tbody>[\s\S]*?<\/tbody>/)[0].match(/<tr>/g) || []).length, 2);
   assert.match(html, /<td data-etiqueta="Tarea">Aplicar ajustes visuales al reporte<\/td>/);
   assert.match(html, /<td data-etiqueta="Pidió">Ana &lt;b&gt;<\/td>/);
@@ -206,4 +206,30 @@ test('renderReporte con listas vacías lo dice en vez de mostrar una tabla o col
   assert.match(html, /Ninguna tarea en este periodo\./);
   assert.match(html, /Sin temas de trabajo\./);
   assert.match(html, /Nada personal\./);
+});
+
+test('las tareas se presentan como lo que te pidieron, sin casillas que parezcan marcables', () => {
+  const html = renderReporte({ chat: 'a@g.us', nombre: 'X', resumen: RESUMEN, mensajes: 344 });
+  assert.match(html, /<h2>Lo que te pidieron /);
+  assert.ok(!html.includes('Tareas que me pidieron'));
+  assert.ok(!/td\[data-etiqueta="Tarea"\]::before/.test(html), 'sin círculo vacío antes de cada tarea');
+});
+
+test('quién pidió: un nombre genérico se sustituye por el nombre del chat y "yo" por "Tú"', () => {
+  const resumen = { tareas: [
+    { tarea: 'Mandar la factura', quien: 'contacto', cuando: '' },
+    { tarea: 'Revisar el contrato', quien: 'alguien del grupo', cuando: '' },
+    { tarea: 'Llamar al banco', quien: '', cuando: '' },
+    { tarea: 'Pagar la renta', quien: 'yo', cuando: '' },
+    { tarea: 'Enviar el reporte', quien: 'Beto', cuando: '' },
+  ], temas: [], personal: [] };
+  const html = renderReporte({ chat: 'a@g.us', nombre: 'Pedro Muñoz', resumen, mensajes: 9 });
+  const quien = [...html.matchAll(/<td data-etiqueta="Pidió">(.*?)<\/td>/g)].map((m) => m[1]);
+  assert.deepEqual(quien, ['Pedro Muñoz', 'Pedro Muñoz', 'Pedro Muñoz', 'Tú', 'Beto']);
+});
+
+test('quién pidió sin nombre de chat deja una raya en vez de la palabra "contacto"', () => {
+  const resumen = { tareas: [{ tarea: 'Mandar la factura', quien: 'contacto', cuando: '' }], temas: [], personal: [] };
+  const html = renderReporte({ chat: 'a@g.us', resumen, mensajes: 3 });
+  assert.match(html, /<td data-etiqueta="Pidió">—<\/td>/);
 });

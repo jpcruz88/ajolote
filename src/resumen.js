@@ -4,7 +4,7 @@ import { formatoLocal } from './fechas.js';
 const INSTRUCCIONES = `Eres un asistente que resume conversaciones de WhatsApp para su dueño.
 "yo" es el dueño; los demás son sus contactos.
 Responde en español, solo con JSON que tenga tres listas:
-- "tareas": lo que me pidieron hacer; lista vacía si no hay. Cada una con "tarea" (qué hay que hacer, en una frase corta que empiece con verbo), "quien" (quién la pidió) y "cuando" (la fecha y hora del mensaje donde se pidió, citada tal cual en la forma [AAAA-MM-DD HH:MM]).
+- "tareas": lo que me pidieron hacer; lista vacía si no hay. Cada una con "tarea" (qué hay que hacer, en una frase corta que empiece con verbo y se entienda sin leer la conversación: incluye el objeto concreto y para quién o para qué), "quien" (el nombre de quien la pidió) y "cuando" (cuándo me la pidieron: la fecha y hora del mensaje donde se pidió, citada tal cual en la forma [AAAA-MM-DD HH:MM]; no es una fecha límite).
 - "temas": temas de trabajo. Cada uno con "titulo" (de 2 a 5 palabras) y "detalle" (una o dos frases).
 - "personal": temas personales. Cada uno con "titulo" y "detalle"; sin detalles sensibles innecesarios.
 Si un tema es ambiguo, ponlo en "personal" y escribe (?) al final del detalle.
@@ -47,7 +47,7 @@ const NOTA_GRUPO = `
 
 Esta conversación es de un grupo: escriben varias personas y cada línea empieza con el nombre de quien escribió.
 En las tareas indica quién las pidió y no le atribuyas a una persona lo que dijo otra.
-Si una tarea es para otra persona y no para mí, no la pongas en "Tareas que me pidieron"; menciónala en los temas.`;
+Si una tarea es para otra persona y no para mí, no la pongas en las tareas; menciónala en los temas.`;
 
 // Texto visible de un mensaje: audio e imagen usan su textoMedia
 // (transcripción o descripción); si no hay nada, se marca como no procesado.
@@ -64,15 +64,17 @@ function textoDe(m) {
   return m.texto ?? '';
 }
 
-function quienEs(m, grupo) {
+function quienEs(m, grupo, contacto) {
   if (m.propio) return 'yo';
-  if (!grupo) return 'contacto';
+  if (!grupo) return contacto || 'contacto';
   return String(m.nombre ?? '').trim() || 'alguien del grupo';
 }
 
-export function construirPrompt(mensajes) {
+// contacto: nombre de la otra persona en un chat individual; sin él se escribe "contacto".
+export function construirPrompt(mensajes, { contacto } = {}) {
   const grupo = mensajes.some((m) => m.esGrupo);
-  const lineas = mensajes.map((m) => `[${formatoLocal(m.fecha)}] ${quienEs(m, grupo)}: ${textoDe(m)}`);
+  const nombre = String(contacto ?? '').trim();
+  const lineas = mensajes.map((m) => `[${formatoLocal(m.fecha)}] ${quienEs(m, grupo, nombre)}: ${textoDe(m)}`);
   return `${INSTRUCCIONES}${grupo ? NOTA_GRUPO : ''}\n\nConversación:\n${lineas.join('\n')}`;
 }
 
@@ -81,6 +83,7 @@ export async function resumir({
   apiKey,
   model = 'gemini-3.1-flash-lite',
   fetchFn = fetch,
+  contacto,
 }) {
   if (!mensajes || mensajes.length === 0) {
     return 'No hay mensajes en ese periodo.';
@@ -90,7 +93,7 @@ export async function resumir({
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
     body: JSON.stringify({
-      contents: [{ parts: [{ text: construirPrompt(mensajes) }] }],
+      contents: [{ parts: [{ text: construirPrompt(mensajes, { contacto }) }] }],
       generationConfig: { temperature: 0.2, responseMimeType: 'application/json', responseSchema: ESQUEMA },
     }),
   });
