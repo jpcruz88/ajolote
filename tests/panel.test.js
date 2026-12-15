@@ -46,9 +46,9 @@ test('GET / lista todos los chats guardados, el más reciente primero, con nombr
 test('cada fila dice cuándo fue el último mensaje y cuántos hay', async () => {
   const { panel } = montar();
   const { html } = await get(panel, '/');
-  assert.match(html, /hoy 14:20 · 1161 mensajes/);
-  assert.match(html, /ayer 19:40 · 312 mensajes/);
-  assert.match(html, /16 oct · 5 mensajes/);
+  assert.match(html, /hoy 14:20[\s\S]*?1161 mensajes/);
+  assert.match(html, /ayer 19:40[\s\S]*?312 mensajes/);
+  assert.match(html, /16 oct[\s\S]*?5 mensajes/);
 });
 
 test('un contacto o grupo sin nombre se muestra claro, sin el número completo', async () => {
@@ -359,4 +359,21 @@ test('el nombre de Evolution manda sobre el de los mensajes', async () => {
   const { html } = await get(panel, '/');
   assert.match(html, /data-buscar="Ana &lt;b&gt;&amp; Co/);
   assert.ok(!html.includes('Nombre del mensaje'));
+});
+
+test('el reporte de un chat que Evolution no nombra lleva el nombre con que escribe la persona', async () => {
+  const { panel, llamadas } = montar({ almacen: { resumenChats: async () => [
+    { chat: JID, total: 3, primero: iso(2026, 9, 1), ultimo: iso(2026, 10, 10), esGrupo: false, nombreEnMensajes: 'Pedro Muñoz' },
+  ], formas: async (c) => [c] }, evolution: { listarChats: async () => [] } });
+  const r = await panel({ metodo: 'POST', ruta: '/resumen', cuerpo: { chat: JID, desde: '2026-11-10', hasta: '2026-11-10' } });
+  assert.equal(r.estado, 200);
+  assert.equal(llamadas[0].nombre, 'Pedro Muñoz');
+});
+
+test('el nombre de Evolution manda también en el reporte', async () => {
+  const { panel, llamadas } = montar({ almacen: { resumenChats: async () => [
+    { chat: JID, total: 3, primero: iso(2026, 9, 1), ultimo: iso(2026, 10, 10), esGrupo: false, nombreEnMensajes: 'Nombre del mensaje' },
+  ], formas: async (c) => [c] } });
+  await panel({ metodo: 'POST', ruta: '/resumen', cuerpo: { chat: JID, desde: '2026-11-10', hasta: '2026-11-10' } });
+  assert.equal(llamadas[0].nombre, 'Ana <b>& Co');
 });

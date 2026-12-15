@@ -82,30 +82,30 @@ export function markdownAHtml(md) {
 
 const CSS = BASE_CSS + `
 .pagina.ancha{max-width:68rem}
-header{margin:4px 0 0}
-h1{margin:4px 0 6px;font-size:1.6rem;line-height:1.2;letter-spacing:-.01em;overflow-wrap:anywhere}
+header{margin:12px 16px 0}
+h1{margin:4px 0 6px;font-size:1.5rem;line-height:1.2;letter-spacing:-.01em;overflow-wrap:anywhere}
 .meta{margin:0;color:var(--suave);font-size:.95rem}
-.contenido{margin-top:20px;padding:8px 20px 20px;background:var(--sup);border:1px solid var(--borde);border-radius:12px}
-h2{margin:24px 0 8px;padding-top:16px;border-top:1px solid var(--borde);font-size:1.25rem;line-height:1.3}
+.contenido{margin:16px 12px 0;padding:8px 20px 20px;background:var(--sup);border-radius:12px;box-shadow:0 1px 2px rgba(11,20,26,.12)}
+h2{margin:20px 0 8px;padding-top:14px;border-top:1px solid var(--borde);font-size:1.25rem;line-height:1.3}
 .contenido>h2:first-child{margin-top:12px;padding-top:0;border-top:0}
 h3{margin:18px 0 6px;font-size:1.05rem}
 ul{margin:6px 0;padding-left:1.25rem}
 li{margin:8px 0;line-height:1.5}
 strong{font-weight:650}
 p{margin:10px 0}
-.cita{display:inline-block;padding:0 7px;border-radius:6px;background:var(--aviso);color:var(--sobre-aviso);font-size:.85em;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cita{display:inline-block;padding:0 8px;border-radius:999px;background:var(--aviso);color:var(--sobre-aviso);font-size:.85em;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
 .contenido.sin-tarjeta{padding:0;background:none;border:0}
 .vacio{margin:16px 0 8px;padding:16px;background:var(--sup2);border-radius:10px}
 .vacio p{margin:0 0 8px}
 .vacio p:last-child{margin:0;color:var(--suave)}
 .cuenta{margin-left:6px;color:var(--suave);font-size:.9rem;font-weight:500;font-variant-numeric:tabular-nums}
 .bloque-tareas>h2{margin-top:12px;padding-top:0;border-top:0}
-table.tareas{width:100%;border-collapse:collapse;margin:4px 0 8px}
+table.tareas{width:100%;border-collapse:collapse;margin:4px 0 0}
 table.tareas th{padding:8px 12px 8px 0;text-align:left;font-size:.85rem;font-weight:600;color:var(--suave);border-bottom:1px solid var(--borde)}
 table.tareas td{padding:12px 12px 12px 0;vertical-align:top;border-bottom:1px solid var(--borde);overflow-wrap:anywhere}
 table.tareas tr:last-child td{border-bottom:0}
 table.tareas td[data-etiqueta="Tarea"]{width:56%;font-weight:600}
-table.tareas td[data-etiqueta="Tarea"]::before{content:"";display:inline-block;width:15px;height:15px;margin:0 10px -2px 0;border:1.5px solid var(--suave);border-radius:4px}
+table.tareas td[data-etiqueta="Tarea"]::before{content:"";display:inline-block;width:16px;height:16px;margin:0 10px -3px 0;border:2px solid var(--acento);border-radius:50%}
 table.tareas td[data-etiqueta="Cuándo"]{white-space:nowrap}
 .ninguna{margin:6px 0 4px;color:var(--suave)}
 .columnas{display:grid;grid-template-columns:1fr;gap:0 40px}

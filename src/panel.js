@@ -11,6 +11,8 @@ const AVISO_DESCONECTADO = 'WhatsApp está desconectado: no se puede cargar la l
 export const AVISO_SESION_CERRADA = 'WhatsApp está desconectado: no llegan mensajes nuevos. En la Mac abre http://127.0.0.1:8080/manager y escanea el QR otra vez.';
 const SOLO_NUMERO = /^\d{6,}$/;
 const esNombre = (n) => typeof n === 'string' && n.trim() !== '' && !SOLO_NUMERO.test(n.trim());
+// Respaldo cuando Evolution no nombra el chat: el nombre con que escribe la otra persona (ver almacen.resumenChats).
+const nombreEnMensajes = (c) => (esNombre(c?.nombreEnMensajes) ? c.nombreEnMensajes : undefined);
 
 export function crearPanel({ almacen, evolution, nombres, generar, video, sincronizacion, ahora = () => new Date() }) {
   let videoEnCurso = false;
@@ -34,7 +36,7 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, sincro
   async function nombreDe(c, mapa) {
     for (const forma of await almacen.formas(c.chat)) if (mapa.has(forma)) return mapa.get(forma);
     if (c.esGrupo) return 'Grupo sin nombre';
-    if (esNombre(c.nombreEnMensajes)) return c.nombreEnMensajes;
+    if (nombreEnMensajes(c)) return nombreEnMensajes(c);
     const id = c.chat.split('@')[0];
     return `Contacto sin nombre (…${id.slice(-4)})`;
   }
@@ -112,7 +114,7 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, sincro
       }
       // El nombre sale de la lista en memoria; si Evolution no responde, el reporte sigue sin nombre.
       const { mapa } = await leerNombres();
-      const nombre = (await almacen.formas(chat)).map((f) => mapa.get(f)).find(Boolean);
+      const nombre = (await almacen.formas(chat)).map((f) => mapa.get(f)).find(Boolean) ?? nombreEnMensajes(await encontrar(chat));
       const { url } = await generar({ chat, nombre, desde: inicioDelDia(desde), hasta: finDelDia(hasta) });
       return { estado: 200, cuerpo: { url } };
     }

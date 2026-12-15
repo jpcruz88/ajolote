@@ -4,3 +4,6 @@ node_modules/
 ._*
 e2e/capturas/
 curl-instagram.txt
+.impeccable/hook.cache.json
+.impeccable/mocks/
+.impeccable/review/
