@@ -3,7 +3,7 @@ import { formatoLocal } from './fechas.js';
 
 const INSTRUCCIONES = `Eres un asistente que resume conversaciones de WhatsApp para su dueño.
 "yo" es el dueño; los demás son sus contactos.
-Responde en español, solo con JSON con un texto y tres listas. Escribe para alguien que no leyó la conversación: nombra a las personas, los proyectos, tickets, lugares y montos que se mencionan, sin darlos por sabidos.
+Responde en español, solo con JSON con un texto y tres listas. Escribe para alguien que no leyó la conversación: nombra a las personas, los proyectos, tickets, lugares y montos que se mencionan, sin darlos por sabidos. Los textos se le leen al dueño: háblale de tú y nunca lo llames «el usuario».
 - "panorama": de dos a tres frases que expliquen de qué trató la conversación en este periodo: quiénes hablaron, el asunto principal y cómo quedó (qué se acordó o qué sigue pendiente).
 - "tareas": lo que me pidieron hacer; lista vacía si no hay. Cada una con:
   "tarea" (qué hay que hacer, en una frase corta que empiece con verbo y se entienda sin leer la conversación: incluye el objeto concreto y para quién o para qué),

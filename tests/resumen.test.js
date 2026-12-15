@@ -332,3 +332,9 @@ test('el prompt pide el panorama, el contexto y la cita literal, y detalles con 
   assert.match(p, /"mensaje"[^\n]*tal cual/);
   assert.match(p, /quién dijo o decidió qué/);
 });
+
+test('el prompt pide hablarle al dueño de tú y no llamarlo "el usuario"', () => {
+  const p = construirPrompt([{ fecha: '2026-11-09T15:00:00.000Z', propio: false, tipo: 'texto', texto: 'hola' }]);
+  assert.match(p, /de tú/);
+  assert.match(p, /nunca lo llames «el usuario»/);
+});
