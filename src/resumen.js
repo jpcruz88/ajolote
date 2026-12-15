@@ -3,10 +3,16 @@ import { formatoLocal } from './fechas.js';
 
 const INSTRUCCIONES = `Eres un asistente que resume conversaciones de WhatsApp para su dueño.
 "yo" es el dueño; los demás son sus contactos.
-Responde en español, solo con JSON que tenga tres listas:
-- "tareas": lo que me pidieron hacer; lista vacía si no hay. Cada una con "tarea" (qué hay que hacer, en una frase corta que empiece con verbo y se entienda sin leer la conversación: incluye el objeto concreto y para quién o para qué), "quien" (el nombre de quien la pidió) y "cuando" (cuándo me la pidieron: la fecha y hora del mensaje donde se pidió, citada tal cual en la forma [AAAA-MM-DD HH:MM]; no es una fecha límite).
-- "temas": temas de trabajo. Cada uno con "titulo" (de 2 a 5 palabras) y "detalle" (una o dos frases).
-- "personal": temas personales. Cada uno con "titulo" y "detalle"; sin detalles sensibles innecesarios.
+Responde en español, solo con JSON con un texto y tres listas. Escribe para alguien que no leyó la conversación: nombra a las personas, los proyectos, tickets, lugares y montos que se mencionan, sin darlos por sabidos.
+- "panorama": de dos a tres frases que expliquen de qué trató la conversación en este periodo: quiénes hablaron, el asunto principal y cómo quedó (qué se acordó o qué sigue pendiente).
+- "tareas": lo que me pidieron hacer; lista vacía si no hay. Cada una con:
+  "tarea" (qué hay que hacer, en una frase corta que empiece con verbo y se entienda sin leer la conversación: incluye el objeto concreto y para quién o para qué),
+  "contexto" (una o dos frases con lo necesario para hacerla: por qué se pidió, de qué proyecto o ticket es, plazos o datos que se dieron; vacío si no hay nada más),
+  "mensaje" (el mensaje donde me lo pidieron, copiado tal cual de la conversación, sin corregirlo y de 200 caracteres como máximo; si es más largo copia solo la parte que lo pide),
+  "quien" (el nombre de quien la pidió) y
+  "cuando" (cuándo me la pidieron: la fecha y hora del mensaje donde se pidió, citada tal cual en la forma [AAAA-MM-DD HH:MM]; no es una fecha límite).
+- "temas": temas de trabajo. Cada uno con "titulo" (de 2 a 5 palabras) y "detalle" (dos o tres frases: qué pasó, quién dijo o decidió qué y cómo quedó).
+- "personal": temas personales. Cada uno con "titulo" y "detalle" (igual de concreto); sin detalles sensibles innecesarios.
 Si un tema es ambiguo, ponlo en "personal" y escribe (?) al final del detalle.
 No inventes nada que no esté en los mensajes.`;
 
@@ -19,24 +25,33 @@ const ESQUEMA = (() => {
   return {
     type: 'OBJECT',
     properties: {
-      tareas: lista({ tarea: cadena, quien: cadena, cuando: cadena }),
+      panorama: cadena,
+      tareas: lista({ tarea: cadena, contexto: cadena, mensaje: cadena, quien: cadena, cuando: cadena }),
       temas: lista({ titulo: cadena, detalle: cadena }),
       personal: lista({ titulo: cadena, detalle: cadena }),
     },
-    required: ['tareas', 'temas', 'personal'],
+    required: ['panorama', 'tareas', 'temas', 'personal'],
   };
 })();
 
+const normalizar = (t) => String(t ?? '').toLowerCase().replace(/\s+/g, ' ').replace(/^["“”«»' ]+|["“”«»' ]+$/g, '').trim();
 const limpio = (v) => (typeof v === 'string' ? v.trim() : '');
 
 // El JSON de Gemini, ya limpio; null si no tiene la forma pedida.
-function leerEstructura(texto) {
+function leerEstructura(texto, mensajes = []) {
   let d;
   try { d = JSON.parse(texto); } catch { return null; }
   if (!d || !Array.isArray(d.tareas) || !Array.isArray(d.temas) || !Array.isArray(d.personal)) return null;
   const tema = (x) => ({ titulo: limpio(x?.titulo), detalle: limpio(x?.detalle) });
+  // La cita solo se conserva si de verdad aparece en la conversación: así no se muestra algo que Gemini inventó.
+  const textos = mensajes.map((m) => normalizar(textoDe(m)));
+  const citaReal = (cita) => {
+    const q = normalizar(cita.replace(/(\.{3}|…)\s*$/, ''));
+    return q && textos.some((t) => t.includes(q)) ? cita : '';
+  };
   return {
-    tareas: d.tareas.map((x) => ({ tarea: limpio(x?.tarea), quien: limpio(x?.quien), cuando: limpio(x?.cuando) })).filter((x) => x.tarea),
+    panorama: limpio(d.panorama),
+    tareas: d.tareas.map((x) => ({ tarea: limpio(x?.tarea), contexto: limpio(x?.contexto), mensaje: citaReal(limpio(x?.mensaje)), quien: limpio(x?.quien), cuando: limpio(x?.cuando) })).filter((x) => x.tarea),
     temas: d.temas.map(tema).filter((x) => x.titulo || x.detalle),
     personal: d.personal.map(tema).filter((x) => x.titulo || x.detalle),
   };
@@ -102,5 +117,5 @@ export async function resumir({
   const texto = json.candidates?.[0]?.content?.parts?.[0]?.text;
   if (!texto) throw new Error('Gemini no devolvió texto');
   // Con la forma pedida: { tareas, temas, personal }. Si no, el texto tal cual (se muestra como Markdown).
-  return leerEstructura(texto) ?? texto;
+  return leerEstructura(texto, mensajes) ?? texto;
 }

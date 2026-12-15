@@ -170,23 +170,36 @@ test('markdownAHtml reconoce las viñetas con negrita al inicio como etiqueta de
 });
 
 const RESUMEN = {
+  panorama: 'Ana y Beto coordinan la imprenta de noviembre.',
   tareas: [
-    { tarea: 'Aplicar ajustes visuales al reporte', quien: 'Ana <b>', cuando: '[2026-11-10 13:22]' },
-    { tarea: 'Revisar la detección de imágenes', quien: 'Beto', cuando: '' },
+    { tarea: 'Aplicar ajustes visuales al reporte', contexto: 'Es para la entrega del jueves.', mensaje: 'Ocupo los ajustes <b>ya</b>', quien: 'Ana <b>', cuando: '[2026-11-10 13:22]' },
+    { tarea: 'Revisar la detección de imágenes', contexto: '', mensaje: '', quien: 'Beto', cuando: '' },
   ],
   temas: [{ titulo: 'Infraestructura', detalle: 'Caídas nocturnas en el endpoint de precios.' }, { titulo: 'Normativa', detalle: 'Se marca error crítico.' }],
   personal: [{ titulo: 'Cumpleaños', detalle: 'Reunión por el cumpleaños del Toro.' }],
 };
 
-test('renderReporte con resumen estructurado muestra las tareas en una tabla de tres columnas', () => {
+test('renderReporte abre con "De qué trata" cuando hay panorama', () => {
   const html = renderReporte({ chat: 'a@g.us', nombre: 'X', resumen: RESUMEN, mensajes: 344 });
-  assert.match(html, /<table class="tareas">/);
-  for (const col of ['Tarea', 'Quién la pidió', 'Cuándo la pidió']) assert.match(html, new RegExp('<th[^>]*>' + col + '</th>'));
-  assert.equal((html.match(/<tbody>[\s\S]*?<\/tbody>/)[0].match(/<tr>/g) || []).length, 2);
-  assert.match(html, /<td data-etiqueta="Tarea">Aplicar ajustes visuales al reporte<\/td>/);
-  assert.match(html, /<td data-etiqueta="Pidió">Ana &lt;b&gt;<\/td>/);
-  assert.match(html, /<time class="cita" datetime="2026-11-10T13:22">10 nov, 13:22<\/time>/);
+  assert.match(html, /<section class="panorama"><h2>De qué trata<\/h2><p>Ana y Beto coordinan la imprenta de noviembre\.<\/p><\/section>/);
+  assert.ok(html.indexOf('De qué trata') < html.indexOf('Lo que te pidieron'));
+  const sin = renderReporte({ chat: 'a@g.us', nombre: 'X', resumen: { ...RESUMEN, panorama: '' }, mensajes: 3 });
+  assert.ok(!sin.includes('De qué trata'));
+});
+
+test('cada tarea muestra qué hacer, su contexto, el mensaje original y quién y cuándo la pidió', () => {
+  const html = renderReporte({ chat: 'a@g.us', nombre: 'X', resumen: RESUMEN, mensajes: 344 });
+  assert.match(html, /<ul class="tareas">/);
+  const filas = html.match(/<li class="tarea-fila">[\s\S]*?<\/li>/g);
+  assert.equal(filas.length, 2);
+  assert.match(filas[0], /<p class="tarea">Aplicar ajustes visuales al reporte<\/p>/);
+  assert.match(filas[0], /<p class="contexto">Es para la entrega del jueves\.<\/p>/);
+  assert.match(filas[0], /<q class="mensaje">Ocupo los ajustes &lt;b&gt;ya&lt;\/b&gt;<\/q>/);
+  assert.match(filas[0], /Te lo pidió <strong>Ana &lt;b&gt;<\/strong> · <time datetime="2026-11-10T13:22">10 nov, 13:22<\/time>/);
   assert.ok(!html.includes('<b>'), 'todo se escapa');
+  assert.ok(!filas[1].includes('class="contexto"') && !filas[1].includes('class="mensaje"'), 'sin contexto ni mensaje no se pintan vacíos');
+  assert.match(filas[1], /Te lo pidió <strong>Beto<\/strong>/);
+  assert.ok(!filas[1].includes('<time'));
 });
 
 test('renderReporte pone temas de trabajo y personal lado a lado, con título y detalle', () => {
@@ -202,7 +215,7 @@ test('renderReporte pone temas de trabajo y personal lado a lado, con título y 
 
 test('renderReporte con listas vacías lo dice en vez de mostrar una tabla o columna vacía', () => {
   const html = renderReporte({ chat: 'a@g.us', nombre: 'X', resumen: { tareas: [], temas: [], personal: [] }, mensajes: 4 });
-  assert.ok(!html.includes('<table'));
+  assert.ok(!html.includes('class="tareas"'));
   assert.match(html, /Ninguna tarea en este periodo\./);
   assert.match(html, /Sin temas de trabajo\./);
   assert.match(html, /Nada personal\./);
@@ -212,10 +225,10 @@ test('las tareas se presentan como lo que te pidieron, sin casillas que parezcan
   const html = renderReporte({ chat: 'a@g.us', nombre: 'X', resumen: RESUMEN, mensajes: 344 });
   assert.match(html, /<h2>Lo que te pidieron /);
   assert.ok(!html.includes('Tareas que me pidieron'));
-  assert.ok(!/td\[data-etiqueta="Tarea"\]::before/.test(html), 'sin círculo vacío antes de cada tarea');
+  assert.ok(!html.includes('<table'), 'ya no hay tabla de tres columnas');
 });
 
-test('quién pidió: un nombre genérico se sustituye por el nombre del chat y "yo" por "Tú"', () => {
+test('quién pidió: un nombre genérico se sustituye por el nombre del chat y "yo" por "Lo pediste tú"', () => {
   const resumen = { tareas: [
     { tarea: 'Mandar la factura', quien: 'contacto', cuando: '' },
     { tarea: 'Revisar el contrato', quien: 'alguien del grupo', cuando: '' },
@@ -224,12 +237,16 @@ test('quién pidió: un nombre genérico se sustituye por el nombre del chat y "
     { tarea: 'Enviar el reporte', quien: 'Beto', cuando: '' },
   ], temas: [], personal: [] };
   const html = renderReporte({ chat: 'a@g.us', nombre: 'Pedro Muñoz', resumen, mensajes: 9 });
-  const quien = [...html.matchAll(/<td data-etiqueta="Pidió">(.*?)<\/td>/g)].map((m) => m[1]);
-  assert.deepEqual(quien, ['Pedro Muñoz', 'Pedro Muñoz', 'Pedro Muñoz', 'Tú', 'Beto']);
+  const meta = [...html.matchAll(/<p class="origen">(.*?)<\/p>/g)].map((m) => m[1]);
+  assert.deepEqual(meta, [
+    'Te lo pidió <strong>Pedro Muñoz</strong>', 'Te lo pidió <strong>Pedro Muñoz</strong>', 'Te lo pidió <strong>Pedro Muñoz</strong>',
+    'Lo pediste tú', 'Te lo pidió <strong>Beto</strong>',
+  ]);
 });
 
-test('quién pidió sin nombre de chat deja una raya en vez de la palabra "contacto"', () => {
+test('quién pidió sin nombre de chat ni nombre propio no escribe "contacto": omite la línea', () => {
   const resumen = { tareas: [{ tarea: 'Mandar la factura', quien: 'contacto', cuando: '' }], temas: [], personal: [] };
   const html = renderReporte({ chat: 'a@g.us', resumen, mensajes: 3 });
-  assert.match(html, /<td data-etiqueta="Pidió">—<\/td>/);
+  assert.ok(!html.includes('contacto'));
+  assert.ok(!html.includes('class="origen"'));
 });

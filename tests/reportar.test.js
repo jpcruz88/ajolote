@@ -144,7 +144,7 @@ test('un audio del historial que ya se recuperó sí se transcribe en el resumen
   assert.ok(fetchFn.llamadas.some((b) => b.includes('transcripcion') && !b.includes('anterior a la vigilancia')));
 });
 
-test('si Gemini devuelve el resumen estructurado, el reporte lo muestra en tabla y columnas', async () => {
+test('si Gemini devuelve el resumen estructurado, el reporte lo muestra como lista de tareas y columnas', async () => {
   const { base, vigilados, almacen } = await montar(true);
   await almacen.guardar({ id: 'e1', chat: CHAT, tipo: 'texto', texto: 'ocupo 50 copias', fecha: '2026-11-09T10:00:00Z', propio: false });
   const datos = { tareas: [{ tarea: 'Entregar 50 copias', quien: 'Ana', cuando: '[2026-11-09 10:00]' }], temas: [{ titulo: 'Imprenta', detalle: 'Se pidió una cotización.' }], personal: [] };
@@ -154,7 +154,7 @@ test('si Gemini devuelve el resumen estructurado, el reporte lo muestra en tabla
     almacen, vigilados, medios: { apiKey: 'k', fetchFn }, dirReportes: join(base, 'r'),
   });
   const html = await readFile(join(base, 'r', `${id}.html`), 'utf8');
-  assert.match(html, /<table class="tareas">/);
+  assert.match(html, /<ul class="tareas">/);
   assert.match(html, /Entregar 50 copias/);
   assert.match(html, /<strong>Imprenta<\/strong>/);
 });

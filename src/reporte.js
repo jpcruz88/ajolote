@@ -29,34 +29,43 @@ function enLinea(texto) {
     .replace(/(^|[^*\w])\*([^*\s][^*\n]*?)\*(?![*\w])/g, '$1<em>$2</em>');
 }
 
-// Resumen estructurado { tareas, temas, personal }: las tareas en una tabla y los temas en dos columnas.
 // nombre: el del chat; reemplaza los nombres genéricos que a veces deja el resumen ("contacto", "alguien del grupo").
 const GENERICOS = new Set(['', 'contacto', 'el contacto', 'alguien', 'alguien del grupo', 'otro', 'otra persona']);
 function quienPidio(quien, nombre) {
   const q = String(quien ?? '').trim();
   const k = q.toLowerCase();
   if (k === 'yo' || k === 'tú' || k === 'tu') return 'Tú';
-  return GENERICOS.has(k) ? (nombre ? String(nombre) : '—') : q;
+  return GENERICOS.has(k) ? String(nombre ?? '') : q;
 }
 
-export function resumenAHtml({ tareas, temas, personal }, nombre = '') {
-  const fila = (t) => `<tr>
-<td data-etiqueta="Tarea">${escaparHtml(t.tarea)}</td>
-<td data-etiqueta="Pidió">${escaparHtml(quienPidio(t.quien, nombre))}</td>
-<td data-etiqueta="Cuándo">${t.cuando ? conCitas(escaparHtml(t.cuando)) : '—'}</td>
-</tr>`;
+// "15 dic, 08:06" como <time>; una fecha que no se entiende se deja como texto.
+function momento(cuando) {
+  const c = conCitas(escaparHtml(cuando));
+  return c.startsWith('<time') ? c.replace(' class="cita"', '') : c;
+}
+
+// Resumen estructurado { panorama, tareas, temas, personal }: de qué trata, qué te pidieron (con contexto y el
+// mensaje original) y los temas en dos columnas.
+export function resumenAHtml({ panorama, tareas, temas, personal }, nombre = '') {
+  const fila = (t) => {
+    const quien = quienPidio(t.quien, nombre);
+    const cuando = t.cuando ? momento(t.cuando) : '';
+    const de = quien === 'Tú' ? 'Lo pediste tú' : quien ? `Te lo pidió <strong>${escaparHtml(quien)}</strong>` : '';
+    const origen = [de, cuando].filter(Boolean).join(' · ');
+    return `<li class="tarea-fila">
+<p class="tarea">${escaparHtml(t.tarea)}</p>
+${t.contexto ? `<p class="contexto">${enLinea(escaparHtml(t.contexto))}</p>\n` : ''}${t.mensaje ? `<q class="mensaje">${escaparHtml(t.mensaje)}</q>\n` : ''}${origen ? `<p class="origen">${origen}</p>\n` : ''}</li>`;
+  };
   const bloqueTareas = tareas.length === 0
     ? '<p class="ninguna">Ninguna tarea en este periodo.</p>'
-    : `<table class="tareas">
-<thead><tr><th scope="col">Tarea</th><th scope="col">Quién la pidió</th><th scope="col">Cuándo la pidió</th></tr></thead>
-<tbody>
+    : `<ul class="tareas">
 ${tareas.map(fila).join('\n')}
-</tbody>
-</table>`;
+</ul>`;
   const lista = (items, vacio) => (items.length === 0
     ? `<p class="ninguna">${vacio}</p>`
     : `<ul class="temas">${items.map((x) => `<li>${x.titulo ? `<strong>${escaparHtml(x.titulo)}</strong>` : ''}${x.detalle ? `<p>${enLinea(escaparHtml(x.detalle))}</p>` : ''}</li>`).join('')}</ul>`);
-  return `<section class="bloque-tareas"><h2>Lo que te pidieron <span class="cuenta">${tareas.length}</span></h2>
+  const bloquePanorama = panorama ? `<section class="panorama"><h2>De qué trata</h2><p>${enLinea(escaparHtml(panorama))}</p></section>\n` : '';
+  return `${bloquePanorama}<section class="bloque-tareas"><h2>Lo que te pidieron <span class="cuenta">${tareas.length}</span></h2>
 ${bloqueTareas}</section>
 <div class="columnas">
 <section class="columna"><h2>Temas de trabajo <span class="cuenta">${temas.length}</span></h2>${lista(temas, 'Sin temas de trabajo.')}</section>
@@ -103,21 +112,27 @@ ul{margin:6px 0;padding-left:1.25rem}
 li{margin:8px 0;line-height:1.5}
 strong{font-weight:650}
 p{margin:10px 0}
-.cita{display:inline-block;padding:0 8px;border-radius:999px;background:var(--aviso);color:var(--sobre-aviso);font-size:.85em;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cita{display:inline-block;padding:0 8px;border-radius:999px;background:var(--sup2);color:var(--suave);font-size:.85em;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
 .contenido.sin-tarjeta{padding:0;background:none;border:0}
 .vacio{margin:16px 0 8px;padding:16px;background:var(--sup2);border-radius:10px}
 .vacio p{margin:0 0 8px}
 .vacio p:last-child{margin:0;color:var(--suave)}
 .cuenta{margin-left:6px;color:var(--suave);font-size:.9rem;font-weight:500;font-variant-numeric:tabular-nums}
-.bloque-tareas>h2{margin-top:12px;padding-top:0;border-top:0}
-table.tareas{width:100%;border-collapse:collapse;margin:4px 0 0}
-table.tareas th{padding:8px 12px 8px 0;text-align:left;font-size:.85rem;font-weight:600;color:var(--suave);border-bottom:1px solid var(--borde)}
-table.tareas td{padding:12px 12px 12px 0;vertical-align:top;line-height:1.4;border-bottom:1px solid var(--borde);overflow-wrap:anywhere}
-table.tareas tr:last-child td{border-bottom:0}
-table.tareas td[data-etiqueta="Tarea"]{width:52%;font-weight:600}
-table.tareas td[data-etiqueta="Pidió"]{color:var(--texto)}
-table.tareas .cita{padding:0;background:none;color:var(--suave);font-size:inherit;font-weight:400}
-table.tareas td[data-etiqueta="Cuándo"]{white-space:nowrap}
+.panorama>h2,.bloque-tareas>h2{margin-top:12px;padding-top:0;border-top:0}
+.panorama p{margin:4px 0 0;max-width:68ch}
+.bloque-tareas{margin-top:8px;border-top:1px solid var(--borde)}
+.bloque-tareas>h2{margin-top:20px}
+.panorama+.bloque-tareas>h2{margin-top:20px}
+ul.tareas{list-style:none;margin:4px 0 0;padding:0}
+.tarea-fila{margin:0;padding:14px 0;border-bottom:1px solid var(--borde)}
+.tarea-fila:last-child{border-bottom:0}
+.tarea-fila p{margin:0}
+.tarea{font-weight:600;line-height:1.4}
+.contexto{margin-top:4px!important;max-width:68ch}
+.mensaje{display:block;margin-top:8px;padding:8px 12px;max-width:68ch;border-radius:10px;background:var(--sup2);color:var(--suave);font-size:.95rem;overflow-wrap:anywhere}
+.mensaje::before{content:"“"}.mensaje::after{content:"”"}
+.origen{margin-top:6px!important;color:var(--suave);font-size:.9rem;font-variant-numeric:tabular-nums}
+.origen strong{font-weight:600;color:var(--texto)}
 .ninguna{margin:6px 0 4px;color:var(--suave)}
 .columnas{display:grid;grid-template-columns:1fr;gap:0 40px}
 .columna>h2{margin-top:24px}
@@ -126,17 +141,6 @@ ul.temas li{margin:0;padding:12px 0;border-bottom:1px solid var(--borde)}
 ul.temas li:last-child{border-bottom:0}
 ul.temas p{margin:2px 0 0;color:var(--suave)}
 @media(min-width:800px){.columnas{grid-template-columns:1fr 1fr}.columna>h2{padding-top:16px}}
-@media(max-width:640px){
-table.tareas thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-table.tareas,table.tareas tbody,table.tareas tr,table.tareas td{display:block;width:auto}
-table.tareas tr{padding:12px 0;border-bottom:1px solid var(--borde)}
-table.tareas tr:last-child{border-bottom:0}
-table.tareas td{padding:0;border:0}
-table.tareas td[data-etiqueta="Tarea"]{width:auto;margin-bottom:4px}
-table.tareas td[data-etiqueta="Pidió"],table.tareas td[data-etiqueta="Cuándo"]{display:inline;color:var(--suave);font-size:.9rem}
-table.tareas td[data-etiqueta="Pidió"]::before{content:"Pidió: "}
-table.tareas td[data-etiqueta="Pidió"]::after{content:" · "}
-}
 @media print{body{background:#fff;color:#000}.volver,.acciones{display:none}.contenido{border:0;padding:0}.pie{color:#444}}`;
 
 

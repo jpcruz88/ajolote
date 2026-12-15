@@ -271,7 +271,8 @@ test('resumir pide JSON estructurado y devuelve las tres listas ya limpias', asy
   assert.equal(cuerpo.generationConfig.responseMimeType, 'application/json');
   assert.ok(cuerpo.generationConfig.responseSchema, 'manda el esquema');
   assert.deepEqual(r, {
-    tareas: [{ tarea: 'Entregar 50 copias', quien: 'Ana', cuando: '[2026-11-10 13:22]' }],
+    panorama: '',
+    tareas: [{ tarea: 'Entregar 50 copias', contexto: '', mensaje: '', quien: 'Ana', cuando: '[2026-11-10 13:22]' }],
     temas: [{ titulo: 'Imprenta', detalle: 'Se acordó la fecha.' }],
     personal: [],
   });
@@ -292,4 +293,42 @@ test('el prompt pide tareas que se entiendan solas y define "cuando" como el mom
   const p = construirPrompt([{ fecha: '2026-11-09T15:00:00.000Z', propio: false, tipo: 'texto', texto: 'hola' }]);
   assert.match(p, /se entienda sin leer la conversación/);
   assert.match(p, /cuándo me la pidieron/);
+});
+
+function respuesta(datos) {
+  return async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(datos) }] } }] }), { status: 200 });
+}
+
+test('resumir conserva el panorama, el contexto y el mensaje literal de cada tarea', async () => {
+  const datos = {
+    panorama: '  Ana y yo hablamos de la imprenta.  ',
+    tareas: [{ tarea: 'Entregar 50 copias a Ana', contexto: 'Son para la junta del viernes.', mensaje: 'Ocupo 50 copias para el viernes', quien: 'Ana', cuando: '[2026-11-10 13:22]' }],
+    temas: [], personal: [],
+  };
+  const r = await resumir({ mensajes: [{ fecha: 'x', propio: false, texto: 'hola, ocupo 50 copias para el viernes por favor' }], apiKey: 'k', fetchFn: respuesta(datos) });
+  assert.equal(r.panorama, 'Ana y yo hablamos de la imprenta.');
+  assert.equal(r.tareas[0].contexto, 'Son para la junta del viernes.');
+  assert.equal(r.tareas[0].mensaje, 'Ocupo 50 copias para el viernes');
+});
+
+test('un mensaje citado que no aparece en la conversación se descarta; los puntos suspensivos y las mayúsculas no cuentan', async () => {
+  const datos = {
+    panorama: '',
+    tareas: [
+      { tarea: 'A', contexto: '', mensaje: 'esto nunca se dijo', quien: '', cuando: '' },
+      { tarea: 'B', contexto: '', mensaje: 'OCUPO 50 copias…', quien: '', cuando: '' },
+    ],
+    temas: [], personal: [],
+  };
+  const r = await resumir({ mensajes: [{ fecha: 'x', propio: false, texto: 'Ocupo 50  copias para el viernes' }], apiKey: 'k', fetchFn: respuesta(datos) });
+  assert.equal(r.tareas[0].mensaje, '');
+  assert.equal(r.tareas[1].mensaje, 'OCUPO 50 copias…');
+});
+
+test('el prompt pide el panorama, el contexto y la cita literal, y detalles con quién dijo qué', () => {
+  const p = construirPrompt([{ fecha: '2026-11-09T15:00:00.000Z', propio: false, tipo: 'texto', texto: 'hola' }]);
+  assert.match(p, /"panorama"/);
+  assert.match(p, /"contexto"/);
+  assert.match(p, /"mensaje"[^\n]*tal cual/);
+  assert.match(p, /quién dijo o decidió qué/);
 });
