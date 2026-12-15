@@ -38,6 +38,10 @@ que te pidieron. **No responde ni envía nada a WhatsApp.**
    `node src/cli.js --chat 5215511111111@s.whatsapp.net --desde 2026-11-02 --hasta 2026-11-09`
    Imprime la URL local del reporte (`http://127.0.0.1:3100/reportes/<id>`).
 
+## Actualizar Evolution
+
+Una tarea de launchd (`scripts/local.resumen-evolution-update.plist`, lunes 9:00) corre `scripts/actualizar-evolution.mjs`: si hay una versión de parche nueva (2.3.7 a 2.3.8), cambia la imagen en `docker-compose.yml`, recrea Evolution y espera a que conteste; si no contesta, vuelve a la versión anterior y avisa con una notificación. Si sale una versión menor o mayor (2.4.0), solo avisa: actualízala a mano y repite `docs/prueba-manual.md`. Instalación: `cp scripts/local.resumen-evolution-update.plist ~/Library/LaunchAgents/ && launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.resumen-evolution-update.plist`. Log: `~/Library/Logs/resumen-evolution-update.log`.
+
 Para abrir el panel desde el celular u otro lugar, con acceso protegido por Cloudflare Access, sigue [docs/cloudflare.md](docs/cloudflare.md).
 
 ## Ver la conversación
