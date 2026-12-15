@@ -40,11 +40,13 @@ const chats = contactos.map((c, i) => ({
 const almacen = { resumenChats: async () => (vacio ? [] : chats), formas: async (c) => [c] };
 
 // Estado de la sincronización que ve el panel; la prueba lo cambia para revisar cada caso.
+const vistaUso = { mes: { llamadas: 412, costo: 1.2345, porTipo: { transcripcion: { llamadas: 380, costo: 0.8 }, resumen: { llamadas: 20, costo: 0.3 }, imagen: { llamadas: 12, costo: 0.1345 } } }, hoy: { llamadas: 30, costo: 0.12 } };
 let vistaSync = { estado: 'sincronizando', progreso: 64, faltanMin: 3, guardados: 12340, recibidos: 15000, hace: 4, error: null };
 const panel = crearPanel({
   almacen,
   evolution: { listarChats: async () => contactos },
   sincronizacion: { leer: async () => vistaSync },
+  uso: { resumen: async () => vistaUso },
   generar: async () => { await new Promise((r) => setTimeout(r, 1800)); return { id: 'demo', url: '/reportes/demo' }; },
 });
 const srv = createServer(async (req, res) => {
@@ -147,6 +149,9 @@ if (vacio) {
   await ir('', { ...cel, oscuro: false, ancho: 320, alto: 640 });
   informe.sinDesbordeHorizontal320 = await js(sinDesborde);
   await dormir(500);
+  informe.usoVisible = await js("(() => { const c = document.querySelector('#uso'); return !c.hidden && c.querySelector('.uso-titulo').textContent === 'Gemini este mes · US$ 1.23' && c.querySelectorAll('li').length === 3 && c.querySelector('li').textContent.includes('Transcripciones'); })()");
+  informe.usoSinDesborde320 = await js(sinDesborde);
+  await foto('12-movil-uso');
   informe.sincronizacionAvanza = await js("(() => { const c = document.querySelector('#sync'); return !c.hidden && c.querySelector('#sync-titulo').textContent === 'Sincronizando el historial · 64 %' && c.querySelector('#sync-detalle').textContent.startsWith('Faltan unos 3 min') && document.querySelector('#sync-barra').value === 64; })()");
   vistaSync = { estado: 'fallo', progreso: 40, faltanMin: null, guardados: 800, recibidos: 900, hace: 120, error: 'No se pudieron guardar los mensajes de un lote del historial' };
   await ir('', { ...cel, oscuro: false, ancho: 320, alto: 640 });
@@ -169,7 +174,7 @@ const esperado = vacio
       sugiereUltimoDia: true, fechasDentroDeLaFicha: true, rangoTrasSugerencia: true, botonDuranteCarga: true, enlaceReporte: '/reportes/demo',
       sinSugerenciaSiHayHoy: true, dosPanelesEnEscritorio: true, chatActivoMarcado: true,
       sinScrollDePaginaEnEscritorio: true, resumenSeAbreALaDerecha: true, listaSigueVisible: true,
-      sincronizacionAvanza: true, sincronizacionFalla: true, sincronizacionFallaSinDesborde320: true, sincronizacionOcultaSinDatos: true };
+      sincronizacionAvanza: true, sincronizacionFalla: true, sincronizacionFallaSinDesborde320: true, sincronizacionOcultaSinDatos: true, usoVisible: true, usoSinDesborde320: true };
 const fallos = Object.entries(esperado).filter(([k, v]) => informe[k] !== v);
 console.log(JSON.stringify(informe, null, 1));
 if (fallos.length) {

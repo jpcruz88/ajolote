@@ -19,6 +19,7 @@ import { crearMedios } from './medios-http.js';
 import { crearRecuperacion } from './recuperar.js';
 import { crearTranscripcion } from './transcribir.js';
 import { crearEstadoGemini } from './estado-gemini.js';
+import { crearUso } from './uso-gemini.js';
 import { buscarFfmpeg, convertirAM4a } from './audio.js';
 import { generarReporte } from './reportar.js';
 import { leerConfig } from './config.js';
@@ -260,7 +261,8 @@ export async function arrancar(env = process.env) {
   const almacen = new Almacen({ dir, vigilados });
   const dirReportes = join(dir, 'reportes');
   const estadoGemini = crearEstadoGemini({ avisar: avisarEnMac });
-  const medios = { apiKey: cfg.geminiKey, model: cfg.geminiModel, fetchFn: estadoGemini.envolver(fetch) };
+  const uso = crearUso({ archivo: join(dir, 'uso-gemini.jsonl') });
+  const medios = { apiKey: cfg.geminiKey, model: cfg.geminiModel, fetchFn: estadoGemini.envolver(uso.envolver(fetch)) };
   const evolution = crearClienteEvolution(cfg.evolution);
   // Listar contactos y grupos tarda ~10 s (Evolution consulta a WhatsApp): se guarda en memoria y se
   // renueva por detrás, para que el panel abra al instante.
@@ -284,6 +286,7 @@ export async function arrancar(env = process.env) {
       nombres,
       sincronizacion,
       estadoGemini,
+      uso,
       evolution: { listarChats, estadoConexion: () => evolution.estadoConexion() },
       // Resumen de un video de Instagram: se baja a una carpeta temporal, se resume y se borra.
       video: async (url) => {

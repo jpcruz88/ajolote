@@ -36,6 +36,11 @@ input, select, button { font: inherit; color: inherit; caret-color: var(--acento
 .lat-video a { color: var(--acento); font-weight: 600; text-decoration: none; }
 .lat-video a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .resumen-video { white-space: pre-wrap; line-height: 1.55; margin: 0; }
+.uso { margin: 0 12px 8px; padding: 10px 14px; border-radius: var(--radio-s); background: var(--barra); font-size: .9rem; }
+.uso p { margin: 0; }
+.uso-titulo { font-weight: 600; }
+.uso ul { list-style: none; margin: 6px 0 0; padding: 0; color: var(--suave); }
+.uso li { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; font-variant-numeric: tabular-nums; }
 .sync { margin: 0 12px 8px; padding: 10px 14px; border-radius: var(--radio-s); background: var(--barra); font-size: .9rem; }
 .sync.error { background: var(--error-suave); color: var(--error); }
 .sync.ok { background: var(--chip-bg); color: var(--chip-fg); }
@@ -436,6 +441,40 @@ const JS_SYNC = String.raw`
 `;
 
 // La columna izquierda: buscador, filtro y lista. Igual en la pantalla inicial y en cada chat.
+const JS_USO = String.raw`
+(() => {
+  const caja = document.getElementById('uso');
+  if (!caja) return;
+  const NOMBRES = { transcripcion: 'Transcripciones', resumen: 'Resúmenes', imagen: 'Imágenes', video: 'Videos' };
+  const dolares = (n) => n > 0 && n < 0.01 ? 'menos de US$ 0.01' : 'US$ ' + n.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  async function leer() {
+    try {
+      const r = await fetch('/uso', { headers: { accept: 'application/json' } });
+      if (!r.ok) return;
+      const v = await r.json();
+      if (!v.mes || v.mes.llamadas === 0) { caja.hidden = true; return; }
+      const filas = Object.entries(v.mes.porTipo).sort((a, b) => b[1].costo - a[1].costo).map(([tipo, t]) => {
+        const li = document.createElement('li');
+        const a = document.createElement('span'); a.textContent = NOMBRES[tipo] || tipo;
+        const b = document.createElement('span'); b.textContent = t.llamadas + ' · ' + dolares(t.costo);
+        li.append(a, b);
+        return li;
+      });
+      const titulo = document.createElement('p'); titulo.className = 'uso-titulo';
+      titulo.textContent = 'Gemini este mes · ' + dolares(v.mes.costo);
+      const hoy = document.createElement('p'); hoy.className = 'suave';
+      hoy.textContent = 'Hoy ' + dolares(v.hoy.costo) + ' · estimado con precios de lista';
+      const lista = document.createElement('ul'); lista.append(...filas);
+      caja.replaceChildren(titulo, hoy, lista);
+      caja.hidden = false;
+    } catch { /* el gasto es un extra: si falla, el bloque no estorba */ }
+  }
+  leer();
+  setInterval(leer, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) leer(); });
+})();
+`;
+
 function lateral(chats, version, aviso, ahora, activo, conVideo = false) {
   const cuerpo = chats.length === 0
     ? `<div class="vacio"><p><strong>Todavía no hay mensajes guardados.</strong></p><p class="suave">Aparecen aquí en cuanto WhatsApp manda los primeros chats al servicio.</p></div>`
@@ -457,6 +496,8 @@ ${chats.map((c) => fila(c, ahora, c.jid === activo)).join('\n')}
 <div class="aviso-global"><p id="aviso" class="msg error" role="alert"${aviso ? '' : ' hidden'}>${escaparHtml(aviso)}</p></div>
 <div id="sync" class="sync" role="status" aria-live="polite" hidden><p class="sync-titulo" id="sync-titulo"></p><progress id="sync-barra" max="100" hidden></progress><p class="suave" id="sync-detalle"></p></div>
 <script>${JS_SYNC}</script>
+<div id="uso" class="uso" role="status" hidden></div>
+<script>${JS_USO}</script>
 ${conVideo ? `<p class="lat-video"><a href="/video"${activo === 'video' ? ' aria-current="page"' : ''}>Resumir un video de Instagram</a></p>` : ''}
 ${cuerpo}
 ${pie(version)}
