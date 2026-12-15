@@ -42,6 +42,11 @@ que te pidieron. **No responde ni envía nada a WhatsApp.**
 
 Una tarea de launchd (`scripts/local.resumen-evolution-update.plist`, lunes 9:00) corre `scripts/actualizar-evolution.mjs`: si hay una versión de parche nueva (2.3.7 a 2.3.8), cambia la imagen en `docker-compose.yml`, recrea Evolution y espera a que conteste; si no contesta, vuelve a la versión anterior y avisa con una notificación. Si sale una versión menor o mayor (2.4.0), solo avisa: actualízala a mano y repite `docs/prueba-manual.md`. Instalación: `cp scripts/local.resumen-evolution-update.plist ~/Library/LaunchAgents/ && launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.resumen-evolution-update.plist`. Log: `~/Library/Logs/resumen-evolution-update.log`.
 
+## Respaldo y despliegue
+
+- **Respaldo diario:** `scripts/local.resumen-respaldo.plist` (13:00) corre `scripts/respaldar-datos.mjs`: guarda `DATOS_DIR` comprimido en `~/Respaldos/resumen-whatsapp` (o `RESPALDO_DIR`), verifica que se pueda leer, conserva 14 copias y avisa si falla. Está en el mismo disco: para protegerte de un disco dañado, apunta `RESPALDO_DIR` a otro disco. Instalación: `cp scripts/local.resumen-respaldo.plist ~/Library/LaunchAgents/ && launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.resumen-respaldo.plist`.
+- **Desplegar:** el servicio corre desde `/Users/jp/resumen-whatsapp`, con su propio `.env` (el real). Tras hacer commit y push desde cualquier copia, `npm run desplegar` corre las pruebas, actualiza esa copia y reinicia el servicio.
+
 Para abrir el panel desde el celular u otro lugar, con acceso protegido por Cloudflare Access, sigue [docs/cloudflare.md](docs/cloudflare.md).
 
 ## Ver la conversación
