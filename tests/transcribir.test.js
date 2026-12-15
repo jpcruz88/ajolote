@@ -8,7 +8,7 @@ import { Vigilados } from '../src/vigilados.js';
 import { crearTranscripcion } from '../src/transcribir.js';
 import { renderConversacion } from '../src/conversacion.js';
 
-const CHAT = '5215500000001@s.whatsapp.net';
+const CHAT = '55000001@s.whatsapp.net';
 const audio = { id: 'AUD1', chat: CHAT, tipo: 'audio', mediaId: 'AUD1', mimetype: 'audio/ogg', fecha: '2026-11-08T18:40:00.000Z', propio: false, autor: CHAT, nombre: 'Ana' };
 
 function fakeFetch(texto, estado = 200) {
