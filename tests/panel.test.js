@@ -341,3 +341,22 @@ test('todas las pantallas llevan el bloque de sincronización, oculto hasta que 
     assert.match(html, /fetch\('\/sincronizacion'/);
   }
 });
+
+test('un chat que Evolution no nombra toma el nombre con que escribe la persona y se encuentra al buscarlo', async () => {
+  const { panel } = montar({ almacen: { resumenChats: async () => [
+    { chat: JID, total: 3, primero: iso(2026, 9, 1), ultimo: iso(2026, 10, 10), esGrupo: false, nombreEnMensajes: 'Pedro Muñoz' },
+    { chat: LID, total: 2, primero: iso(2026, 9, 1), ultimo: iso(2026, 10, 9), esGrupo: false, nombreEnMensajes: null },
+  ], formas: async (c) => [c] }, evolution: { listarChats: async () => [] } });
+  const { html } = await get(panel, '/');
+  assert.match(html, /data-buscar="Pedro Muñoz \+5215512345678"/);
+  assert.match(html, /Contacto sin nombre/);
+});
+
+test('el nombre de Evolution manda sobre el de los mensajes', async () => {
+  const { panel } = montar({ almacen: { resumenChats: async () => [
+    { chat: JID, total: 3, primero: iso(2026, 9, 1), ultimo: iso(2026, 10, 10), esGrupo: false, nombreEnMensajes: 'Nombre del mensaje' },
+  ], formas: async (c) => [c] } });
+  const { html } = await get(panel, '/');
+  assert.match(html, /data-buscar="Ana &lt;b&gt;&amp; Co/);
+  assert.ok(!html.includes('Nombre del mensaje'));
+});

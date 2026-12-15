@@ -34,6 +34,7 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, sincro
   async function nombreDe(c, mapa) {
     for (const forma of await almacen.formas(c.chat)) if (mapa.has(forma)) return mapa.get(forma);
     if (c.esGrupo) return 'Grupo sin nombre';
+    if (esNombre(c.nombreEnMensajes)) return c.nombreEnMensajes;
     const id = c.chat.split('@')[0];
     return `Contacto sin nombre (…${id.slice(-4)})`;
   }

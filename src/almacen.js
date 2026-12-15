@@ -246,17 +246,27 @@ export class Almacen {
       for (const r of await this.#registros(join(this.dir, f))) {
         if (!r.chat) continue;
         const chat = await this.canonico(r.chat);
-        const c = porChat.get(chat) ?? { chat, total: 0, primero: r.fecha, ultimo: r.fecha, ids: new Set() };
+        const c = porChat.get(chat) ?? { chat, total: 0, primero: r.fecha, ultimo: r.fecha, ids: new Set(), nombreFecha: '', nombreEnMensajes: null };
         if (c.ids.has(r.id)) continue;
         c.ids.add(r.id);
         c.total++;
         if (r.fecha < c.primero) c.primero = r.fecha;
         if (r.fecha > c.ultimo) c.ultimo = r.fecha;
+        // Respaldo para el nombre de un chat individual: el último nombre real con que escribió la otra persona.
+        // Cuando WhatsApp no tiene el nombre, el historial pone su número: eso no cuenta como nombre.
+        if (!r.propio && typeof r.nombre === 'string' && r.nombre.trim() !== '' && !/^\d{6,}$/.test(r.nombre.trim()) && r.fecha >= c.nombreFecha) {
+          c.nombreFecha = r.fecha;
+          c.nombreEnMensajes = r.nombre.trim();
+        }
         porChat.set(chat, c);
       }
     }
     return [...porChat.values()]
-      .map(({ ids: _ids, ...c }) => ({ ...c, esGrupo: c.chat.endsWith('@g.us') }))
+      .map(({ ids: _ids, nombreFecha: _f, nombreEnMensajes, ...c }) => {
+        const esGrupo = c.chat.endsWith('@g.us');
+        // En un grupo, quien escribe no es el nombre del chat.
+        return { ...c, esGrupo, nombreEnMensajes: esGrupo ? null : nombreEnMensajes };
+      })
       .sort((a, b) => (a.ultimo < b.ultimo ? 1 : a.ultimo > b.ultimo ? -1 : 0));
   }
 

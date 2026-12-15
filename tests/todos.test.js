@@ -13,14 +13,14 @@ const LID = '111111111111111@lid';
 const GRUPO = '120363000000000001@g.us';
 const ts = (iso) => Math.floor(Date.parse(iso) / 1000);
 
-function msg({ id, jid = OTRO, texto, audio, imagen, t = ts('2026-11-10T12:00:00Z'), alt, fromMe = false }) {
+function msg({ id, jid = OTRO, texto, audio, imagen, t = ts('2026-11-10T12:00:00Z'), alt, fromMe = false, nombre = 'Persona' }) {
   const key = { remoteJid: jid, fromMe, id };
   if (alt) key.remoteJidAlt = alt;
   const llave = { mediaKey: 'AQID', directPath: '/v/t62/x', fileLength: 10 };
   const message = audio ? { audioMessage: { mimetype: 'audio/ogg; codecs=opus', ...llave } }
     : imagen ? { imageMessage: { mimetype: 'image/jpeg', caption: imagen === true ? '' : imagen, ...llave } }
     : { conversation: texto };
-  return { key, pushName: 'Persona', message, messageTimestamp: t };
+  return { key, pushName: nombre, message, messageTimestamp: t };
 }
 const lote = (...ms) => ({ event: 'messages.set', instance: 'resumen', data: ms });
 const upsert = (m) => ({ event: 'messages.upsert', instance: 'resumen', data: m });
@@ -88,6 +88,25 @@ test('resumenChats lista cada chat con total, primer y último mensaje, más rec
     assert.equal(lista[1].primero, '2026-10-01T10:00:00.000Z');
     assert.equal(lista[1].ultimo, '2026-10-05T10:00:00.000Z');
     assert.equal(lista[0].esGrupo, true);
+  } finally { await limpiar(dir); }
+});
+
+test('resumenChats da a cada chat individual el último nombre real con que escribió la otra persona', async () => {
+  const { dir, almacen, enviar } = await montar();
+  try {
+    await enviar(lote(
+      msg({ id: '1', jid: OTRO, texto: 'a', nombre: '5215522222222', t: ts('2026-10-01T10:00:00Z') }),
+      msg({ id: '2', jid: OTRO, texto: 'b', nombre: 'Pedro Muñoz', t: ts('2026-10-02T10:00:00Z') }),
+      msg({ id: '3', jid: OTRO, texto: 'c', nombre: 'Mi Nombre', fromMe: true, t: ts('2026-10-03T10:00:00Z') }),
+      msg({ id: '4', jid: OTRO, texto: 'd', nombre: '5215522222222', t: ts('2026-10-04T10:00:00Z') }),
+      msg({ id: '5', jid: GRUPO, texto: 'e', nombre: 'Alguien del grupo', t: ts('2026-11-09T10:00:00Z') }),
+      msg({ id: '6', jid: NUMERO, texto: 'f', nombre: '5215511111111', t: ts('2026-11-08T10:00:00Z') }),
+    ));
+    const lista = await almacen.resumenChats();
+    const de = (jid) => lista.find((c) => c.chat === jid).nombreEnMensajes;
+    assert.equal(de(OTRO), 'Pedro Muñoz');
+    assert.equal(de(GRUPO), null, 'en un grupo el nombre de quien escribe no es el del chat');
+    assert.equal(de(NUMERO), null, 'un número no es un nombre');
   } finally { await limpiar(dir); }
 });
 
