@@ -89,11 +89,11 @@ input:focus { border-color: var(--acento); }
 .busca input { padding-left: 42px; border-radius: 999px; }
 #ayuda-busqueda { margin: 8px 4px 6px; }
 
-.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips { display: inline-flex; flex-wrap: wrap; gap: 2px; max-width: 100%; padding: 3px; border-radius: 22px; background: var(--barra); }
 .chips input { position: absolute; opacity: 0; pointer-events: none; }
 .chip {
-  display: inline-grid; place-items: center; min-height: 44px; padding: 0 16px; text-align: center;
-  border-radius: 999px; background: var(--barra); color: var(--suave); font-size: .9rem; font-weight: 600; cursor: pointer;
+  display: inline-grid; place-items: center; min-height: 40px; padding: 0 16px; text-align: center;
+  border-radius: 999px; background: transparent; color: var(--suave); font-size: .9rem; font-weight: 600; cursor: pointer;
   transition: background .15s, color .15s;
 }
 .chip:hover { background: var(--hover); color: var(--texto); }
@@ -153,6 +153,8 @@ input:focus { border-color: var(--acento); }
 #form-resumen { padding: 12px 16px; background: var(--lateral); border-bottom: 1px solid var(--borde); }
 .barra-form { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
 .acciones-form { display: flex; flex-wrap: wrap; gap: 8px; }
+.barra-form legend { padding: 0; margin: 0 0 6px; font-size: .8rem; font-weight: 600; color: var(--suave); }
+.barra-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .ultimo { margin: 10px 0 0; font-size: .875rem; color: var(--suave); }
 .ultimo .enlace { min-height: 0; }
 #vista { display: none; }
@@ -633,7 +635,7 @@ ${lateral(chats, version, aviso, ahora, c.jid, conVideo)}
 <div class="det-cab"><h1>${nombre}</h1><p class="suave">${meta}</p></div></header>
 <form id="form-resumen" data-chat="${escaparHtml(c.jid)}" data-nombre="${nombre}" novalidate aria-label="Pedir un resumen">
 <div class="barra-form">
-<fieldset><legend class="solo-lectores">Periodo</legend>
+<fieldset><legend>Periodo</legend>
 <div class="chips">
 <input type="radio" name="periodo" value="hoy" id="p-hoy" checked><label class="chip" for="p-hoy">Hoy</label>
 <input type="radio" name="periodo" value="ayer" id="p-ayer"><label class="chip" for="p-ayer">Ayer</label>

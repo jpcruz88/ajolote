@@ -15,23 +15,35 @@ const ID_MEDIO = /^[A-Za-z0-9_-]{1,100}$/;
 const CSS = String.raw`
 body{background:var(--fondo-chat)}
 .pagina{max-width:52rem;padding:0 12px 40px}
-.volver{margin:0 -12px;padding:0 16px;width:calc(100% + 24px);background:var(--barra);border-bottom:1px solid var(--borde)}
-.cabecera{margin:12px 0}
+.barra-sup{position:sticky;top:0;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 -12px;padding:0 12px 0 0;background:var(--barra);border-bottom:1px solid var(--borde)}
+.volver{padding:0 16px}
+.barra-sup .acciones{margin:0}
+.barra-sup .boton-enlace{min-height:36px;padding:0 14px;font-size:.9rem}
+.cabecera{margin:14px 0 12px}
 h1{margin:0 0 2px;font-size:1.2rem;line-height:1.25;font-weight:650;overflow-wrap:anywhere}
 .meta{margin:0;color:var(--suave);font-size:.9rem}
-.ir-dia{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px;max-width:30rem}
-.ir-dia label{font-weight:600;font-size:.9rem;flex-basis:100%}
+.nw{white-space:nowrap}
+.barra{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 6px}
+.herramientas{display:contents}
+.otro-dia{order:3}
+.otro-dia summary{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:999px;color:var(--acento);font-weight:600;cursor:pointer;list-style:none;user-select:none}
+.otro-dia summary::-webkit-details-marker{display:none}
+.otro-dia summary:hover{background:var(--chip-bg)}
+.otro-dia summary:focus-visible{outline:2px solid var(--acento);outline-offset:2px}
+.otro-dia summary svg{width:18px;height:18px}
+.otro-dia[open]{flex-basis:100%}
+.ir-dia{display:flex;align-items:center;gap:8px;margin:4px 0 4px;max-width:26rem}
+.ir-dia label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .ir-dia input[type="date"]{flex:1;min-width:0;min-height:44px;padding:8px 14px;background:var(--sup);color:inherit;font:inherit;border:1px solid var(--borde);border-radius:999px}
-.ir-dia .boton{min-height:44px;padding:0 22px;border-radius:999px;border:1px solid var(--acento);background:transparent;color:var(--acento);font:inherit;font-weight:650;cursor:pointer}
-.ir-dia .boton:hover{background:var(--chip-bg)}
-.herramientas{display:grid;gap:10px;margin:0 0 6px;max-width:30rem}
-.busca{position:relative}
+.ir-dia .boton{min-height:44px;padding:0 22px;border-radius:999px;border:1px solid var(--acento);background:var(--acento);color:var(--sobre-acento);font:inherit;font-weight:650;cursor:pointer}
+.ir-dia .boton:hover{background:var(--acento-hover)}
+.busca{position:relative;flex:1 1 16rem;min-width:0}
 .busca svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);width:18px;height:18px;color:var(--suave);pointer-events:none}
 .busca input{width:100%;min-height:44px;padding:8px 14px 8px 42px;background:var(--sup);color:inherit;font:inherit;border:1px solid var(--borde);border-radius:999px;caret-color:var(--acento)}
 .busca input:focus{border-color:var(--acento)}
-.chips{display:flex;flex-wrap:wrap;gap:8px;border:0;margin:0;padding:0}
+.chips{display:inline-flex;flex-wrap:wrap;gap:2px;margin:0;padding:3px;border:0;border-radius:22px;background:var(--sup)}
 .chips input{position:absolute;opacity:0;pointer-events:none}
-.chip{display:grid;place-items:center;min-height:44px;padding:0 18px;border-radius:999px;font-weight:600;cursor:pointer;background:var(--sup);color:var(--suave);transition:background .15s,color .15s}
+.chip{display:grid;place-items:center;min-height:38px;padding:0 16px;border-radius:999px;font-weight:600;cursor:pointer;background:transparent;color:var(--suave);transition:background .15s,color .15s}
 .chip:hover{color:var(--texto)}
 .chips input:checked+.chip{background:var(--chip-bg);color:var(--chip-fg)}
 .chips input:focus-visible+.chip{outline:2px solid var(--acento);outline-offset:2px}
@@ -56,7 +68,7 @@ h1{margin:0 0 2px;font-size:1.2rem;line-height:1.25;font-weight:650;overflow-wra
 audio{display:block;width:min(300px,100%);height:40px;margin:4px 0}
 .transcripcion{margin:4px 0 0;color:var(--suave);font-size:.9rem}
 .transcripcion strong{color:var(--texto)}
-.transcribir{min-height:36px;padding:0 16px;border:1px solid var(--acento);border-radius:999px;background:transparent;color:var(--acento);font:inherit;font-weight:650;cursor:pointer}
+.transcribir{min-height:40px;padding:0 16px;border:1px solid var(--acento);border-radius:999px;background:transparent;color:var(--acento);font:inherit;font-weight:650;cursor:pointer}
 .transcribir:hover:not(:disabled){background:var(--chip-bg)}
 .transcribir:disabled{opacity:.6;cursor:wait}
 .sin-medio{display:flex;align-items:center;gap:10px;margin:2px 0 4px;padding:10px 12px;background:var(--sup2);border-radius:8px;color:var(--suave)}
@@ -67,15 +79,18 @@ audio{display:block;width:min(300px,100%);height:40px;margin:4px 0}
 .sin-medio p{margin:0}
 .sin-medio.recuperable{flex-wrap:wrap}
 .sin-medio.recuperable p{flex:1;min-width:10rem}
-.cargar{min-height:44px;padding:0 18px;border:1px solid var(--acento);border-radius:999px;background:transparent;color:var(--acento);font:inherit;font-weight:650;cursor:pointer}
+.cargar{min-height:40px;padding:0 18px;border:1px solid var(--acento);border-radius:999px;background:transparent;color:var(--acento);font:inherit;font-weight:650;cursor:pointer}
 .cargar:hover:not(:disabled){background:var(--chip-bg)}
 .cargar:disabled{opacity:.6;cursor:wait}
 .vacio{margin:16px 0;padding:16px;background:var(--sup);border-radius:12px}
 .vacio p{margin:0 0 8px}.vacio p:last-child{margin:0;color:var(--suave)}
 .paginas{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:16px 0;color:var(--suave);font-size:.9rem}
-.pagina-enlace{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border:1px solid var(--acento);border-radius:999px;color:var(--acento);text-decoration:none;font-weight:650;background:transparent}
+.pagina-enlace{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:999px;color:var(--acento);text-decoration:none;font-weight:650}
 .pagina-enlace:hover{background:var(--chip-bg)}
-@media print{body{background:#fff;color:#000}.volver,.acciones,.herramientas,.paginas{display:none}.msg{border:1px solid #bbb;box-shadow:none;break-inside:avoid}}
+.pagina-enlace[rel=prev]::before{content:"‹";font-size:1.3em;line-height:1}
+.pagina-enlace[rel=next]::after{content:"›";font-size:1.3em;line-height:1}
+@media(pointer:coarse){.chip{min-height:44px}.transcribir,.cargar{min-height:44px}}
+@media print{body{background:#fff;color:#000}.barra-sup,.acciones,.barra,.paginas{display:none}.msg{border:1px solid #bbb;box-shadow:none;break-inside:avoid}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 `;
 
@@ -204,9 +219,11 @@ const JS_REFERENTE = String.raw`
   const contenedor = document.createElement('p');
   contenedor.className = 'acciones';
   contenedor.append(enlace);
-  document.querySelector('.cabecera').append(contenedor);
+  document.querySelector('.barra-sup').append(contenedor);
 })();
 `;
+
+const ICONO_CALENDARIO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>';
 
 const dos = (n) => String(n).padStart(2, '0');
 const hora = (iso) => { const d = new Date(iso); return `${dos(d.getHours())}:${dos(d.getMinutes())}`; };
@@ -270,7 +287,7 @@ function navegacion({ chat, desde, hasta, reporte, pagina, totalPaginas }) {
   if (totalPaginas <= 1) return '';
   const enlace = (n, texto) => {
     const q = new URLSearchParams({ chat, desde, hasta, ...(reporte ? { reporte } : {}), pagina: String(n) });
-    return `<a class="pagina-enlace" href="${escaparHtml(`/conversacion?${q}`)}">${texto}</a>`;
+    return `<a class="pagina-enlace" rel="${texto === 'Anterior' ? 'prev' : 'next'}" href="${escaparHtml(`/conversacion?${q}`)}">${texto}</a>`;
   };
   return `<nav class="paginas" aria-label="Páginas de la conversación">
 ${pagina > 1 ? enlace(pagina - 1, 'Anterior') : '<span></span>'}
@@ -306,14 +323,16 @@ export function renderConversacion({ nombre, chat, desde, hasta, reporte, mensaj
 <input type="radio" name="tipo" value="imagen" id="t-imagen"><label class="chip" for="t-imagen">Imágenes</label>
 <input type="radio" name="tipo" value="audio" id="t-audio"><label class="chip" for="t-audio">Audios</label>
 </fieldset>
-<p id="resultado" aria-live="polite"></p>
 </div>`;
-  const irDia = guardados ? `<form id="ir-dia" method="get" action="/conversacion" class="ir-dia">
+  const irDia = guardados ? `<details class="otro-dia"><summary>${ICONO_CALENDARIO}Ir a otro día</summary>
+<form id="ir-dia" method="get" action="/conversacion" class="ir-dia">
 <input type="hidden" name="chat" value="${escaparHtml(chat)}">${reporte ? `<input type="hidden" name="reporte" value="${escaparHtml(reporte)}">` : ''}
-<label for="dia">Ir a otro día</label>
+<label for="dia">Día</label>
 <input type="date" name="dia" id="dia" required min="${escaparHtml(diaClave(guardados.primero))}" max="${escaparHtml(diaClave(guardados.ultimo))}">
-<button type="submit" class="boton secundario">Ir</button>
-</form>` : '';
+<button type="submit" class="boton primario">Ir</button>
+</form>
+</details>` : '';
+  const barra = herramientas || irDia ? `<div class="barra">${herramientas}${irDia}</div>\n${mensajes.length === 0 ? '' : '<p id="resultado" aria-live="polite"></p>'}` : '';
   const pie = version ? `<footer class="pie">Resumen de WhatsApp v${escaparHtml(version)} · Desarrollado por JP</footer>` : '';
   return `<!doctype html>
 <html lang="es">
@@ -327,15 +346,15 @@ ${DETECTAR_MARCO}
 </head>
 <body>
 <div class="pagina">
+<div class="barra-sup">
 <a class="volver" href="/">${FLECHA}Volver al panel</a>
+${acciones}
+</div>
 <header class="cabecera">
 <h1>${titulo}</h1>
-<p class="meta">${escaparHtml(etiquetaPeriodo(desde, hasta))}</p>
-<p class="meta">${cuenta}</p>
-${acciones}
+<p class="meta">${escaparHtml(etiquetaPeriodo(desde, hasta))} <span class="nw">· ${cuenta}</span></p>
 </header>
-${irDia}
-${herramientas}
+${barra}
 <main>
 ${cuerpo}
 </main>

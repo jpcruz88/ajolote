@@ -320,3 +320,32 @@ test('la página sabe llevar la vista al mensaje marcado', () => {
   assert.match(html, /class="msg ajeno destacado"/);
   assert.match(html, /\.destacado[\s\S]*scrollIntoView/);
 });
+
+// ---------- jerarquía de botones ----------
+
+test('jerarquía: "Ver resumen" va en la barra superior junto a volver, no en la cabecera', () => {
+  const html = renderConversacion(base({ total: 1, mensajes: [msg()], reporte: 'abc-123' }));
+  const barra = html.match(/<div class="barra-sup">([\s\S]*?)<\/div>\s*<header/);
+  assert.ok(barra, 'existe la barra superior');
+  assert.match(barra[1], /Volver al panel/);
+  assert.match(barra[1], /class="boton-enlace" href="\/reportes\/abc-123"/);
+  assert.ok(!/<header[\s\S]*boton-enlace[\s\S]*<\/header>/.test(html), 'la cabecera ya no lleva el botón');
+});
+
+test('jerarquía: "Ir a otro día" va plegado y el botón Ir es el único primario de la pantalla', () => {
+  const html = renderConversacion(base({ total: 1, mensajes: [msg()], guardados: { primero: '2026-11-01T10:00:00Z', ultimo: '2026-11-09T10:00:00Z' } }));
+  assert.match(html, /<details class="otro-dia"><summary>[\s\S]*Ir a otro día<\/summary>/);
+  assert.ok(!/<details class="otro-dia" open/.test(html), 'cerrado por omisión');
+  assert.equal((html.match(/class="boton primario"/g) ?? []).length, 1);
+});
+
+test('jerarquía: el buscador y el filtro comparten una sola barra y el filtro es un control segmentado', () => {
+  const html = renderConversacion(base({ total: 1, mensajes: [msg()] }));
+  assert.match(html, /<div class="barra">[\s\S]*id="buscar"[\s\S]*class="chips"/);
+});
+
+test('jerarquía: la paginación son enlaces de texto con rel prev/next', () => {
+  const html = renderConversacion(base({ total: 200, mensajes: [msg()], pagina: 2, totalPaginas: 3 }));
+  assert.match(html, /rel="prev"/);
+  assert.match(html, /rel="next"/);
+});
