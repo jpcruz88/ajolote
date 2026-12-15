@@ -151,7 +151,13 @@ if (vacio) {
   await dormir(500);
   informe.usoVisible = await js("(() => { const c = document.querySelector('#uso'); return !c.hidden && c.querySelector('.uso-titulo').textContent === 'Gemini este mes · US$ 1.23' && c.querySelectorAll('li').length === 3 && c.querySelector('li').textContent.includes('Transcripciones'); })()");
   informe.usoSinDesborde320 = await js(sinDesborde);
+  const usoVe = "(() => document.querySelector('#uso li').checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true }))()";
+  const usoCerrado = await js("!document.querySelector('#uso details').open") && !(await js(usoVe));
+  await js("document.querySelector('#uso summary').click()");
+  await dormir(100);
+  informe.usoPlegable = usoCerrado && await js(usoVe) && await js("document.querySelector('#uso .uso-hoy').textContent === 'Hoy US$ 0.12'");
   await foto('12-movil-uso');
+  await js("document.querySelector('#uso details').open = false");
   informe.sincronizacionAvanza = await js("(() => { const c = document.querySelector('#sync'); return !c.hidden && c.querySelector('#sync-titulo').textContent === 'Sincronizando el historial · 64 %' && c.querySelector('#sync-detalle').textContent.startsWith('Faltan unos 3 min') && document.querySelector('#sync-barra').value === 64; })()");
   vistaSync = { estado: 'fallo', progreso: 40, faltanMin: null, guardados: 800, recibidos: 900, hace: 120, error: 'No se pudieron guardar los mensajes de un lote del historial' };
   await ir('', { ...cel, oscuro: false, ancho: 320, alto: 640 });
@@ -174,7 +180,7 @@ const esperado = vacio
       sugiereUltimoDia: true, fechasDentroDeLaFicha: true, rangoTrasSugerencia: true, botonDuranteCarga: true, enlaceReporte: '/reportes/demo',
       sinSugerenciaSiHayHoy: true, dosPanelesEnEscritorio: true, chatActivoMarcado: true,
       sinScrollDePaginaEnEscritorio: true, resumenSeAbreALaDerecha: true, listaSigueVisible: true,
-      sincronizacionAvanza: true, sincronizacionFalla: true, sincronizacionFallaSinDesborde320: true, sincronizacionOcultaSinDatos: true, usoVisible: true, usoSinDesborde320: true };
+      sincronizacionAvanza: true, sincronizacionFalla: true, sincronizacionFallaSinDesborde320: true, sincronizacionOcultaSinDatos: true, usoVisible: true, usoPlegable: true, usoSinDesborde320: true };
 const fallos = Object.entries(esperado).filter(([k, v]) => informe[k] !== v);
 console.log(JSON.stringify(informe, null, 1));
 if (fallos.length) {

@@ -36,11 +36,17 @@ input, select, button { font: inherit; color: inherit; caret-color: var(--acento
 .lat-video a { color: var(--acento); font-weight: 600; text-decoration: none; }
 .lat-video a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .resumen-video { white-space: pre-wrap; line-height: 1.55; margin: 0; }
-.uso { margin: 0 12px 8px; padding: 10px 14px; border-radius: var(--radio-s); background: var(--barra); font-size: .9rem; }
-.uso p { margin: 0; }
+.uso { margin: 0 12px 8px; border-radius: var(--radio-s); background: var(--barra); font-size: .9rem; }
+.uso summary { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 8px; padding: 10px 14px; cursor: pointer; list-style: none; }
+.uso summary::-webkit-details-marker { display: none; }
+.uso summary::after { content: ""; grid-row: 1 / span 2; grid-column: 2; width: 8px; height: 8px; margin-right: 4px; border: solid var(--suave); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .15s ease-out; }
+.uso details[open] summary::after { transform: rotate(-135deg); }
+.uso summary:focus-visible { outline: 2px solid var(--acento); outline-offset: -2px; border-radius: var(--radio-s); }
 .uso-titulo { font-weight: 600; }
-.uso ul { list-style: none; margin: 6px 0 0; padding: 0; color: var(--suave); }
+.uso-hoy { color: var(--suave); }
+.uso ul { list-style: none; margin: 0; padding: 0 14px 4px; color: var(--suave); }
 .uso li { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; font-variant-numeric: tabular-nums; }
+.uso-nota { margin: 0; padding: 4px 14px 10px; color: var(--suave); font-size: .85rem; }
 .sync { margin: 0 12px 8px; padding: 10px 14px; border-radius: var(--radio-s); background: var(--barra); font-size: .9rem; }
 .sync.error { background: var(--error-suave); color: var(--error); }
 .sync.ok { background: var(--chip-bg); color: var(--chip-fg); }
@@ -460,12 +466,18 @@ const JS_USO = String.raw`
         li.append(a, b);
         return li;
       });
-      const titulo = document.createElement('p'); titulo.className = 'uso-titulo';
+      const titulo = document.createElement('span'); titulo.className = 'uso-titulo';
       titulo.textContent = 'Gemini este mes · ' + dolares(v.mes.costo);
-      const hoy = document.createElement('p'); hoy.className = 'suave';
-      hoy.textContent = 'Hoy ' + dolares(v.hoy.costo) + ' · estimado con precios de lista';
+      const hoy = document.createElement('span'); hoy.className = 'uso-hoy';
+      hoy.textContent = 'Hoy ' + dolares(v.hoy.costo);
+      const resumen = document.createElement('summary'); resumen.append(titulo, hoy);
       const lista = document.createElement('ul'); lista.append(...filas);
-      caja.replaceChildren(titulo, hoy, lista);
+      const nota = document.createElement('p'); nota.className = 'uso-nota';
+      nota.textContent = 'Estimado con precios de lista.';
+      const det = document.createElement('details');
+      det.open = !!caja.querySelector('details[open]'); // un refresco no cierra lo que el usuario abrió
+      det.append(resumen, lista, nota);
+      caja.replaceChildren(det);
       caja.hidden = false;
     } catch { /* el gasto es un extra: si falla, el bloque no estorba */ }
   }
@@ -601,7 +613,7 @@ ${sugerencia}
 </div>
 <div id="estado" aria-live="polite"></div>
 </form>
-<p id="vista-ayuda">Elige el periodo y pide el resumen o abre la conversación.<span class="solo-escritorio"><br>Aparece aquí.</span></p>
+<p id="vista-ayuda">Elige el periodo y pide el resumen, o abre la conversación. Aparecerá aquí.</p>
 <div id="vista" hidden><iframe id="marco" title="Resumen o conversación"></iframe></div>
 </main>
 </div>`;
