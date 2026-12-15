@@ -24,6 +24,7 @@ export async function main(argv = process.argv.slice(2), env = process.env, { ge
   const almacen = new Almacen({ dir: cfg.datosDir, vigilados });
   const { id } = await generarReporte({
     chat: a.chat,
+    regenerar: true, // el comando se escribe a propósito: siempre genera
     desde: a.desde ? inicioDelDia(a.desde) : undefined,
     hasta: a.hasta ? finDelDia(a.hasta) : undefined,
     almacen,

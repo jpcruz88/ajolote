@@ -70,6 +70,9 @@ h1 { margin: 0; font-size: 1.05rem; line-height: 1.25; font-weight: 600; overflo
 .msg p { margin: 0 0 10px; }
 .msg p:last-child { margin: 0; }
 .msg .boton { width: 100%; }
+.msg .acciones-msg { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.msg .acciones-msg .boton { width: auto; flex: 1 1 12rem; max-width: 18rem; }
+.msg .pista { color: var(--suave); font-size: .9rem; }
 
 .campo { display: grid; gap: 6px; margin-bottom: 12px; }
 label, legend { font-weight: 600; font-size: .85rem; }
@@ -317,20 +320,55 @@ const JS_CHAT = String.raw`
     const q = new URLSearchParams({ chat: form.dataset.chat, desde: p.desde, hasta: p.hasta });
     abrir('/conversacion?' + q.toString());
   });
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
+  // "hace 5 min", "hace 2 h" o "el 15 dic": cuándo se generó el resumen que ya existía.
+  function hace(iso) {
+    const min = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
+    if (!Number.isFinite(min)) return 'antes';
+    if (min < 1) return 'hace un momento';
+    if (min < 60) return 'hace ' + min + ' min';
+    if (min < 1440) return 'hace ' + Math.round(min / 60) + ' h';
+    return 'el ' + new Date(iso).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
+  }
+  // Pedir otra vez el mismo periodo abre el resumen que ya existe sin gastar; solo "Volver a generar" lo rehace.
+  async function generar(regenerar) {
     const p = validar();
     if (!p) return;
     const boton = $('#generar');
     boton.disabled = true;
     boton.dataset.cargando = 'true';
     boton.textContent = 'Generando…';
-    mensaje('', 'Cargando y transcribiendo audios y armando el resumen. Puede tardar un par de minutos si hay audios por cargar.');
+    mensaje('', regenerar
+      ? 'Generando el resumen de nuevo. Puede tardar un par de minutos.'
+      : 'Buscando el resumen. Si no existe, se cargan y transcriben los audios y se arma. Puede tardar un par de minutos.');
     try {
-      const r = await post('/resumen', { chat: form.dataset.chat, desde: p.desde, hasta: p.hasta });
+      const r = await post('/resumen', { chat: form.dataset.chat, desde: p.desde, hasta: p.hasta, ...(regenerar ? { regenerar: true } : {}) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || 'respuesta ' + r.status);
-      if (escritorio()) {
+      if (d.reutilizado) {
+        const nuevos = d.nuevos > 0 ? 'Hay ' + d.nuevos + (d.nuevos === 1 ? ' mensaje nuevo' : ' mensajes nuevos') + ' desde entonces.' : 'No hay mensajes nuevos desde entonces.';
+        const m = mensaje('info', 'Ya tenías este resumen, generado ' + hace(d.creado) + '. ' + nuevos);
+        const pista = document.createElement('p');
+        pista.className = 'pista';
+        pista.textContent = 'Abrirlo es sin gastar. «Volver a generar» lo pide otra vez a Gemini y sí gasta.';
+        const acciones = document.createElement('div');
+        acciones.className = 'acciones-msg';
+        const rehacer = document.createElement('button');
+        rehacer.type = 'button';
+        rehacer.className = 'boton secundario regenerar';
+        rehacer.textContent = 'Volver a generar';
+        rehacer.addEventListener('click', () => generar(true));
+        if (escritorio()) abrir(d.url);
+        else {
+          const a = document.createElement('a');
+          a.className = 'boton primario';
+          a.href = d.url;
+          a.textContent = 'Abrir reporte';
+          acciones.append(a);
+          setTimeout(() => a.focus(), 0);
+        }
+        acciones.append(rehacer);
+        m.append(pista, acciones);
+      } else if (escritorio()) {
         estado.replaceChildren();
         abrir(d.url);
       } else {
@@ -350,7 +388,8 @@ const JS_CHAT = String.raw`
       delete boton.dataset.cargando;
       boton.textContent = 'Generar resumen';
     }
-  });
+  }
+  form.addEventListener('submit', (e) => { e.preventDefault(); generar(false); });
 })();
 `;
 

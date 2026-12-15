@@ -37,6 +37,7 @@ const chats = contactos.map((c, i) => ({
   primero: new Date(ahora - (200 + i) * 86400000).toISOString(),
   ultimo: new Date(ahora - (i === 0 ? 3600000 : (i + 1) * 3 * 3600000 * 4)).toISOString(),
 }));
+const llamadasGenerar = []; let reutilizar = false;
 const almacen = { resumenChats: async () => (vacio ? [] : chats), formas: async (c) => [c] };
 
 // Estado de la sincronización que ve el panel; la prueba lo cambia para revisar cada caso.
@@ -47,7 +48,13 @@ const panel = crearPanel({
   evolution: { listarChats: async () => contactos },
   sincronizacion: { leer: async () => vistaSync },
   uso: { resumen: async () => vistaUso },
-  generar: async () => { await new Promise((r) => setTimeout(r, 1800)); return { id: 'demo', url: '/reportes/demo' }; },
+  generar: async (a) => {
+    llamadasGenerar.push(a);
+    await new Promise((r) => setTimeout(r, 1800));
+    return reutilizar && !a.regenerar
+      ? { id: 'demo', url: '/reportes/demo', reutilizado: true, creado: new Date(Date.now() - 3600000).toISOString(), nuevos: 3 }
+      : { id: 'demo', url: '/reportes/demo' };
+  },
 });
 const srv = createServer(async (req, res) => {
   let b = ''; for await (const c of req) b += c;
@@ -146,6 +153,17 @@ if (vacio) {
   informe.resumenSeAbreALaDerecha = await js("document.querySelector('#vista') && !document.querySelector('#vista').hidden && document.querySelector('#marco').getAttribute('src') === '/reportes/demo'");
   informe.listaSigueVisible = await js("document.querySelector('.lateral').getBoundingClientRect().width > 280");
   await foto('11-escritorio-resumen-derecha');
+  // Pedir otra vez el mismo resumen: se abre el que ya existe, se avisa y solo "Volver a generar" gasta de nuevo.
+  reutilizar = true;
+  await js("document.querySelector('#generar').click()"); await dormir(2600);
+  informe.avisaResumenExistente = await js("(() => { const t = document.querySelector('#estado').textContent; return t.includes('Ya tenías este resumen') && t.includes('3 mensajes nuevos') && t.includes('sin gastar'); })()");
+  informe.reutilizadoNoPidioRegenerar = llamadasGenerar.at(-1).regenerar === false;
+  informe.resumenExistenteSeAbre = await js("document.querySelector('#marco').getAttribute('src') === '/reportes/demo' && !document.querySelector('#vista').hidden");
+  await foto('13-escritorio-resumen-existente');
+  await js("document.querySelector('#estado button.regenerar').click()"); await dormir(2600);
+  informe.volverAGenerarPideRegenerar = llamadasGenerar.at(-1).regenerar === true;
+  informe.sinAvisoTrasRegenerar = await js("!document.querySelector('#estado button.regenerar')");
+  reutilizar = false;
   await ir('', { ...cel, oscuro: false, ancho: 320, alto: 640 });
   informe.sinDesbordeHorizontal320 = await js(sinDesborde);
   await dormir(500);
@@ -177,7 +195,7 @@ const esperado = vacio
   ? { sinDesbordeHorizontal390: true, explicaVacio: true, sinLista: true }
   : { sinDesbordeHorizontal390: true, sinDesbordeHorizontal320: true, chatSinDesborde320: true, visiblesSinEscribir: 40,
       visiblesGrupos: 3, soloGrupos: true, visiblesTrasMostrarMas: 64, coincidenciasAna: 40, todosLosEnlacesVanAUnChat: true,
-      sugiereUltimoDia: true, fechasDentroDeLaFicha: true, rangoTrasSugerencia: true, botonDuranteCarga: true, enlaceReporte: '/reportes/demo',
+      sugiereUltimoDia: true, fechasDentroDeLaFicha: true, rangoTrasSugerencia: true, botonDuranteCarga: true, enlaceReporte: '/reportes/demo', avisaResumenExistente: true, reutilizadoNoPidioRegenerar: true, resumenExistenteSeAbre: true, volverAGenerarPideRegenerar: true, sinAvisoTrasRegenerar: true,
       sinSugerenciaSiHayHoy: true, dosPanelesEnEscritorio: true, chatActivoMarcado: true,
       sinScrollDePaginaEnEscritorio: true, resumenSeAbreALaDerecha: true, listaSigueVisible: true,
       sincronizacionAvanza: true, sincronizacionFalla: true, sincronizacionFallaSinDesborde320: true, sincronizacionOcultaSinDatos: true, usoVisible: true, usoPlegable: true, usoSinDesborde320: true };

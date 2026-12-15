@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { generarReporte } from '../src/reportar.js';
@@ -248,4 +248,81 @@ test('con transcripción local, el audio del resumen no se manda a Gemini', asyn
   });
   assert.equal(fetchFn.llamadas.filter((b) => b.includes('audio/ogg')).length, 0, 'ningún audio sale a Gemini');
   assert.ok(fetchFn.llamadas.some((b) => b.includes('dicho en local')), 'el texto local llega al resumen');
+});
+
+// ---------- no regenerar lo que ya existe (cada resumen cuesta) ----------
+
+async function conUnMensaje() {
+  const e = await montar(true);
+  await e.almacen.guardar({ id: 'u1', chat: CHAT, tipo: 'texto', texto: 'hola', fecha: '2026-11-09T10:00:00Z', propio: false });
+  e.fetchFn = fakeFetch();
+  e.pedir = (extra = {}) => generarReporte({
+    chat: CHAT, desde: '2026-11-09T00:00:00Z', hasta: '2026-11-10T00:00:00Z',
+    almacen: e.almacen, vigilados: e.vigilados, medios: { apiKey: 'k', fetchFn: e.fetchFn }, dirReportes: join(e.base, 'r'), ...extra,
+  });
+  return e;
+}
+
+test('pedir otra vez el mismo resumen devuelve el que ya existe y no llama a Gemini', async () => {
+  const e = await conUnMensaje();
+  const a = await e.pedir();
+  const llamadas = e.fetchFn.llamadas.length;
+  assert.ok(llamadas > 0);
+  assert.equal(a.reutilizado, undefined);
+  const b = await e.pedir();
+  assert.equal(b.id, a.id);
+  assert.equal(b.url, a.url);
+  assert.equal(b.reutilizado, true);
+  assert.equal(b.nuevos, 0);
+  assert.match(b.creado, /^\d{4}-\d{2}-\d{2}T/);
+  assert.equal(e.fetchFn.llamadas.length, llamadas, 'la segunda vez no gasta nada');
+});
+
+test('si llegaron mensajes después del resumen avisa cuántos, pero igual no regenera solo', async () => {
+  const e = await conUnMensaje();
+  const a = await e.pedir();
+  const llamadas = e.fetchFn.llamadas.length;
+  await e.almacen.guardar({ id: 'u2', chat: CHAT, tipo: 'texto', texto: 'otro', fecha: '2026-11-09T11:00:00Z', propio: false });
+  await e.almacen.guardar({ id: 'u3', chat: CHAT, tipo: 'texto', texto: 'y otro', fecha: '2026-11-09T12:00:00Z', propio: false });
+  const b = await e.pedir();
+  assert.equal(b.id, a.id);
+  assert.equal(b.nuevos, 2);
+  assert.equal(e.fetchFn.llamadas.length, llamadas);
+});
+
+test('regenerar: true sí genera uno nuevo, y ese pasa a ser el que se devuelve después', async () => {
+  const e = await conUnMensaje();
+  const a = await e.pedir();
+  const llamadas = e.fetchFn.llamadas.length;
+  const b = await e.pedir({ regenerar: true });
+  assert.notEqual(b.id, a.id);
+  assert.equal(b.reutilizado, undefined);
+  assert.ok(e.fetchFn.llamadas.length > llamadas);
+  const c = await e.pedir();
+  assert.equal(c.id, b.id);
+  assert.equal(c.reutilizado, true);
+});
+
+test('otro periodo u otro chat no reutilizan el resumen', async () => {
+  const e = await conUnMensaje();
+  const a = await e.pedir();
+  const otroPeriodo = await e.pedir({ hasta: '2026-11-11T00:00:00Z' });
+  assert.notEqual(otroPeriodo.id, a.id);
+  assert.equal(otroPeriodo.reutilizado, undefined);
+});
+
+test('si el archivo del resumen ya no existe se genera de nuevo', async () => {
+  const e = await conUnMensaje();
+  const a = await e.pedir();
+  await rm(join(e.base, 'r', `${a.id}.html`));
+  const b = await e.pedir();
+  assert.notEqual(b.id, a.id);
+  assert.equal(b.reutilizado, undefined);
+});
+
+test('dos peticiones iguales a la vez generan una sola vez', async () => {
+  const e = await conUnMensaje();
+  const [a, b] = await Promise.all([e.pedir(), e.pedir()]);
+  assert.equal(a.id, b.id);
+  assert.equal(e.fetchFn.llamadas.filter((c) => c.includes('Conversación:')).length, 1);
 });

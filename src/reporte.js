@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { access, appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { etiquetaPeriodo, etiquetaRango } from './fechas.js';
 import { BASE_CSS, FLECHA as FLECHA_VOLVER, ICONO_CHAT } from './estilos.js';
@@ -220,4 +220,25 @@ export async function guardarReporte({ dir, html, id: idDado }) {
     throw e;
   }
   return id;
+}
+
+// Índice de los reportes generados (uno por línea): sirve para no volver a generar, y pagar, lo que ya existe.
+const INDICE = 'indice.jsonl';
+
+export async function registrarReporte({ dir, entrada }) {
+  await mkdir(dir, { recursive: true });
+  await appendFile(join(dir, INDICE), `${JSON.stringify(entrada)}\n`, 'utf8');
+}
+
+// El reporte más reciente de ese chat y periodo cuyo archivo siga existiendo; null si no hay.
+export async function buscarReporte({ dir, chat, desde, hasta }) {
+  let texto;
+  try { texto = await readFile(join(dir, INDICE), 'utf8'); } catch (e) { if (e.code === 'ENOENT') return null; throw e; }
+  for (const linea of texto.split('\n').reverse()) {
+    let e;
+    try { e = JSON.parse(linea); } catch { continue; }
+    if (!e || e.chat !== chat || e.desde !== desde || e.hasta !== hasta || !ID_REPORTE.test(String(e.id))) continue;
+    if (await access(join(dir, `${e.id}.html`)).then(() => true, () => false)) return e;
+  }
+  return null;
 }

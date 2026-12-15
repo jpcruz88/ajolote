@@ -311,8 +311,8 @@ export async function arrancar(env = process.env) {
           await rm(temporal, { recursive: true, force: true });
         }
       },
-      generar: ({ chat, nombre, desde, hasta }) =>
-        generarReporte({ chat, nombre, desde, hasta, almacen, vigilados, medios, dirReportes, evolution, nombres, recuperar }),
+      generar: ({ chat, nombre, desde, hasta, regenerar }) =>
+        generarReporte({ chat, nombre, desde, hasta, regenerar, almacen, vigilados, medios, dirReportes, evolution, nombres, recuperar }),
     }),
     dirReportes,
     hosts: [`127.0.0.1:${puerto}`, `localhost:${puerto}`, ...cfg.panelHosts],

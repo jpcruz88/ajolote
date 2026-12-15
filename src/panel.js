@@ -126,8 +126,9 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, sincro
       const { mapa } = await leerNombres();
       const nombre = (await almacen.formas(chat)).map((f) => mapa.get(f)).find(Boolean) ?? nombreEnMensajes(await encontrar(chat));
       try {
-        const { url } = await generar({ chat, nombre, desde: inicioDelDia(desde), hasta: finDelDia(hasta) });
-        return { estado: 200, cuerpo: { url } };
+        // Solo un true explícito vuelve a generar (y a gastar); si ya hay un resumen de ese periodo se devuelve ese.
+        const r = await generar({ chat, nombre, desde: inicioDelDia(desde), hasta: finDelDia(hasta), regenerar: cuerpo?.regenerar === true });
+        return { estado: 200, cuerpo: r.reutilizado ? { url: r.url, reutilizado: true, creado: r.creado, nuevos: r.nuevos } : { url: r.url } };
       } catch (e) {
         if (es429(e)) return { estado: 502, cuerpo: { error: AVISO_GEMINI } };
         throw e;

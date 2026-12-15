@@ -140,6 +140,7 @@ test('POST /resumen genera el reporte de cualquier chat con mensajes, con su nom
     nombre: 'Ana <b>& Co',
     desde: new Date(2026, 10, 1, 0, 0, 0, 0).toISOString(),
     hasta: new Date(2026, 10, 2, 23, 59, 59, 999).toISOString(),
+    regenerar: false,
   });
 });
 
@@ -376,4 +377,15 @@ test('el nombre de Evolution manda también en el reporte', async () => {
   ], formas: async (c) => [c] } });
   await panel({ metodo: 'POST', ruta: '/resumen', cuerpo: { chat: JID, desde: '2026-11-10', hasta: '2026-11-10' } });
   assert.equal(llamadas[0].nombre, 'Ana <b>& Co');
+});
+
+test('POST /resumen pasa regenerar solo cuando es true y devuelve si se reutilizó el resumen', async () => {
+  const { panel, llamadas } = montar({ generar: async (a) => { llamadas.push(a); return { id: 'r1', url: '/reportes/r1', reutilizado: true, creado: '2026-11-02T10:00:00.000Z', nuevos: 3 }; } });
+  const sin = await panel({ metodo: 'POST', ruta: '/resumen', cuerpo: { chat: JID, desde: '2026-11-01', hasta: '2026-11-02' } });
+  assert.deepEqual(sin.cuerpo, { url: '/reportes/r1', reutilizado: true, creado: '2026-11-02T10:00:00.000Z', nuevos: 3 });
+  assert.equal(llamadas[0].regenerar, false);
+  await panel({ metodo: 'POST', ruta: '/resumen', cuerpo: { chat: JID, desde: '2026-11-01', hasta: '2026-11-02', regenerar: true } });
+  assert.equal(llamadas[1].regenerar, true);
+  await panel({ metodo: 'POST', ruta: '/resumen', cuerpo: { chat: JID, desde: '2026-11-01', hasta: '2026-11-02', regenerar: 'si' } });
+  assert.equal(llamadas[2].regenerar, false, 'solo el booleano true cuenta');
 });
