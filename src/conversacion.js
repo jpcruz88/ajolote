@@ -15,38 +15,37 @@ const ID_MEDIO = /^[A-Za-z0-9_-]{1,100}$/;
 const CSS = String.raw`
 body{background:var(--fondo-chat)}
 .pagina{max-width:52rem;padding:0 12px 40px}
-.barra-sup{position:sticky;top:0;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 -12px;padding:0 12px 0 0;background:var(--barra);border-bottom:1px solid var(--borde)}
-.volver{padding:0 16px}
+.barra-sup{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:4px;margin:0 -12px;padding:0 8px 0 0;min-height:56px;background:var(--barra);border-bottom:1px solid var(--borde)}
+.volver{padding:0 16px;margin-right:auto}
 .barra-sup .acciones{margin:0}
-.barra-sup .boton-enlace{min-height:36px;padding:0 14px;font-size:.9rem}
-.cabecera{margin:14px 0 12px}
-h1{margin:0 0 2px;font-size:1.2rem;line-height:1.25;font-weight:650;overflow-wrap:anywhere}
+.barra-sup .boton-enlace{min-height:40px;padding:0 16px;background:var(--acento);border-color:var(--acento);color:var(--sobre-acento);font-size:.92rem}
+.barra-sup .boton-enlace:hover{background:var(--acento-hover)}
+.icono{display:inline-grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--suave);cursor:pointer}
+.icono svg{width:22px;height:22px}
+.icono:hover,.icono[aria-expanded="true"]{background:var(--chip-bg);color:var(--acento)}
+.cabecera{margin:16px 0 4px}
+h1{margin:0 0 2px;font-size:1.3rem;line-height:1.25;font-weight:700;overflow-wrap:anywhere;text-wrap:balance}
 .meta{margin:0;color:var(--suave);font-size:.9rem}
 .nw{white-space:nowrap}
-.barra{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 6px}
-.herramientas{display:contents}
-.otro-dia{order:3}
-.otro-dia summary{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:999px;color:var(--acento);font-weight:600;cursor:pointer;list-style:none;user-select:none}
-.otro-dia summary::-webkit-details-marker{display:none}
-.otro-dia summary:hover{background:var(--chip-bg)}
-.otro-dia summary:focus-visible{outline:2px solid var(--acento);outline-offset:2px}
-.otro-dia summary svg{width:18px;height:18px}
-.otro-dia[open]{flex-basis:100%}
-.ir-dia{display:flex;align-items:center;gap:8px;margin:4px 0 4px;max-width:26rem}
+.panel-herr{margin:8px 0 0;padding:10px 0 4px}
+.panel-herr[hidden]{display:none}
+.ir-dia{display:flex;align-items:center;gap:8px;max-width:26rem}
 .ir-dia label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.ir-dia input[type="date"]{flex:1;min-width:0;min-height:44px;padding:8px 14px;background:var(--sup);color:inherit;font:inherit;border:1px solid var(--borde);border-radius:999px}
-.ir-dia .boton{min-height:44px;padding:0 22px;border-radius:999px;border:1px solid var(--acento);background:var(--acento);color:var(--sobre-acento);font:inherit;font-weight:650;cursor:pointer}
+.ir-dia input[type="date"]{flex:1;min-width:0;min-height:44px;padding:8px 14px;background:var(--sup);color:inherit;font:inherit;border:1px solid var(--borde);border-radius:8px}
+.ir-dia .boton{min-height:44px;padding:0 22px;border-radius:8px;border:0;background:var(--acento);color:var(--sobre-acento);font:inherit;font-weight:650;cursor:pointer}
 .ir-dia .boton:hover{background:var(--acento-hover)}
-.busca{position:relative;flex:1 1 16rem;min-width:0}
+.busca{position:relative;max-width:26rem}
 .busca svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);width:18px;height:18px;color:var(--suave);pointer-events:none}
-.busca input{width:100%;min-height:44px;padding:8px 14px 8px 42px;background:var(--sup);color:inherit;font:inherit;border:1px solid var(--borde);border-radius:999px;caret-color:var(--acento)}
+.busca input{width:100%;min-height:44px;padding:8px 14px 8px 42px;background:var(--sup);color:inherit;font:inherit;border:1px solid var(--borde);border-radius:8px;caret-color:var(--acento)}
 .busca input:focus{border-color:var(--acento)}
-.chips{display:inline-flex;flex-wrap:wrap;gap:2px;margin:0;padding:3px;border:0;border-radius:22px;background:var(--sup)}
+#resultado:empty{display:none}
+#resultado{margin:8px 0 0;color:var(--suave);font-size:.9rem}
+.chips{display:flex;gap:4px;margin:8px 0 0;padding:0;border:0;border-bottom:1px solid var(--borde)}
 .chips input{position:absolute;opacity:0;pointer-events:none}
-.chip{display:grid;place-items:center;min-height:38px;padding:0 16px;border-radius:999px;font-weight:600;cursor:pointer;background:transparent;color:var(--suave);transition:background .15s,color .15s}
+.chip{display:grid;place-items:center;min-height:44px;padding:0 14px;border-bottom:3px solid transparent;margin-bottom:-1px;font-weight:600;font-size:.95rem;cursor:pointer;color:var(--suave);transition:color .15s,border-color .15s}
 .chip:hover{color:var(--texto)}
-.chips input:checked+.chip{background:var(--chip-bg);color:var(--chip-fg)}
-.chips input:focus-visible+.chip{outline:2px solid var(--acento);outline-offset:2px}
+.chips input:checked+.chip{color:var(--acento);border-bottom-color:var(--acento)}
+.chips input:focus-visible+.chip{outline:2px solid var(--acento);outline-offset:-2px;border-radius:6px}
 .solo-lectores{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #resultado{margin:6px 0 0;color:var(--suave);font-size:.9rem}
 #resultado:empty{display:none}
@@ -68,7 +67,7 @@ h1{margin:0 0 2px;font-size:1.2rem;line-height:1.25;font-weight:650;overflow-wra
 audio{display:block;width:min(300px,100%);height:40px;margin:4px 0}
 .transcripcion{margin:4px 0 0;color:var(--suave);font-size:.9rem}
 .transcripcion strong{color:var(--texto)}
-.transcribir{min-height:40px;padding:0 16px;border:1px solid var(--acento);border-radius:999px;background:transparent;color:var(--acento);font:inherit;font-weight:650;cursor:pointer}
+.transcribir{min-height:44px;padding:0 10px;margin-left:-10px;border:0;border-radius:8px;background:transparent;color:var(--acento);font:inherit;font-weight:650;cursor:pointer}
 .transcribir:hover:not(:disabled){background:var(--chip-bg)}
 .transcribir:disabled{opacity:.6;cursor:wait}
 .sin-medio{display:flex;align-items:center;gap:10px;margin:2px 0 4px;padding:10px 12px;background:var(--sup2);border-radius:8px;color:var(--suave)}
@@ -79,7 +78,7 @@ audio{display:block;width:min(300px,100%);height:40px;margin:4px 0}
 .sin-medio p{margin:0}
 .sin-medio.recuperable{flex-wrap:wrap}
 .sin-medio.recuperable p{flex:1;min-width:10rem}
-.cargar{min-height:40px;padding:0 18px;border:1px solid var(--acento);border-radius:999px;background:transparent;color:var(--acento);font:inherit;font-weight:650;cursor:pointer}
+.cargar{min-height:44px;padding:0 10px;margin-left:-10px;border:0;border-radius:8px;background:transparent;color:var(--acento);font:inherit;font-weight:650;cursor:pointer}
 .cargar:hover:not(:disabled){background:var(--chip-bg)}
 .cargar:disabled{opacity:.6;cursor:wait}
 .vacio{margin:16px 0;padding:16px;background:var(--sup);border-radius:12px}
@@ -89,8 +88,8 @@ audio{display:block;width:min(300px,100%);height:40px;margin:4px 0}
 .pagina-enlace:hover{background:var(--chip-bg)}
 .pagina-enlace[rel=prev]::before{content:"‹";font-size:1.3em;line-height:1}
 .pagina-enlace[rel=next]::after{content:"›";font-size:1.3em;line-height:1}
-@media(pointer:coarse){.chip{min-height:44px}.transcribir,.cargar{min-height:44px}}
-@media print{body{background:#fff;color:#000}.barra-sup,.acciones,.barra,.paginas{display:none}.msg{border:1px solid #bbb;box-shadow:none;break-inside:avoid}}
+@media(max-width:519px){.volver .txt{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.volver{padding:0 12px}}
+@media print{body{background:#fff;color:#000}.barra-sup,.acciones,.panel-herr,.chips,.paginas{display:none}.msg{border:1px solid #bbb;box-shadow:none;break-inside:avoid}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 `;
 
@@ -223,6 +222,25 @@ const JS_REFERENTE = String.raw`
 })();
 `;
 
+
+// Iconos de la barra: abren su panel (buscar / ir a otro día); solo uno abierto a la vez.
+const JS_BARRA = String.raw`
+(() => {
+  const botones = Array.from(document.querySelectorAll('.icono[data-abre]'));
+  const paneles = botones.map((b) => document.getElementById(b.dataset.abre));
+  function alternar(boton, abrir) {
+    botones.forEach((b, i) => {
+      const abierto = b === boton && abrir;
+      b.setAttribute('aria-expanded', String(abierto));
+      paneles[i].hidden = !abierto;
+    });
+    if (abrir) { const campo = document.getElementById(boton.dataset.abre).querySelector('input'); if (campo) campo.focus(); }
+  }
+  botones.forEach((b) => b.addEventListener('click', () => alternar(b, b.getAttribute('aria-expanded') !== 'true')));
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') botones.forEach((b) => b.setAttribute('aria-expanded', 'false') || (document.getElementById(b.dataset.abre).hidden = true)); });
+})();
+`;
+
 const ICONO_CALENDARIO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>';
 
 const dos = (n) => String(n).padStart(2, '0');
@@ -316,23 +334,24 @@ export function renderConversacion({ nombre, chat, desde, hasta, reporte, mensaj
   const cuerpo = mensajes.length === 0
     ? `<div class="vacio"><p><strong>No hay mensajes guardados de este chat en ese periodo.</strong></p><p>${guardados ? `Este chat tiene mensajes guardados ${escaparHtml(etiquetaRango(guardados.primero, guardados.ultimo))}. Prueba con otro día.` : 'Todavía no hay ningún mensaje guardado de este chat.'}</p></div>`
     : `${nav}<ol class="mensajes" id="lista" data-chat="${escaparHtml(chat)}">\n${filas.join('\n')}\n</ol>\n${nav}`;
-  const herramientas = mensajes.length === 0 ? '' : `<div class="herramientas">
-<div class="busca">${ICONO_BUSCAR}<input type="search" id="buscar" placeholder="Buscar en esta página" aria-label="Buscar en los mensajes" autocomplete="off"></div>
-<fieldset class="chips"><legend class="solo-lectores">Mostrar</legend>
+  const buscador = mensajes.length === 0 ? '' : `<div class="panel-herr" id="panel-buscar" hidden>
+<div class="busca">${ICONO_BUSCAR}<input type="search" id="buscar" placeholder="Buscar en esta página…" aria-label="Buscar en los mensajes" autocomplete="off" spellcheck="false"></div>
+</div>`;
+  const filtros = mensajes.length === 0 ? '' : `<fieldset class="chips"><legend class="solo-lectores">Mostrar</legend>
 <input type="radio" name="tipo" value="todo" id="t-todo" checked><label class="chip" for="t-todo">Todo</label>
 <input type="radio" name="tipo" value="imagen" id="t-imagen"><label class="chip" for="t-imagen">Imágenes</label>
 <input type="radio" name="tipo" value="audio" id="t-audio"><label class="chip" for="t-audio">Audios</label>
 </fieldset>
-</div>`;
-  const irDia = guardados ? `<details class="otro-dia"><summary>${ICONO_CALENDARIO}Ir a otro día</summary>
+<p id="resultado" aria-live="polite"></p>`;
+  const irDia = guardados ? `<div class="panel-herr" id="panel-dia" hidden>
 <form id="ir-dia" method="get" action="/conversacion" class="ir-dia">
 <input type="hidden" name="chat" value="${escaparHtml(chat)}">${reporte ? `<input type="hidden" name="reporte" value="${escaparHtml(reporte)}">` : ''}
-<label for="dia">Día</label>
+<label for="dia">Ir a otro día</label>
 <input type="date" name="dia" id="dia" required min="${escaparHtml(diaClave(guardados.primero))}" max="${escaparHtml(diaClave(guardados.ultimo))}">
 <button type="submit" class="boton primario">Ir</button>
 </form>
-</details>` : '';
-  const barra = herramientas || irDia ? `<div class="barra">${herramientas}${irDia}</div>\n${mensajes.length === 0 ? '' : '<p id="resultado" aria-live="polite"></p>'}` : '';
+</div>` : '';
+  const iconos = `${mensajes.length === 0 ? '' : `<button type="button" class="icono" data-abre="panel-buscar" aria-label="Buscar en esta página" aria-expanded="false" aria-controls="panel-buscar">${ICONO_BUSCAR}</button>`}${guardados ? `<button type="button" class="icono" data-abre="panel-dia" aria-label="Ir a otro día" aria-expanded="false" aria-controls="panel-dia">${ICONO_CALENDARIO}</button>` : ''}`;
   const pie = version ? `<footer class="pie">Resumen de WhatsApp v${escaparHtml(version)} · Desarrollado por JP</footer>` : '';
   return `<!doctype html>
 <html lang="es">
@@ -347,20 +366,24 @@ ${DETECTAR_MARCO}
 <body>
 <div class="pagina">
 <div class="barra-sup">
-<a class="volver" href="/">${FLECHA}Volver al panel</a>
+<a class="volver" href="/" aria-label="Volver al panel">${FLECHA}<span class="txt">Volver al panel</span></a>
+${iconos}
 ${acciones}
 </div>
 <header class="cabecera">
 <h1>${titulo}</h1>
 <p class="meta">${escaparHtml(etiquetaPeriodo(desde, hasta))} <span class="nw">· ${cuenta}</span></p>
 </header>
-${barra}
+${buscador}
+${irDia}
+${filtros}
 <main>
 ${cuerpo}
 </main>
 ${pie}
 </div>
 ${mensajes.length === 0 ? '' : `<script>${JS}</script>`}
+<script>${JS_BARRA}</script>
 <script>${JS_REFERENTE}</script>
 </body>
 </html>

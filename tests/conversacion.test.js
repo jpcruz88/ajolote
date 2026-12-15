@@ -25,7 +25,7 @@ test('la conversación titula con el nombre del chat, muestra el periodo, el con
   assert.match(html, /<title>Bodega Norte<\/title>/);
   assert.ok(html.includes('lunes 9 de noviembre de 2026'));
   assert.match(html, /1 mensaje(?!s)/);
-  assert.match(html, /<a class="volver" href="\/">[\s\S]*Volver al panel<\/a>/);
+  assert.match(html, /<a class="volver" href="\/" aria-label="Volver al panel">[\s\S]*Volver al panel<\/span><\/a>/);
   assert.match(html, /v9\.9\.9/);
   assert.match(html, /Desarrollado por JP/);
 });
@@ -332,16 +332,26 @@ test('jerarquía: "Ver resumen" va en la barra superior junto a volver, no en la
   assert.ok(!/<header[\s\S]*boton-enlace[\s\S]*<\/header>/.test(html), 'la cabecera ya no lleva el botón');
 });
 
-test('jerarquía: "Ir a otro día" va plegado y el botón Ir es el único primario de la pantalla', () => {
+test('jerarquía: buscar e ir a otro día son iconos de la barra que abren paneles ocultos', () => {
   const html = renderConversacion(base({ total: 1, mensajes: [msg()], guardados: { primero: '2026-11-01T10:00:00Z', ultimo: '2026-11-09T10:00:00Z' } }));
-  assert.match(html, /<details class="otro-dia"><summary>[\s\S]*Ir a otro día<\/summary>/);
-  assert.ok(!/<details class="otro-dia" open/.test(html), 'cerrado por omisión');
-  assert.equal((html.match(/class="boton primario"/g) ?? []).length, 1);
+  const barra = html.match(/<div class="barra-sup">([\s\S]*?)<\/div>\s*<header/)[1];
+  assert.match(barra, /class="icono" data-abre="panel-buscar" aria-label="Buscar en esta página" aria-expanded="false"/);
+  assert.match(barra, /class="icono" data-abre="panel-dia" aria-label="Ir a otro día" aria-expanded="false"/);
+  assert.match(html, /<div class="panel-herr" id="panel-buscar" hidden>/);
+  assert.match(html, /<div class="panel-herr" id="panel-dia" hidden>/);
+  assert.equal((html.match(/class="boton primario"/g) ?? []).length, 1, 'un solo botón relleno: Ir');
 });
 
-test('jerarquía: el buscador y el filtro comparten una sola barra y el filtro es un control segmentado', () => {
+test('jerarquía: sin mensajes no hay icono de búsqueda pero sí el de ir a otro día', () => {
+  const html = renderConversacion(base({ total: 0, mensajes: [], guardados: { primero: '2026-11-01T10:00:00Z', ultimo: '2026-11-09T10:00:00Z' } }));
+  assert.ok(!html.includes('data-abre="panel-buscar"'));
+  assert.match(html, /data-abre="panel-dia"/);
+});
+
+test('jerarquía: el filtro son pestañas bajo la cabecera, no botones', () => {
   const html = renderConversacion(base({ total: 1, mensajes: [msg()] }));
-  assert.match(html, /<div class="barra">[\s\S]*id="buscar"[\s\S]*class="chips"/);
+  assert.match(html, /<\/header>[\s\S]*<fieldset class="chips">/);
+  assert.match(html, /\.chips\{[^}]*border-bottom/);
 });
 
 test('jerarquía: la paginación son enlaces de texto con rel prev/next', () => {

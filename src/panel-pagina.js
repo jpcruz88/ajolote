@@ -112,6 +112,8 @@ input:focus { border-color: var(--acento); }
 .primario:hover:not(:disabled) { background: var(--acento-hover); }
 .secundario { background: transparent; border-color: var(--acento); color: var(--acento); }
 .secundario:hover:not(:disabled) { background: var(--chip-bg); }
+.terciario { background: transparent; color: var(--acento); }
+.terciario:hover:not(:disabled) { background: var(--chip-bg); }
 .enlace { min-height: 44px; padding: 0; background: none; border: 0; color: var(--acento); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .boton:disabled { opacity: .55; cursor: not-allowed; }
 .boton[data-cargando="true"]::before {
@@ -644,7 +646,7 @@ ${lateral(chats, version, aviso, ahora, c.jid, conVideo)}
 </div></fieldset>
 <div class="acciones-form">
 <button type="submit" class="boton primario" id="generar">Generar resumen</button>
-<button type="button" class="boton secundario" id="ver-conversacion">Ver conversación</button>
+<button type="button" class="boton terciario" id="ver-conversacion">Ver conversación<span aria-hidden="true">&nbsp;›</span></button>
 </div>
 </div>
 ${sugerencia}
