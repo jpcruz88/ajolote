@@ -10,8 +10,13 @@ export function crearTranscripcion({ almacen, vigilados, medios }) {
       const texto = await procesarMedio({ tipo: 'audio', ruta: hallado.ruta, mimetype: hallado.mimetype, ...medios });
       return { estado: 200, cuerpo: { texto: texto.trim() } };
     } catch (e) {
-      console.error('transcripción fallida', m.mediaId, String(e.cause?.message ?? e.message).slice(0, 200));
-      return { estado: 502, cuerpo: { error: 'No se pudo transcribir el audio. Inténtalo de nuevo en un momento.' } };
+      const motivo = String(e.cause?.message ?? e.message).slice(0, 200);
+      console.error('transcripción fallida', m.mediaId, motivo);
+      // 429: Gemini rechaza por cuota o por el tope de gasto del proyecto; reintentar no sirve hasta que se suba.
+      const error = /\b429\b/.test(motivo)
+        ? 'Gemini no acepta más peticiones: se alcanzó el límite de uso o el tope de gasto de su proyecto. Súbelo en Google AI Studio y vuelve a intentar.'
+        : 'No se pudo transcribir el audio. Inténtalo de nuevo en un momento.';
+      return { estado: 502, cuerpo: { error } };
     }
   }
 

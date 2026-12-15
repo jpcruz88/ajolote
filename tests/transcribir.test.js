@@ -105,3 +105,11 @@ test('POST /medios/transcribir llega al manejador de transcripción', async () =
   assert.equal(r.estado, 200);
   assert.deepEqual(recibido, [{ chat: 'c', id: 'i' }]);
 });
+
+test('si Gemini responde 429, el aviso habla del tope de uso de Gemini', async () => {
+  await entorno(async ({ almacen, vigilados }) => {
+    const r = await crearTranscripcion({ almacen, vigilados, medios: { apiKey: 'K', fetchFn: fakeFetch('x', 429) } })({ cuerpo: { chat: CHAT, id: 'AUD1' } });
+    assert.equal(r.estado, 502);
+    assert.match(r.cuerpo.error, /tope|límite|cuota/i);
+  });
+});
