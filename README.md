@@ -59,6 +59,8 @@ Las imágenes y los audios que llegan se descargan al llegar, de todos los chats
 
 Al vincular WhatsApp, el historial que manda de todos tus chats se guarda (ver `docs/importar-historial.md`).
 
+El panel muestra el avance en la columna izquierda mientras llega el historial: el porcentaje que manda Evolution (`progress`, de la ronda en curso: WhatsApp manda varias rondas y el porcentaje vuelve a empezar), cuánto falta aproximadamente, cuántos mensajes se guardaron, y cuándo terminó. Si un lote no se puede guardar, si WhatsApp se desconecta a mitad o si dejan de llegar lotes antes del 100 %, lo marca en rojo con el motivo. El estado vive en `DATOS_DIR/sincronizacion.json` (solo conteos, nunca mensajes) y se consulta en `/sincronizacion`. Solo aparece cuando llega un historial nuevo, es decir, al vincular WhatsApp otra vez.
+
 ## Privacidad
 
 - Se guardan **todos** los chats: texto y datos de descarga en `DATOS_DIR` (un `.jsonl` por chat) y audios e imágenes en `DATOS_DIR/media`, sin límite de tiempo. Los archivos ocupan disco: revisa `DATOS_DIR/media`.

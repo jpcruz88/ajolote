@@ -316,3 +316,28 @@ test('si no se puede leer el estado de la sesión, el panel abre igual y sin avi
   assert.equal(r.estado, 200);
   assert.match(r.html, /<p id="aviso" class="msg error" role="alert" hidden>/);
 });
+
+test('GET /sincronizacion devuelve el estado de la sincronización en JSON y sin guardarse en caché', async () => {
+  const vista = { estado: 'sincronizando', progreso: 64, faltanMin: 3, guardados: 12340, recibidos: 15000, hace: 4, error: null };
+  const { panel } = montar({ sincronizacion: { leer: async () => vista } });
+  const r = await get(panel, '/sincronizacion');
+  assert.equal(r.estado, 200);
+  assert.deepEqual(r.cuerpo, vista);
+});
+
+test('sin módulo de sincronización la ruta responde sin datos', async () => {
+  const { panel } = montar();
+  const r = await get(panel, '/sincronizacion');
+  assert.equal(r.estado, 200);
+  assert.equal(r.cuerpo.estado, 'sin-datos');
+});
+
+test('todas las pantallas llevan el bloque de sincronización, oculto hasta que haya datos', async () => {
+  const { panel } = montar();
+  for (const [ruta, consulta] of [['/', ''], ['/chat', `chat=${encodeURIComponent(JID)}`]]) {
+    const { html } = await get(panel, ruta, consulta);
+    assert.match(html, /<div id="sync" class="sync" role="status" aria-live="polite" hidden>/, ruta);
+    assert.match(html, /<progress id="sync-barra" max="100" hidden>/);
+    assert.match(html, /fetch\('\/sincronizacion'/);
+  }
+});

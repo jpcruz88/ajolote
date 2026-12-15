@@ -25,6 +25,7 @@ import { crearClienteInstagram, iniciarInstagram, leerNombresInstagram } from '.
 import { descargarVideo, resumirVideo } from './video.js';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
+import { crearSincronizacion } from './sincronizacion.js';
 import { tmpdir } from 'node:os';
 
 function igual(a, b) {
@@ -38,7 +39,7 @@ export function avisarEnMac(texto) {
   execFile('osascript', ['-e', 'on run argv', '-e', 'display notification (item 1 of argv) with title "Resumen de WhatsApp"', '-e', 'end run', texto], () => {});
 }
 
-export function crearManejador({ almacen, secreto, evolution, avisar = () => {} }) {
+export function crearManejador({ almacen, secreto, evolution, avisar = () => {}, sincronizacion }) {
   return async function manejar({ metodo, ruta, cabeceras = {}, cuerpo }) {
     if (!igual(cabeceras.apikey, secreto)) return { estado: 401, cuerpo: { error: 'no autorizado' } };
 
@@ -49,6 +50,9 @@ export function crearManejador({ almacen, secreto, evolution, avisar = () => {} 
           await evolution.marcarNoDisponible().catch(() => console.error('no se pudo marcar la sesión como no disponible'));
         }
         if (cuerpo.data?.state === 'close') {
+          if (sincronizacion && (await sincronizacion.leer()).estado === 'sincronizando') {
+            await sincronizacion.registrarError('WhatsApp se desconectó durante la sincronización').catch(() => {});
+          }
           console.error('WhatsApp desconectado: hay que escanear el QR otra vez');
           try { avisar('WhatsApp está desconectado: no llegan mensajes. Escanea el QR otra vez en http://127.0.0.1:8080/manager'); } catch { /* el aviso es un extra */ }
         }
@@ -57,7 +61,17 @@ export function crearManejador({ almacen, secreto, evolution, avisar = () => {} 
       if (cuerpo?.event === 'messages.set') {
         // Historial al vincular: se guarda el de todos los chats.
         const recibidos = parsearHistorial(cuerpo);
-        const { nuevos, actualizados } = await almacen.guardarLoteDetallado(recibidos);
+        let guardado;
+        try {
+          guardado = await almacen.guardarLoteDetallado(recibidos);
+        } catch (e) {
+          // Texto fijo: el error real puede traer rutas o nombres. El webhook falla y Evolution reintenta.
+          await sincronizacion?.registrarError('No se pudieron guardar los mensajes de un lote del historial').catch(() => {});
+          throw e;
+        }
+        const { nuevos, actualizados } = guardado;
+        // El porcentaje (0 a 100) de la ronda en curso lo agrega Evolution al cuerpo del webhook.
+        await sincronizacion?.registrarLote({ recibidos: recibidos.length, nuevos, progreso: cuerpo.progress }).catch(() => console.error('no se pudo anotar el progreso de la sincronización'));
         if (recibidos.length > 0) console.log('historial importado:', nuevos, 'de', recibidos.length, `(${actualizados} completados con datos de descarga)`);
         return { estado: 200, cuerpo: { ok: true, guardados: nuevos, actualizados } };
       }
@@ -254,14 +268,16 @@ export async function arrancar(env = process.env) {
   // Los chats de Instagram ('ig:…') traen su nombre del archivo que guarda la sincronización.
   const nombres = Object.assign(async () => new Map([...(await nombresWhatsapp()), ...(await leerNombresInstagram(dir))]), { precalentar: nombresWhatsapp.precalentar });
   const nombrePara = async (chat) => (await listarChats().catch(() => [])).find((c) => c.jid === chat)?.nombre;
+  const sincronizacion = crearSincronizacion({ archivo: join(dir, 'sincronizacion.json') });
   const manejar = crearRouter({
-    webhook: crearManejador({ almacen, secreto: cfg.secreto, evolution, avisar: avisarEnMac }),
+    webhook: crearManejador({ almacen, secreto: cfg.secreto, evolution, avisar: avisarEnMac, sincronizacion }),
     conversacion: crearConversacion({ almacen, vigilados, nombrePara, nombres, version: pkg.version, dirReportes }),
     medios: crearMedios({ almacen, convertir }),
     recuperar: crearRecuperacion({ almacen, vigilados, evolution }),
     panel: crearPanel({
       almacen,
       nombres,
+      sincronizacion,
       evolution: { listarChats, estadoConexion: () => evolution.estadoConexion() },
       // Resumen de un video de Instagram: se baja a una carpeta temporal, se resume y se borra.
       video: async (url) => {

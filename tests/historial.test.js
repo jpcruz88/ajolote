@@ -174,3 +174,56 @@ test('si el audio del historial ya tiene transcripción, el prompt usa la transc
   assert.match(p, /necesito la cotización/);
   assert.ok(!p.includes('del historial: no disponible'));
 });
+
+// ---------- progreso de la sincronización ----------
+
+function montarConSync(almacenFalso) {
+  const llamadas = [];
+  const sincronizacion = {
+    registrarLote: async (l) => { llamadas.push(['lote', l]); },
+    registrarError: async (m) => { llamadas.push(['error', m]); },
+    leer: async () => ({ estado: llamadas.some((c) => c[0] === 'lote') ? 'sincronizando' : 'sin-datos' }),
+  };
+  return { llamadas, sincronizacion, almacen: almacenFalso };
+}
+
+test('cada lote del historial se anota con su porcentaje, cuántos llegaron y cuántos eran nuevos', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'historial-'));
+  try {
+    const v = new Vigilados({ archivo: join(dir, 'v.json') });
+    await v.activar(NUMERO);
+    const almacen = new Almacen({ dir, vigilados: v });
+    const { llamadas, sincronizacion } = montarConSync();
+    const manejar = crearManejador({ almacen, secreto: 'S', evolution: undefined, sincronizacion });
+    const enviar = (cuerpo) => manejar({ metodo: 'POST', ruta: '/webhook/evolution', cabeceras: { apikey: 'S' }, cuerpo });
+    await enviar({ ...lote(msg({ id: 'A', texto: 'uno' }), msg({ id: 'B', texto: 'dos' })), progress: 40, isLatest: false });
+    await enviar({ ...lote(msg({ id: 'A', texto: 'uno' })), progress: 41 }); // repetido: llega pero no es nuevo
+    await enviar(lote()); // lote vacío y sin porcentaje: igual se anota
+    assert.deepEqual(llamadas, [
+      ['lote', { recibidos: 2, nuevos: 2, progreso: 40 }],
+      ['lote', { recibidos: 1, nuevos: 0, progreso: 41 }],
+      ['lote', { recibidos: 0, nuevos: 0, progreso: undefined }],
+    ]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('si no se puede guardar un lote se anota el error con texto fijo y el webhook falla para que Evolution reintente', async () => {
+  const { llamadas, sincronizacion } = montarConSync();
+  const almacen = { guardarLoteDetallado: async () => { throw new Error('ENOSPC: /ruta/privada/Ana'); } };
+  const manejar = crearManejador({ almacen, secreto: 'S', evolution: undefined, sincronizacion });
+  await assert.rejects(() => manejar({ metodo: 'POST', ruta: '/webhook/evolution', cabeceras: { apikey: 'S' }, cuerpo: { ...lote(msg({ id: 'A', texto: 'x' })), progress: 10 } }), /ENOSPC/);
+  assert.deepEqual(llamadas, [['error', 'No se pudieron guardar los mensajes de un lote del historial']]);
+});
+
+test('si WhatsApp se desconecta a mitad de la sincronización se anota; sin sincronizar no se anota nada', async () => {
+  const { llamadas, sincronizacion } = montarConSync();
+  const manejar = crearManejador({ almacen: {}, secreto: 'S', evolution: undefined, sincronizacion });
+  const cerrar = () => manejar({ metodo: 'POST', ruta: '/webhook/evolution', cabeceras: { apikey: 'S' }, cuerpo: { event: 'connection.update', data: { state: 'close' } } });
+  await cerrar();
+  assert.deepEqual(llamadas, []);
+  llamadas.push(['lote', {}]); // ahora hay una sincronización en curso
+  await cerrar();
+  assert.deepEqual(llamadas.slice(1), [['error', 'WhatsApp se desconectó durante la sincronización']]);
+});

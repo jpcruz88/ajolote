@@ -12,7 +12,7 @@ export const AVISO_SESION_CERRADA = 'WhatsApp está desconectado: no llegan mens
 const SOLO_NUMERO = /^\d{6,}$/;
 const esNombre = (n) => typeof n === 'string' && n.trim() !== '' && !SOLO_NUMERO.test(n.trim());
 
-export function crearPanel({ almacen, evolution, nombres, generar, video, ahora = () => new Date() }) {
+export function crearPanel({ almacen, evolution, nombres, generar, video, sincronizacion, ahora = () => new Date() }) {
   let videoEnCurso = false;
   // jid -> nombre, de los contactos y grupos de Evolution y del mapa de nombres. Si Evolution no responde, ok=false.
   async function leerNombres() {
@@ -67,6 +67,11 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, ahora 
       const cerrada = (await evolution.estadoConexion?.().catch(() => 'open')) === 'close';
       const aviso = cerrada ? AVISO_SESION_CERRADA : ok ? '' : AVISO_DESCONECTADO;
       return { estado: 200, html: pagina(chats, pkg.version, aviso, ahora(), Boolean(video)) };
+    }
+
+    if (metodo === 'GET' && ruta === '/sincronizacion') {
+      const vacia = { estado: 'sin-datos', progreso: null, faltanMin: null, guardados: 0, recibidos: 0, hace: 0, error: null };
+      return { estado: 200, cuerpo: sincronizacion ? await sincronizacion.leer() : vacia };
     }
 
     if (metodo === 'GET' && ruta === '/chat') {

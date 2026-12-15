@@ -39,9 +39,12 @@ const chats = contactos.map((c, i) => ({
 }));
 const almacen = { resumenChats: async () => (vacio ? [] : chats), formas: async (c) => [c] };
 
+// Estado de la sincronización que ve el panel; la prueba lo cambia para revisar cada caso.
+let vistaSync = { estado: 'sincronizando', progreso: 64, faltanMin: 3, guardados: 12340, recibidos: 15000, hace: 4, error: null };
 const panel = crearPanel({
   almacen,
   evolution: { listarChats: async () => contactos },
+  sincronizacion: { leer: async () => vistaSync },
   generar: async () => { await new Promise((r) => setTimeout(r, 1800)); return { id: 'demo', url: '/reportes/demo' }; },
 });
 const srv = createServer(async (req, res) => {
@@ -143,6 +146,17 @@ if (vacio) {
   await foto('11-escritorio-resumen-derecha');
   await ir('', { ...cel, oscuro: false, ancho: 320, alto: 640 });
   informe.sinDesbordeHorizontal320 = await js(sinDesborde);
+  await dormir(500);
+  informe.sincronizacionAvanza = await js("(() => { const c = document.querySelector('#sync'); return !c.hidden && c.querySelector('#sync-titulo').textContent === 'Sincronizando el historial · 64 %' && c.querySelector('#sync-detalle').textContent.startsWith('Faltan unos 3 min') && document.querySelector('#sync-barra').value === 64; })()");
+  vistaSync = { estado: 'fallo', progreso: 40, faltanMin: null, guardados: 800, recibidos: 900, hace: 120, error: 'No se pudieron guardar los mensajes de un lote del historial' };
+  await ir('', { ...cel, oscuro: false, ancho: 320, alto: 640 });
+  await dormir(500);
+  informe.sincronizacionFalla = await js("(() => { const c = document.querySelector('#sync'); return !c.hidden && c.classList.contains('error') && c.querySelector('#sync-titulo').textContent === 'La sincronización falló' && c.querySelector('#sync-detalle').textContent.includes('No se pudieron guardar') && document.querySelector('#sync-barra').hidden; })()");
+  informe.sincronizacionFallaSinDesborde320 = await js(sinDesborde);
+  vistaSync = { estado: 'sin-datos', progreso: null, faltanMin: null, guardados: 0, recibidos: 0, hace: 0, error: null };
+  await ir('', { ...cel, oscuro: false, ancho: 320, alto: 640 });
+  await dormir(500);
+  informe.sincronizacionOcultaSinDatos = await js("document.querySelector('#sync').hidden");
   await ir(chatPersona, { ...cel, oscuro: false, ancho: 320, alto: 640 });
   informe.chatSinDesborde320 = await js(sinDesborde);
 }
@@ -154,7 +168,8 @@ const esperado = vacio
       visiblesGrupos: 3, soloGrupos: true, visiblesTrasMostrarMas: 64, coincidenciasAna: 40, todosLosEnlacesVanAUnChat: true,
       sugiereUltimoDia: true, fechasDentroDeLaFicha: true, rangoTrasSugerencia: true, botonDuranteCarga: true, enlaceReporte: '/reportes/demo',
       sinSugerenciaSiHayHoy: true, dosPanelesEnEscritorio: true, chatActivoMarcado: true,
-      sinScrollDePaginaEnEscritorio: true, resumenSeAbreALaDerecha: true, listaSigueVisible: true };
+      sinScrollDePaginaEnEscritorio: true, resumenSeAbreALaDerecha: true, listaSigueVisible: true,
+      sincronizacionAvanza: true, sincronizacionFalla: true, sincronizacionFallaSinDesborde320: true, sincronizacionOcultaSinDatos: true };
 const fallos = Object.entries(esperado).filter(([k, v]) => informe[k] !== v);
 console.log(JSON.stringify(informe, null, 1));
 if (fallos.length) {

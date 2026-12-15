@@ -52,6 +52,13 @@ input, select, button { font: inherit; color: inherit; caret-color: var(--acento
 .lat-video a { color: var(--acento); text-decoration: underline; text-underline-offset: 2px; }
 .resumen-video { white-space: pre-wrap; line-height: 1.55; margin: 0; }
 .aviso-global .msg { margin: 0; }
+.sync { margin: 0 12px 8px; padding: 10px 12px; border-radius: var(--radio-s); background: var(--superficie-2); font-size: .9rem; }
+.sync.error { background: var(--error-suave); color: var(--error); }
+.sync.ok { background: var(--acento-suave); }
+.sync p { margin: 0; }
+.sync-titulo { font-weight: 600; }
+.sync .suave { color: inherit; opacity: .85; }
+.sync progress { display: block; width: 100%; height: 6px; margin: 8px 0 6px; accent-color: var(--acento); }
 .detalle { padding: 16px; }
 .detalle-vacio { display: none; }
 
@@ -378,6 +385,53 @@ function fila(c, ahora, activo) {
 ${ICONO_FLECHA}</a></li>`;
 }
 
+// Avance de la sincronización del historial. Lee /sincronizacion: cada 5 s mientras sincroniza, cada 30 s si no.
+const JS_SYNC = String.raw`
+(() => {
+  const caja = document.querySelector('#sync');
+  const titulo = caja.querySelector('#sync-titulo');
+  const barra = caja.querySelector('#sync-barra');
+  const detalle = caja.querySelector('#sync-detalle');
+  const num = (n) => n.toLocaleString('es');
+  const hace = (s) => (s < 60 ? 'hace un momento' : s < 3600 ? 'hace ' + Math.round(s / 60) + ' min' : 'hace ' + Math.round(s / 3600) + ' h');
+  function pintar(v) {
+    caja.hidden = v.estado === 'sin-datos';
+    if (caja.hidden) return;
+    const guardados = num(v.guardados) + (v.guardados === 1 ? ' mensaje guardado' : ' mensajes guardados');
+    const conPorcentaje = v.progreso !== null;
+    caja.className = 'sync' + (v.estado === 'fallo' || v.estado === 'detenido' ? ' error' : v.estado === 'terminado' ? ' ok' : '');
+    barra.hidden = !conPorcentaje || v.estado === 'fallo' || v.estado === 'terminado';
+    if (!barra.hidden) barra.value = v.progreso;
+    if (v.estado === 'sincronizando') {
+      titulo.textContent = 'Sincronizando el historial' + (conPorcentaje ? ' · ' + v.progreso + ' %' : '');
+      detalle.textContent = (v.faltanMin ? 'Faltan unos ' + v.faltanMin + ' min · ' : '') + guardados;
+    } else if (v.estado === 'terminado') {
+      titulo.textContent = 'Sincronización terminada';
+      detalle.textContent = 'Terminó ' + hace(v.hace) + ' · ' + guardados;
+    } else if (v.estado === 'detenido') {
+      titulo.textContent = 'La sincronización se detuvo' + (conPorcentaje ? ' en ' + v.progreso + ' %' : '');
+      detalle.textContent = 'Último lote ' + hace(v.hace) + '. Revisa que WhatsApp esté conectado. ' + guardados;
+    } else {
+      titulo.textContent = 'La sincronización falló';
+      detalle.textContent = v.error + ' (' + hace(v.hace) + '). ' + guardados;
+    }
+  }
+  async function ciclo() {
+    let espera = 30000;
+    try {
+      const r = await fetch('/sincronizacion', { cache: 'no-store' });
+      if (r.ok) {
+        const v = await r.json();
+        pintar(v);
+        if (v.estado === 'sincronizando') espera = 5000;
+      }
+    } catch { /* sin conexión con el servicio: se reintenta */ }
+    setTimeout(ciclo, espera);
+  }
+  ciclo();
+})();
+`;
+
 // La columna izquierda: buscador, filtro y lista. Igual en la pantalla inicial y en cada chat.
 function lateral(chats, version, aviso, ahora, activo, conVideo = false) {
   const cuerpo = chats.length === 0
@@ -398,6 +452,8 @@ ${chats.map((c) => fila(c, ahora, c.jid === activo)).join('\n')}
   return `<aside class="lateral" aria-label="Chats">
 <div class="lat-cab"><span class="logo">${svg(GLOBO)}</span><p class="marca"><a href="/">Resumen de WhatsApp</a></p></div>
 <div class="aviso-global"><p id="aviso" class="msg error" role="alert"${aviso ? '' : ' hidden'}>${escaparHtml(aviso)}</p></div>
+<div id="sync" class="sync" role="status" aria-live="polite" hidden><p class="sync-titulo" id="sync-titulo"></p><progress id="sync-barra" max="100" hidden></progress><p class="suave" id="sync-detalle"></p></div>
+<script>${JS_SYNC}</script>
 ${conVideo ? `<p class="lat-video"><a href="/video"${activo === 'video' ? ' aria-current="page"' : ''}>Resumir un video de Instagram</a></p>` : ''}
 ${cuerpo}
 ${pie(version)}
