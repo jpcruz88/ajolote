@@ -260,3 +260,19 @@ test('marcarNoDisponible manda presence unavailable a /instance/setPresence', as
   assert.equal(llamada.opts.headers.apikey, 'K');
   assert.deepEqual(JSON.parse(llamada.opts.body), { presence: 'unavailable' });
 });
+
+test('estadoConexion pide el estado de la instancia y devuelve la cadena (open, close, connecting)', async () => {
+  let llamada;
+  const fetchFn = async (url, opts) => { llamada = { url, opts }; return respuesta(200, { instance: { instanceName: 'inst', state: 'close' } }); };
+  const c = crearClienteEvolution({ url: 'http://evo', apiKey: 'K', instancia: 'inst', fetchFn });
+  assert.equal(await c.estadoConexion(), 'close');
+  assert.equal(llamada.url, 'http://evo/instance/connectionState/inst');
+  assert.equal(llamada.opts.method, 'GET');
+  assert.equal(llamada.opts.headers.apikey, 'K');
+  assert.ok(llamada.opts.signal instanceof AbortSignal);
+});
+
+test('estadoConexion falla si Evolution responde con error', async () => {
+  const c = crearClienteEvolution({ url: 'http://evo', apiKey: 'K', instancia: 'i', fetchFn: async () => respuesta(500, {}) });
+  await assert.rejects(() => c.estadoConexion(), /500/);
+});

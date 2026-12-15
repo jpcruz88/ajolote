@@ -24,6 +24,7 @@ import { PALETA_CSS, DETECTAR_MARCO } from './estilos.js';
 import { crearClienteInstagram, iniciarInstagram, leerNombresInstagram } from './instagram.js';
 import { descargarVideo, resumirVideo } from './video.js';
 import { mkdtemp, rm } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
 import { tmpdir } from 'node:os';
 
 function igual(a, b) {
@@ -32,7 +33,12 @@ function igual(a, b) {
   return x.length === y.length && timingSafeEqual(x, y);
 }
 
-export function crearManejador({ almacen, secreto, evolution }) {
+// Notificación de macOS con texto fijo (sin datos de chats). Si falla, solo queda el aviso del panel.
+export function avisarEnMac(texto) {
+  execFile('osascript', ['-e', 'on run argv', '-e', 'display notification (item 1 of argv) with title "Resumen de WhatsApp"', '-e', 'end run', texto], () => {});
+}
+
+export function crearManejador({ almacen, secreto, evolution, avisar = () => {} }) {
   return async function manejar({ metodo, ruta, cabeceras = {}, cuerpo }) {
     if (!igual(cabeceras.apikey, secreto)) return { estado: 401, cuerpo: { error: 'no autorizado' } };
 
@@ -41,6 +47,10 @@ export function crearManejador({ almacen, secreto, evolution }) {
         // Al conectar, la sesión queda "activa" y el celular deja de recibir notificaciones: se baja a no disponible.
         if (cuerpo.data?.state === 'open' && evolution?.marcarNoDisponible) {
           await evolution.marcarNoDisponible().catch(() => console.error('no se pudo marcar la sesión como no disponible'));
+        }
+        if (cuerpo.data?.state === 'close') {
+          console.error('WhatsApp desconectado: hay que escanear el QR otra vez');
+          try { avisar('WhatsApp está desconectado: no llegan mensajes. Escanea el QR otra vez en http://127.0.0.1:8080/manager'); } catch { /* el aviso es un extra */ }
         }
         return { estado: 200, cuerpo: { ok: true } };
       }
@@ -245,14 +255,14 @@ export async function arrancar(env = process.env) {
   const nombres = Object.assign(async () => new Map([...(await nombresWhatsapp()), ...(await leerNombresInstagram(dir))]), { precalentar: nombresWhatsapp.precalentar });
   const nombrePara = async (chat) => (await listarChats().catch(() => [])).find((c) => c.jid === chat)?.nombre;
   const manejar = crearRouter({
-    webhook: crearManejador({ almacen, secreto: cfg.secreto, evolution }),
+    webhook: crearManejador({ almacen, secreto: cfg.secreto, evolution, avisar: avisarEnMac }),
     conversacion: crearConversacion({ almacen, vigilados, nombrePara, nombres, version: pkg.version, dirReportes }),
     medios: crearMedios({ almacen, convertir }),
     recuperar: crearRecuperacion({ almacen, vigilados, evolution }),
     panel: crearPanel({
       almacen,
       nombres,
-      evolution: { listarChats },
+      evolution: { listarChats, estadoConexion: () => evolution.estadoConexion() },
       // Resumen de un video de Instagram: se baja a una carpeta temporal, se resume y se borra.
       video: async (url) => {
         const temporal = await mkdtemp(join(tmpdir(), 'resumen-video-'));

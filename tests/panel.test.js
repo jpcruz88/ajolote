@@ -296,3 +296,23 @@ test('solo se procesa un video a la vez', async () => {
   libera();
   assert.equal((await tercero).estado, 200);
 });
+
+test('con la sesión de WhatsApp cerrada el panel avisa que no llegan mensajes y cómo reconectar', async () => {
+  const { panel } = montar({ evolution: { listarChats: async () => [{ jid: JID, nombre: 'Ana' }], estadoConexion: async () => 'close' } });
+  const r = await get(panel, '/');
+  assert.equal(r.estado, 200);
+  assert.match(r.html, /<p id="aviso" class="msg error" role="alert">[^<]*desconectado[^<]*no llegan mensajes[^<]*QR/);
+});
+
+test('con la sesión abierta no hay aviso', async () => {
+  const { panel } = montar({ evolution: { listarChats: async () => [{ jid: JID, nombre: 'Ana' }], estadoConexion: async () => 'open' } });
+  const r = await get(panel, '/');
+  assert.match(r.html, /<p id="aviso" class="msg error" role="alert" hidden>/);
+});
+
+test('si no se puede leer el estado de la sesión, el panel abre igual y sin aviso falso', async () => {
+  const { panel } = montar({ evolution: { listarChats: async () => [{ jid: JID, nombre: 'Ana' }], estadoConexion: async () => { throw new Error('timeout'); } } });
+  const r = await get(panel, '/');
+  assert.equal(r.estado, 200);
+  assert.match(r.html, /<p id="aviso" class="msg error" role="alert" hidden>/);
+});

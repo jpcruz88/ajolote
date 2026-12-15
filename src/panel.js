@@ -8,6 +8,7 @@ import pkg from '../package.json' with { type: 'json' };
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 const AVISO_DESCONECTADO = 'WhatsApp está desconectado: no se puede cargar la lista de contactos. Los chats guardados y sus reportes siguen disponibles.';
+export const AVISO_SESION_CERRADA = 'WhatsApp está desconectado: no llegan mensajes nuevos. En la Mac abre http://127.0.0.1:8080/manager y escanea el QR otra vez.';
 const SOLO_NUMERO = /^\d{6,}$/;
 const esNombre = (n) => typeof n === 'string' && n.trim() !== '' && !SOLO_NUMERO.test(n.trim());
 
@@ -62,7 +63,10 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, ahora 
     if (metodo === 'GET' && ruta === '/') {
       const { mapa, ok } = await leerNombres();
       const chats = await listaDeChats(mapa);
-      return { estado: 200, html: pagina(chats, pkg.version, ok ? '' : AVISO_DESCONECTADO, ahora(), Boolean(video)) };
+      // Evolution puede estar arriba con la sesión cerrada: la lista sale de su base y no avisa. Si el estado no se lee, no se avisa.
+      const cerrada = (await evolution.estadoConexion?.().catch(() => 'open')) === 'close';
+      const aviso = cerrada ? AVISO_SESION_CERRADA : ok ? '' : AVISO_DESCONECTADO;
+      return { estado: 200, html: pagina(chats, pkg.version, aviso, ahora(), Boolean(video)) };
     }
 
     if (metodo === 'GET' && ruta === '/chat') {

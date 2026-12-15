@@ -38,12 +38,12 @@ function eventoTexto(jid, id = 'TXT1') {
   };
 }
 
-async function montar(evolution) {
+async function montar(evolution, extra = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'resumen-'));
   const v = new Vigilados({ archivo: join(dir, 'vigilados.json') });
   await v.activar(CHAT_OK);
   const almacen = new Almacen({ dir, vigilados: v });
-  const manejar = crearManejador({ almacen, secreto: 'S', evolution });
+  const manejar = crearManejador({ almacen, secreto: 'S', evolution, ...extra });
   const enviar = (cuerpo) =>
     manejar({ metodo: 'POST', ruta: '/webhook/evolution', cabeceras: { apikey: 'S' }, cuerpo });
   return { dir, almacen, enviar };
@@ -241,6 +241,31 @@ test('si marcar no disponible falla, el webhook igual responde 200', async () =>
   const { dir, enviar } = await montar(evo);
   try {
     const r = await enviar({ event: 'connection.update', data: { state: 'open' } });
+    assert.equal(r.estado, 200);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('connection.update en estado close avisa una vez; open y connecting no avisan', async () => {
+  const avisos = [];
+  const { dir, enviar } = await montar({}, { avisar: (t) => avisos.push(t) });
+  try {
+    for (const state of ['connecting', 'open']) await enviar({ event: 'connection.update', data: { state } });
+    assert.deepEqual(avisos, []);
+    const r = await enviar({ event: 'connection.update', data: { state: 'close' } });
+    assert.equal(r.estado, 200);
+    assert.equal(avisos.length, 1);
+    assert.match(avisos[0], /desconectado/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('si el aviso de desconexión falla, el webhook igual responde 200', async () => {
+  const { dir, enviar } = await montar({}, { avisar: () => { throw new Error('sin permiso'); } });
+  try {
+    const r = await enviar({ event: 'connection.update', data: { state: 'close' } });
     assert.equal(r.estado, 200);
   } finally {
     await rm(dir, { recursive: true, force: true });
