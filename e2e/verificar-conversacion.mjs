@@ -124,12 +124,13 @@ informe.rangoDelAudio = await js(`fetch('/medios/AUD001', { headers: { range: 'b
 informe.m4a = await js(`fetch('/medios/AUD001.m4a').then((r) => r.status)`);
 informe.transcripcionVisible = await js('document.body.textContent.includes("cotización de las cincuenta copias")');
 informe.enlaceClicable = await js('!!document.querySelector(".texto a[href=\\"https://ejemplo.com/precios\\"]")');
+// Las imágenes recuperables se piden solas al entrar en pantalla: c1 aparece; c2 (borrada en WhatsApp) deja aviso y reintento.
+await dormir(1500);
 informe.marcadoresSinArchivo = await js('document.querySelectorAll(".sin-medio").length');
 informe.botonesCargar = await js('document.querySelectorAll("button.cargar").length');
 await foto('movil-con-botones');
 
-// Cargar una imagen vieja: la que WhatsApp aún tiene aparece; la que ya borró da un aviso claro y deja reintentar.
-await js("document.querySelector('li[data-msg=c1] button.cargar').click()"); await dormir(900);
+// La imagen vieja que WhatsApp aún tiene ya apareció sola; la que ya borró da un aviso claro y deja reintentar a mano.
 informe.imagenRecuperada = await js('(() => { const i = document.querySelector("li[data-msg=c1] .foto img"); return !!i && i.complete && i.naturalWidth === 480; })()');
 informe.botonesTrasCargar = await js('document.querySelectorAll("button.cargar").length');
 await js("document.querySelector('li[data-msg=c2] button.cargar').click()"); await dormir(900);
@@ -188,7 +189,7 @@ chrome.kill(); servidor.close(); servidor.closeAllConnections?.();
 const esperado = {
   sinDesborde390: true, sinDesborde320: true, sinDesborde1100: true, mensajes: 9, separadoresDeDia: 2,
   imagenCargada: true, reproductores: 1, fuentesDeAudio: 'audio/ogg,audio/mp4', transcripcionVisible: true, enlaceClicable: true,
-  marcadoresSinArchivo: 4, filtroImagenes: '4:true', diasVisiblesConAudios: 2, buscaEnTranscripciones: 1, sinFiltroVuelveTodo: 9, botonesCargar: 2,
+  marcadoresSinArchivo: 3, filtroImagenes: '4:true', diasVisiblesConAudios: 2, buscaEnTranscripciones: 1, sinFiltroVuelveTodo: 9, botonesCargar: 1,
   idConRuta: 404, hostAjeno: 403, imagenRecuperada: true, botonesTrasCargar: 1,
   avisoSiYaNoEsta: true,
   verResumenConId: '/reportes/r-1', alVolverEsElReporte: '/reportes/r-1|Resumen demo', verResumenPorReferente: '/reportes/r-1', sinReporteNoHayBoton: true, mensajeEnlazadoALaVista: true,

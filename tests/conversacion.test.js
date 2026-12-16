@@ -359,3 +359,10 @@ test('jerarquía: la paginación son enlaces de texto con rel prev/next', () => 
   assert.match(html, /rel="prev"/);
   assert.match(html, /rel="next"/);
 });
+
+test('las imágenes recuperables se piden solas al entrar en pantalla; los audios no', () => {
+  const html = renderConversacion(base({ total: 1, mensajes: [msg({ tipo: 'imagen', texto: '', recuperable: true })] }));
+  assert.match(html, /new IntersectionObserver/);
+  assert.match(html, /li\.msg\[data-tipo="imagen"\]/);
+  assert.ok(!/data-tipo="audio"\]'\)\.forEach/.test(html), 'no se observan los audios');
+});

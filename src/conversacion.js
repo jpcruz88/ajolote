@@ -151,10 +151,8 @@ const JS = String.raw`
     const boton = e.target.closest('button.transcribir');
     if (boton) transcribir(boton.closest('li.msg'), boton.closest('.transcripcion'));
   });
-  // "Cargar imagen / audio": lo pide a WhatsApp (de uno en uno) y lo pone en el lugar del aviso.
-  document.addEventListener('click', async (e) => {
-    const boton = e.target.closest('button.cargar');
-    if (!boton) return;
+  // "Cargar imagen / audio": lo pide a WhatsApp y lo pone en el lugar del aviso.
+  async function cargar(boton) {
     const caja = boton.closest('.sin-medio');
     const fila = boton.closest('li.msg');
     const motivo = caja.querySelector('span');
@@ -197,7 +195,33 @@ const JS = String.raw`
       boton.textContent = 'Reintentar';
       motivo.textContent = err.message;
     }
+  }
+  document.addEventListener('click', (e) => {
+    const boton = e.target.closest('button.cargar');
+    if (boton) cargar(boton);
   });
+  // Las imágenes que entran en pantalla se piden solas, de dos en dos. Los audios no: transcribirlos cuesta.
+  const cola = [];
+  let activos = 0;
+  function siguiente() {
+    while (activos < 2 && cola.length) {
+      const boton = cola.shift();
+      if (!boton.isConnected || boton.disabled) continue;
+      activos += 1;
+      cargar(boton).finally(() => { activos -= 1; siguiente(); });
+    }
+  }
+  if ('IntersectionObserver' in window) {
+    const vigia = new IntersectionObserver((entradas) => {
+      entradas.forEach((en) => {
+        if (!en.isIntersecting) return;
+        vigia.unobserve(en.target);
+        const boton = en.target.querySelector('button.cargar');
+        if (boton) { cola.push(boton); siguiente(); }
+      });
+    }, { rootMargin: '300px' });
+    document.querySelectorAll('li.msg[data-tipo="imagen"]').forEach((li) => { if (li.querySelector('button.cargar')) vigia.observe(li); });
+  }
   entrada.addEventListener('input', aplicar);
   document.querySelectorAll('input[name="tipo"]').forEach((r) => r.addEventListener('change', aplicar));
 })();
