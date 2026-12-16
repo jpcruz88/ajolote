@@ -7,17 +7,21 @@ Responde en español, solo con JSON con un texto y tres listas. Escribe para alg
 - "panorama": de dos a tres frases que expliquen de qué trató la conversación en este periodo: quiénes hablaron, el asunto principal y cómo quedó (qué se acordó o qué sigue pendiente).
 - "tareas": lo que me pidieron hacer; lista vacía si no hay. Cada una con:
   "tarea" (qué hay que hacer, en una frase corta que empiece con verbo y se entienda sin leer la conversación: incluye el objeto concreto y para quién o para qué),
-  "contexto" (una o dos frases con lo necesario para hacerla: por qué se pidió, de qué proyecto o ticket es, plazos o datos que se dieron; vacío si no hay nada más),
+  "contexto" (de tres a cinco frases con todo lo necesario para hacerla sin leer la conversación: por qué se pidió, de qué proyecto, cliente o ticket es, qué se había hecho o acordado antes y qué depende de ella; vacío solo si de verdad no hay nada más),
+  "requisitos" (lista de los datos concretos que se dieron para hacerla: cifras, nombres, enlaces, rutas o nombres de archivo, formatos, pasos, condiciones y cualquier texto que se vea en una imagen; cada uno copiado o resumido con exactitud; lista vacía si no hay),
+  "plazo" (la fecha límite o urgencia, tal como se dijo, por ejemplo "el viernes" o "hoy antes de las 5"; vacío si no se dijo),
+  "entregable" (qué se debe entregar y a quién; vacío si no se dijo),
   "mensaje" (el mensaje donde me lo pidieron, copiado tal cual de la conversación, sin corregirlo y de 200 caracteres como máximo; si es más largo copia solo la parte que lo pide),
   "quien" (el nombre de quien la pidió) y
   "cuando" (cuándo me la pidieron: la fecha y hora del mensaje donde se pidió, citada tal cual en la forma [AAAA-MM-DD HH:MM]; no es una fecha límite).
-- "temas": temas de trabajo. Cada uno con "titulo" (de 2 a 5 palabras), "detalle" (dos o tres frases: qué pasó, quién dijo o decidió qué y cómo quedó) y "cuando" (la fecha y hora del primer mensaje donde se habló del tema, en la forma [AAAA-MM-DD HH:MM]).
+- "temas": temas de trabajo. Cada uno con "titulo" (de 2 a 5 palabras), "detalle" (de tres a cinco frases: qué pasó, quién dijo o decidió qué, con qué cifras, nombres o enlaces, y cómo quedó) y "cuando" (la fecha y hora del primer mensaje donde se habló del tema, en la forma [AAAA-MM-DD HH:MM]).
 - "personal": temas personales. Cada uno con "titulo", "detalle" (igual de concreto) y "cuando" (igual que en los temas); sin detalles sensibles innecesarios.
 Si un tema es ambiguo, ponlo en "personal" y escribe (?) al final del detalle.
 No inventes nada que no esté en los mensajes.`;
 
 const ESQUEMA = (() => {
   const cadena = { type: 'STRING' };
+  const listaTexto = { type: 'ARRAY', items: { type: 'STRING' } };
   const lista = (propiedades) => ({
     type: 'ARRAY',
     items: { type: 'OBJECT', properties: propiedades, required: Object.keys(propiedades) },
@@ -26,7 +30,7 @@ const ESQUEMA = (() => {
     type: 'OBJECT',
     properties: {
       panorama: cadena,
-      tareas: lista({ tarea: cadena, contexto: cadena, mensaje: cadena, quien: cadena, cuando: cadena }),
+      tareas: lista({ tarea: cadena, contexto: cadena, requisitos: listaTexto, plazo: cadena, entregable: cadena, mensaje: cadena, quien: cadena, cuando: cadena }),
       temas: lista({ titulo: cadena, detalle: cadena, cuando: cadena }),
       personal: lista({ titulo: cadena, detalle: cadena, cuando: cadena }),
     },
@@ -59,7 +63,8 @@ function leerEstructura(texto, mensajes = []) {
   };
   const tarea = (x) => {
     const mensaje = citaReal(limpio(x?.mensaje));
-    return { tarea: limpio(x?.tarea), contexto: limpio(x?.contexto), mensaje, mensajeId: ubicar({ cita: mensaje, cuando: x?.cuando, preferirAjeno: true }), quien: limpio(x?.quien), cuando: limpio(x?.cuando) };
+    const requisitos = Array.isArray(x?.requisitos) ? x.requisitos.map(limpio).filter(Boolean) : [];
+    return { tarea: limpio(x?.tarea), contexto: limpio(x?.contexto), requisitos, plazo: limpio(x?.plazo), entregable: limpio(x?.entregable), mensaje, mensajeId: ubicar({ cita: mensaje, cuando: x?.cuando, preferirAjeno: true }), quien: limpio(x?.quien), cuando: limpio(x?.cuando) };
   };
   const tema = (x) => ({ titulo: limpio(x?.titulo), detalle: limpio(x?.detalle), cuando: limpio(x?.cuando), mensajeId: ubicar({ cuando: x?.cuando }) });
   return {

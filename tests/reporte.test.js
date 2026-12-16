@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm, readFile, access } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { escaparHtml, markdownAHtml, renderReporte, guardarReporte } from '../src/reporte.js';
+import { resumenAHtml, escaparHtml, markdownAHtml, renderReporte, guardarReporte } from '../src/reporte.js';
 
 test('escaparHtml escapa & < > " \'', () => {
   assert.equal(escaparHtml(`&<>"'`), '&amp;&lt;&gt;&quot;&#39;');
@@ -274,4 +274,49 @@ test('cada tarea, tema y asunto personal enlaza a su mensaje en la conversación
 test('sin enlace a la conversación no se pintan enlaces a mensajes', () => {
   const html = renderReporte({ chat: 'a@g.us', nombre: 'X', resumen: RESUMEN, mensajes: 9 });
   assert.ok(!html.includes('class="ver-mensaje"'));
+});
+
+// ---------- detalle, hilo y paquete para el agente ----------
+
+const CONV = [
+  { id: 'a', fecha: new Date(2026, 10, 9, 9, 0).toISOString(), quien: 'Pedro', propio: false, tipo: 'texto', texto: 'Buen día <b>equipo</b>' },
+  { id: 'b', fecha: new Date(2026, 10, 9, 9, 1).toISOString(), quien: 'Yo', propio: true, tipo: 'texto', texto: 'Hola' },
+  { id: 'c', fecha: new Date(2026, 10, 9, 9, 2).toISOString(), quien: 'Pedro', propio: false, tipo: 'imagen', texto: 'el error', textoMedia: 'Captura con error 500', mediaId: 'IMG1', mimetype: 'image/jpeg', archivo: true },
+  { id: 'd', fecha: new Date(2026, 10, 9, 9, 3).toISOString(), quien: 'Pedro', propio: false, tipo: 'audio', texto: '', textoMedia: 'transcripción del audio', mediaId: 'AUD1', archivo: true },
+  { id: 'e', fecha: new Date(2026, 10, 9, 9, 4).toISOString(), quien: 'Pedro', propio: false, tipo: 'imagen', texto: '', mediaId: 'IMG9', archivo: false },
+];
+const TAREA = { tarea: 'Corregir el pago', contexto: 'ctx', requisitos: ['Usar <tarjeta> 4242', 'Rama pagos'], plazo: 'hoy 5 pm', entregable: 'Parche', mensaje: 'el error', mensajeId: 'c', quien: 'Pedro', cuando: '[2026-11-09 09:02]' };
+const RES = { panorama: 'p', tareas: [TAREA], temas: [], personal: [] };
+
+test('cada tarea muestra plazo, entregable y requisitos, escapados', () => {
+  const html = resumenAHtml(RES, 'Pedro', '', CONV);
+  assert.match(html, /<p class="plazo"><strong>Plazo:<\/strong> hoy 5 pm<\/p>/);
+  assert.match(html, /<p class="entrega"><strong>Entregable:<\/strong> Parche<\/p>/);
+  assert.match(html, /<ul class="requisitos"><li>Usar &lt;tarjeta&gt; 4242<\/li><li>Rama pagos<\/li><\/ul>/);
+});
+
+test('cada tarea trae plegado el hilo de la conversación con imágenes y audios como evidencia', () => {
+  const html = resumenAHtml(RES, 'Pedro', '', CONV);
+  assert.match(html, /<details class="hilo"><summary>Ver la conversación alrededor \(5 mensajes\)<\/summary>/);
+  assert.match(html, /Buen día &lt;b&gt;equipo&lt;\/b&gt;/, 'el texto del hilo se escapa');
+  assert.match(html, /<li class="principal"/, 'se marca el mensaje del pedido');
+  assert.match(html, /<img class="miniatura" src="\/medios\/IMG1" alt="Captura con error 500" loading="lazy">/);
+  assert.match(html, /transcripción del audio/);
+  assert.match(html, /imagen no disponible/);
+  assert.ok(!html.includes('/medios/IMG9'), 'sin archivo no hay miniatura');
+});
+
+test('sin conversación o sin mensaje de origen no hay hilo', () => {
+  assert.ok(!resumenAHtml(RES, 'G', '', []).includes('class="hilo"'));
+  assert.ok(!resumenAHtml({ ...RES, tareas: [{ ...TAREA, mensajeId: '' }] }, 'G', '', CONV).includes('class="hilo"'));
+});
+
+test('el reporte ofrece copiar el texto y descargar el paquete cuando hay datos guardados', () => {
+  const html = renderReporte({ chat: 'x', nombre: 'G', desde: '2026-11-09', hasta: '2026-11-09', resumen: RES, mensajes: 5, conversacion: CONV, paqueteId: 'abc-123' });
+  assert.match(html, /<h2[^>]*>Para tu agente de IA<\/h2>/);
+  assert.match(html, /data-url="\/reportes\/abc-123\.md"/);
+  assert.match(html, /href="\/reportes\/abc-123\.zip" download/);
+  assert.match(html, /navigator\.clipboard\.writeText/);
+  const sin = renderReporte({ chat: 'x', nombre: 'G', desde: '2026-11-09', hasta: '2026-11-09', resumen: RES, mensajes: 5 });
+  assert.ok(!sin.includes('Para tu agente'));
 });

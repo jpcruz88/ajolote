@@ -272,7 +272,7 @@ test('resumir pide JSON estructurado y devuelve las tres listas ya limpias', asy
   assert.ok(cuerpo.generationConfig.responseSchema, 'manda el esquema');
   assert.deepEqual(r, {
     panorama: '',
-    tareas: [{ tarea: 'Entregar 50 copias', contexto: '', mensaje: '', mensajeId: '', quien: 'Ana', cuando: '[2026-11-10 13:22]' }],
+    tareas: [{ tarea: 'Entregar 50 copias', contexto: '', requisitos: [], plazo: '', entregable: '', mensaje: '', mensajeId: '', quien: 'Ana', cuando: '[2026-11-10 13:22]' }],
     temas: [{ titulo: 'Imprenta', detalle: 'Se acordó la fecha.', cuando: '', mensajeId: '' }],
     personal: [],
   });
@@ -378,4 +378,32 @@ test('los temas y lo personal traen la hora de su primer mensaje y quedan ligado
 test('el prompt pide la hora del primer mensaje de cada tema', () => {
   const p = construirPrompt([{ fecha: '2026-11-09T15:00:00.000Z', propio: false, tipo: 'texto', texto: 'hola' }]);
   assert.match(p, /"titulo"[^\n]*"detalle"[^\n]*"cuando"|"cuando"[^\n]*primer mensaje/);
+});
+
+// ---------- detalle para poder trabajar sin leer la conversación ----------
+
+test('las tareas traen requisitos, plazo y entregable, y el esquema los exige', async () => {
+  let cuerpo;
+  const datos = {
+    panorama: 'p',
+    tareas: [{ tarea: 'Etiquetar los tickets', contexto: 'Es para el cierre.', requisitos: ['  Usar la etiqueta "urgente"  ', '', 'Son 1000 tickets', 5], plazo: 'viernes 20 de noviembre', entregable: 'Hoja de cálculo para Pedro', mensaje: '', quien: 'Pedro', cuando: '' }],
+    temas: [], personal: [],
+  };
+  const fetchFn = async (url, opts) => { cuerpo = JSON.parse(opts.body); return respuesta(datos)(); };
+  const r = await resumir({ mensajes: [{ fecha: 'x', propio: false, texto: 'a' }], apiKey: 'k', fetchFn });
+  assert.deepEqual(r.tareas[0].requisitos, ['Usar la etiqueta "urgente"', 'Son 1000 tickets']);
+  assert.equal(r.tareas[0].plazo, 'viernes 20 de noviembre');
+  assert.equal(r.tareas[0].entregable, 'Hoja de cálculo para Pedro');
+  const req = cuerpo.generationConfig.responseSchema.properties.tareas.items;
+  for (const campo of ['requisitos', 'plazo', 'entregable']) assert.ok(req.required.includes(campo), campo);
+  assert.equal(req.properties.requisitos.type, 'ARRAY');
+});
+
+test('el prompt pide datos concretos para que otra persona (o una IA) pueda hacer la tarea', () => {
+  const p = construirPrompt([{ fecha: '2026-11-09T15:00:00.000Z', propio: false, tipo: 'texto', texto: 'hola' }]);
+  assert.match(p, /"requisitos"/);
+  assert.match(p, /cifras, nombres, enlaces/);
+  assert.match(p, /"plazo"/);
+  assert.match(p, /"entregable"/);
+  assert.match(p, /de tres a cinco frases/);
 });

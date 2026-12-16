@@ -17,6 +17,9 @@ import pkg from '../package.json' with { type: 'json' };
 import { crearConversacion } from './conversacion.js';
 import { crearMedios } from './medios-http.js';
 import { crearAvatares } from './avatares.js';
+import { leerDatosReporte } from './reporte.js';
+import { markdownAgente, crearPaquete } from './agente.js';
+import { diaLocal } from './fechas.js';
 import { crearRecuperacion } from './recuperar.js';
 import { crearTranscripcion } from './transcribir.js';
 import { crearEstadoGemini } from './estado-gemini.js';
@@ -124,9 +127,22 @@ export async function servirReporte({ dirReportes, id }) {
   }
 }
 
+// Paquete de contexto de un reporte para una IA: el resumen con su evidencia en texto (.md) o ese texto, la conversación
+// completa y las imágenes en un zip (.zip). Sale de los datos que se guardaron al generar el reporte.
+const sinAcentos = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'chat';
+export async function servirPaquete({ dirReportes, almacen, id, ext }) {
+  const no = { estado: 404, cuerpo: { error: 'no encontrado' } };
+  if (ext !== 'md' && ext !== 'zip') return no;
+  const datos = await leerDatosReporte({ dir: dirReportes, id });
+  if (!datos) return no;
+  const nombre = `resumen-${sinAcentos(datos.nombre)}-${diaLocal(datos.desde) || 'periodo'}.${ext}`;
+  if (ext === 'md') return { estado: 200, descarga: { tipo: 'text/markdown; charset=utf-8', nombre, datos: Buffer.from(markdownAgente(datos, {})) } };
+  return { estado: 200, descarga: { tipo: 'application/zip', nombre, datos: await crearPaquete({ datos, almacen }) } };
+}
+
 // El webhook exige apikey; el panel y los reportes van por el tunel con Access.
 // Defensa contra CSRF y DNS rebinding en las rutas del panel (no aplica al webhook).
-export function crearRouter({ webhook, panel, conversacion, medios, avatar, recuperar, transcribir, dirReportes, hosts = [] }) {
+export function crearRouter({ webhook, panel, conversacion, medios, avatar, paquete, recuperar, transcribir, dirReportes, hosts = [] }) {
   const permitidos = new Set(hosts.map((h) => h.toLowerCase()));
   return async function enrutar(peticion) {
     const { metodo, ruta, cabeceras = {} } = peticion;
@@ -144,6 +160,8 @@ export function crearRouter({ webhook, panel, conversacion, medios, avatar, recu
     if (metodo === 'GET' && camino === '/avatar' && avatar) return avatar(new URLSearchParams(ruta.split('?')[1] ?? '').get('chat'));
     if (metodo === 'GET' && camino.startsWith('/medios/') && medios) return medios({ ...peticion, ruta: camino });
     if (metodo === 'GET' && camino.startsWith('/reportes/')) {
+      const p = /^\/reportes\/([a-z0-9-]{3,60})\.(md|zip)$/.exec(camino);
+      if (p && paquete) return paquete({ id: p[1], ext: p[2] });
       return servirReporte({ dirReportes, id: camino.slice('/reportes/'.length) });
     }
     return panel({ ...peticion, ruta: camino, consulta: ruta.split('?')[1] ?? '' });
@@ -240,7 +258,17 @@ export function crearServidorHttp({ manejar, maxCuerpo = MAX_CUERPO }) {
         cabeceras: req.headers,
         cuerpo: json,
       });
-      if (r.archivo) {
+      if (r.descarga) {
+        // Ni el tipo ni el nombre salen del cliente: el nombre ya viene saneado (solo a-z, 0-9 y guiones).
+        res.writeHead(r.estado, {
+          'content-type': r.descarga.tipo,
+          'content-disposition': `attachment; filename="${r.descarga.nombre}"`,
+          'content-length': String(r.descarga.datos.length),
+          'x-content-type-options': 'nosniff',
+          'cache-control': 'no-store',
+        });
+        res.end(r.descarga.datos);
+      } else if (r.archivo) {
         await servirArchivo(req, res, r);
       } else if (r.html !== undefined) {
         res.writeHead(r.estado, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
@@ -296,6 +324,7 @@ export async function arrancar(env = process.env) {
     conversacion: crearConversacion({ almacen, vigilados, nombrePara, nombres, version: pkg.version, dirReportes }),
     medios: crearMedios({ almacen, convertir }),
     avatar: (jid) => avatares.obtener(jid),
+    paquete: ({ id, ext }) => servirPaquete({ dirReportes, almacen, id, ext }),
     recuperar,
     transcribir: crearTranscripcion({ almacen, vigilados, medios }),
     panel: crearPanel({

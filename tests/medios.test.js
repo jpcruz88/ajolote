@@ -56,7 +56,7 @@ test('imagen: usa el prompt de descripción en una línea', async () => {
     });
     assert.equal(r, 'Captura de una factura');
     const parts = f.llamadas[0].body.contents[0].parts;
-    assert.match(parts.find((p) => p.text).text, /Describe esta imagen en una línea/);
+    assert.match(parts.find((p) => p.text).text, /Describe esta imagen con detalle/);
   }, 'm2.jpg');
 });
 
@@ -146,4 +146,17 @@ test('las imágenes siguen yendo a Gemini aunque haya transcripción local', asy
     const r = await procesarMedio({ tipo: 'imagen', ruta, mimetype: 'image/jpeg', apiKey: 'K', fetchFn: f, transcribirLocal: local });
     assert.equal(r, 'una foto');
   }, 'f.jpg');
+});
+
+test('el prompt de imágenes pide copiar todo el texto visible, para poder usarlo como evidencia', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'medios-ocr-'));
+  try {
+    const ruta = join(dir, 'foto.jpg');
+    await writeFile(ruta, Buffer.from([0xff, 0xd8, 0xff]));
+    let prompt;
+    const fetchFn = async (url, opts) => { prompt = JSON.parse(opts.body).contents[0].parts[0].text; return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'ok' }] } }] }), { status: 200 }); };
+    await procesarMedio({ tipo: 'imagen', ruta, mimetype: 'image/jpeg', apiKey: 'k', fetchFn });
+    assert.match(prompt, /todo el texto visible/);
+    assert.match(prompt, /tal cual/);
+  } finally { await rm(dir, { recursive: true, force: true }); }
 });

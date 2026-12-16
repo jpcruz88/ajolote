@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { access, appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { etiquetaPeriodo, etiquetaRango } from './fechas.js';
+import { hiloDe } from './agente.js';
 import { BASE_CSS, FLECHA as FLECHA_VOLVER, ICONO_CHAT } from './estilos.js';
 
 const ENTIDADES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -44,10 +45,31 @@ function momento(cuando) {
   return c.startsWith('<time') ? c.replace(' class="cita"', '') : c;
 }
 
+// La conversación de alrededor de un mensaje, plegada: mensajes, miniaturas de las imágenes guardadas y audios transcritos.
+function hiloHtml(conversacion, mensajeId, opciones) {
+  const hilo = hiloDe(conversacion, mensajeId, opciones);
+  if (hilo.length === 0) return '';
+  const hora = (iso) => { const d = new Date(iso); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  const filas = hilo.map((m) => {
+    let cuerpo = '';
+    if (m.tipo === 'imagen') {
+      cuerpo = m.archivo && m.mediaId
+        ? `<a href="/medios/${encodeURIComponent(m.mediaId)}" target="_blank" rel="noopener"><img class="miniatura" src="/medios/${encodeURIComponent(m.mediaId)}" alt="${escaparHtml(m.textoMedia || 'Imagen')}" loading="lazy"></a>`
+        : '<em>imagen no disponible</em>';
+      if (m.texto) cuerpo += ` ${escaparHtml(m.texto)}`;
+      if (m.textoMedia) cuerpo += `<span class="descripcion">${escaparHtml(m.textoMedia)}</span>`;
+    } else if (m.tipo === 'audio') {
+      cuerpo = `<em>audio</em> ${m.textoMedia ? escaparHtml(m.textoMedia) : 'sin transcripción'}`;
+    } else cuerpo = escaparHtml(m.texto);
+    return `<li${m.id === mensajeId ? ' class="principal"' : ''}><span class="quien">${escaparHtml(m.quien)}</span> <time datetime="${escaparHtml(m.fecha)}">${hora(m.fecha)}</time><div class="texto-hilo">${cuerpo}</div></li>`;
+  });
+  return `<details class="hilo"><summary>Ver la conversación alrededor (${hilo.length} ${hilo.length === 1 ? 'mensaje' : 'mensajes'})</summary><ol class="hilo-lista">${filas.join('')}</ol></details>\n`;
+}
+
 // Resumen estructurado { panorama, tareas, temas, personal }: de qué trata, qué te pidieron (con contexto y el
 // mensaje original) y los temas en dos columnas.
 // enlace: la conversación del mismo periodo; con msg=<id> abre en ese mensaje.
-export function resumenAHtml({ panorama, tareas, temas, personal }, nombre = '', enlace = '') {
+export function resumenAHtml({ panorama, tareas, temas, personal }, nombre = '', enlace = '', conversacion = []) {
   const ver = (id, que) => (enlace
     ? `<a class="ver-mensaje" href="${escaparHtml(enlace + (id ? `&msg=${encodeURIComponent(id)}` : ''))}" aria-label="Ver en la conversación: ${escaparHtml(que)}">Ver en la conversación</a>`
     : '');
@@ -58,7 +80,7 @@ export function resumenAHtml({ panorama, tareas, temas, personal }, nombre = '',
     const origen = [de, cuando, ver(t.mensajeId, t.tarea)].filter(Boolean).join(' · ');
     return `<li class="tarea-fila">
 <p class="tarea">${escaparHtml(t.tarea)}</p>
-${t.contexto ? `<p class="contexto">${enLinea(escaparHtml(t.contexto))}</p>\n` : ''}${t.mensaje ? `<q class="mensaje">${escaparHtml(t.mensaje)}</q>\n` : ''}${origen ? `<p class="origen">${origen}</p>\n` : ''}</li>`;
+${t.contexto ? `<p class="contexto">${enLinea(escaparHtml(t.contexto))}</p>\n` : ''}${t.plazo ? `<p class="plazo"><strong>Plazo:</strong> ${escaparHtml(t.plazo)}</p>\n` : ''}${t.entregable ? `<p class="entrega"><strong>Entregable:</strong> ${escaparHtml(t.entregable)}</p>\n` : ''}${t.requisitos?.length ? `<ul class="requisitos">${t.requisitos.map((x) => `<li>${escaparHtml(x)}</li>`).join('')}</ul>\n` : ''}${t.mensaje ? `<q class="mensaje">${escaparHtml(t.mensaje)}</q>\n` : ''}${origen ? `<p class="origen">${origen}</p>\n` : ''}${hiloHtml(conversacion, t.mensajeId)}</li>`;
   };
   const bloqueTareas = tareas.length === 0
     ? '<p class="ninguna">Ninguna tarea en este periodo.</p>'
@@ -140,6 +162,30 @@ ul.tareas{list-style:none;margin:4px 0 0;padding:0}
 .ver-mensaje:hover{text-decoration:underline}
 .ver-mensaje:focus-visible{outline:2px solid var(--acento);outline-offset:2px;border-radius:4px}
 .origen strong{font-weight:600;color:var(--texto)}
+.plazo,.entrega{margin-top:6px!important;font-size:.95rem}
+.plazo strong,.entrega strong{font-weight:600}
+.requisitos{margin:6px 0 0;padding-left:1.2em;max-width:68ch;font-size:.95rem}
+.requisitos li{margin:2px 0}
+.hilo{margin-top:8px}
+.hilo summary{display:inline-block;padding:6px 0;color:var(--acento);font-weight:600;font-size:.9rem;cursor:pointer}
+.hilo summary:focus-visible{outline:2px solid var(--acento);outline-offset:2px;border-radius:4px}
+.hilo-lista{list-style:none;margin:6px 0 0;padding:8px 12px;background:var(--sup2);border-radius:10px;max-width:68ch}
+.hilo-lista li{padding:5px 0;font-size:.92rem}
+.hilo-lista li.principal{font-weight:600}
+.hilo-lista .quien{color:var(--suave);font-weight:600}
+.hilo-lista time{color:var(--suave);font-size:.8rem;font-variant-numeric:tabular-nums}
+.hilo-lista .texto-hilo{overflow-wrap:anywhere}
+.miniatura{display:block;max-width:220px;max-height:160px;margin:4px 0;border-radius:8px}
+.descripcion{display:block;color:var(--suave);font-size:.85rem}
+.agente{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin:0 0 20px;padding:0 0 16px;border-bottom:1px solid var(--borde)}
+.agente h2{margin:0;font-size:1rem}
+.agente p{margin:2px 0 0;color:var(--suave);font-size:.9rem;max-width:52ch}
+.agente-acciones{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.agente .copiar{min-height:44px;padding:0 20px;border:0;border-radius:999px;background:var(--acento);color:var(--sobre-acento);font:inherit;font-weight:650;cursor:pointer}
+.agente .copiar:hover{background:var(--acento-hover)}
+.agente .descargar{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border-radius:999px;color:var(--acento);font-weight:650;text-decoration:none}
+.agente .descargar:hover{background:var(--chip-bg)}
+.agente [role=status]{flex-basis:100%;margin:0;min-height:0}
 .ninguna{margin:6px 0 4px;color:var(--suave)}
 .columnas{display:grid;grid-template-columns:1fr;gap:0 40px}
 .columna>h2{margin-top:24px}
@@ -152,8 +198,29 @@ ul.temas p.origen{margin-top:6px;font-size:.9rem}
 @media print{body{background:#fff;color:#000}.volver,.acciones{display:none}.contenido{border:0;padding:0}.pie{color:#444}}`;
 
 
+// Copia el resumen en texto al portapapeles; si el navegador no deja, abre el texto para copiarlo a mano.
+const JS_COPIAR = `(() => {
+  const boton = document.querySelector('.agente .copiar');
+  const estado = document.querySelector('.agente [role=status]');
+  if (!boton) return;
+  boton.addEventListener('click', async () => {
+    estado.textContent = 'Copiando…';
+    try {
+      const r = await fetch(boton.dataset.url);
+      if (!r.ok) throw new Error('estado ' + r.status);
+      await navigator.clipboard.writeText(await r.text());
+      estado.textContent = 'Texto copiado. Pégalo en tu agente; las imágenes van en el paquete .zip.';
+    } catch (e) {
+      estado.textContent = 'No se pudo copiar solo. Abre el texto y cópialo a mano:';
+      const a = document.createElement('a');
+      a.href = boton.dataset.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = ' abrir texto';
+      estado.append(a);
+    }
+  });
+})();`;
+
 // mensajes: cuántos mensajes se resumieron. Con 0 no hay resumen y se explica por qué.
-export function renderReporte({ chat, nombre, desde, hasta, markdown, resumen, mensajes, guardados, version, enlaceConversacion, aviso }) {
+export function renderReporte({ chat, nombre, desde, hasta, markdown, resumen, mensajes, guardados, version, enlaceConversacion, aviso, conversacion, paqueteId }) {
   const titulo = escaparHtml(nombre || chat || 'Resumen');
   const periodo = escaparHtml(etiquetaPeriodo(desde, hasta));
   const resumenCuenta = resumen ? ` · ${resumen.tareas.length} ${resumen.tareas.length === 1 ? 'tarea' : 'tareas'} · ${resumen.temas.length} ${resumen.temas.length === 1 ? 'tema' : 'temas'} · ${resumen.personal.length} personal` : '';
@@ -164,7 +231,14 @@ export function renderReporte({ chat, nombre, desde, hasta, markdown, resumen, m
     : 'Todavía no hay ningún mensaje guardado de este chat. Los que lleguen se guardan solos.';
   const cuerpo = vacio
     ? `<div class="vacio"><p><strong>No hay mensajes guardados de este chat en ese periodo.</strong></p><p>${desdeVigilar}</p></div>`
-    : resumen ? resumenAHtml(resumen, nombre || '', enlaceConversacion || '') : markdownAHtml(markdown);
+    : resumen ? resumenAHtml(resumen, nombre || '', enlaceConversacion || '', conversacion || []) : markdownAHtml(markdown);
+  const paquete = paqueteId && resumen && !vacio ? `<section class="agente" aria-labelledby="t-agente">
+<div><h2 id="t-agente">Para tu agente de IA</h2><p>Todo el contexto de este periodo: el resumen con su evidencia, la conversación completa y las imágenes.</p></div>
+<div class="agente-acciones"><button type="button" class="copiar" data-url="/reportes/${escaparHtml(paqueteId)}.md">Copiar texto</button><a class="descargar" href="/reportes/${escaparHtml(paqueteId)}.zip" download>Descargar paquete (.zip)</a></div>
+<p role="status" aria-live="polite"></p>
+</section>
+<script>${JS_COPIAR}</script>
+` : '';
   const acciones = enlaceConversacion
     ? `<p class="acciones"><a class="boton-enlace" href="${escaparHtml(enlaceConversacion)}">${ICONO_CHAT}Ver conversación</a></p>`
     : '';
@@ -188,7 +262,7 @@ ${cuenta ? `<p class="meta">${cuenta}</p>` : ''}
 ${acciones}
 </header>
 <main class="contenido${vacio ? ' sin-tarjeta' : ''}">
-${aviso ? `<p class="nota">${escaparHtml(aviso)}</p>` : ''}
+${paquete}${aviso ? `<p class="nota">${escaparHtml(aviso)}</p>` : ''}
 ${cuerpo}
 </main>
 ${pie}
@@ -241,4 +315,18 @@ export async function buscarReporte({ dir, chat, desde, hasta }) {
     if (await access(join(dir, `${e.id}.html`)).then(() => true, () => false)) return e;
   }
   return null;
+}
+
+// Datos del reporte para armar el paquete del agente (<id>.json junto al html): el resumen y la conversación
+// del periodo ya con nombres, transcripciones y descripciones.
+export async function guardarDatosReporte({ dir, id, datos }) {
+  if (!ID_REPORTE.test(String(id))) throw new Error('id de reporte no válido');
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, `${id}.json`), JSON.stringify(datos), 'utf8');
+}
+
+// null si el reporte no tiene datos guardados (los anteriores a esta función) o el id no vale.
+export async function leerDatosReporte({ dir, id }) {
+  if (!ID_REPORTE.test(String(id ?? ''))) return null;
+  try { return JSON.parse(await readFile(join(dir, `${id}.json`), 'utf8')); } catch { return null; }
 }

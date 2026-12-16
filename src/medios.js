@@ -3,7 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 
 const PROMPTS = {
   audio: 'Transcribe este audio en el idioma en que se habla, sin traducir, tal cual. Si no se entiende, dilo.',
-  imagen: 'Describe esta imagen en una línea en español. Si contiene texto importante, cópialo.',
+  imagen: 'Describe esta imagen con detalle en español, en dos o tres frases: qué se ve y qué parece ser (captura de pantalla, documento, foto, plano, factura…). Copia todo el texto visible tal cual, sin corregirlo, con sus cifras, nombres y mensajes de error.',
 };
 
 export async function procesarMedio({

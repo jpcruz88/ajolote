@@ -326,3 +326,42 @@ test('dos peticiones iguales a la vez generan una sola vez', async () => {
   assert.equal(a.id, b.id);
   assert.equal(e.fetchFn.llamadas.filter((c) => c.includes('Conversación:')).length, 1);
 });
+
+// ---------- datos para el paquete del agente ----------
+
+test('el reporte estructurado guarda sus datos (resumen y conversación) y lo ofrece para el agente', async () => {
+  const { base, vigilados, almacen } = await montar(true);
+  await almacen.guardar({ id: 'p1', chat: CHAT, tipo: 'texto', texto: 'buen día', fecha: '2026-11-09T09:58:00Z', propio: false, nombre: 'Ana' });
+  await almacen.guardar({ id: 'p2', chat: CHAT, tipo: 'texto', texto: 'ocupo 50 copias', fecha: '2026-11-09T10:00:00Z', propio: false, nombre: 'Ana' });
+  await almacen.guardar({ id: 'p3', chat: CHAT, tipo: 'texto', texto: 'va', fecha: '2026-11-09T10:01:00Z', propio: true, nombre: 'JP' });
+  const datos = { tareas: [{ tarea: 'Entregar 50 copias', requisitos: ['Papel bond'], plazo: 'viernes', entregable: 'Copias', mensaje: 'ocupo 50 copias', quien: 'Ana', cuando: '' }], temas: [], personal: [] };
+  const fetchFn = async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(datos) }] } }] }), { status: 200 });
+  const { id } = await generarReporte({
+    chat: CHAT, desde: '2026-11-09T00:00:00Z', hasta: '2026-11-10T00:00:00Z', nombre: 'Ana',
+    almacen, vigilados, medios: { apiKey: 'k', fetchFn }, dirReportes: join(base, 'r'),
+  });
+  const guardado = JSON.parse(await readFile(join(base, 'r', `${id}.json`), 'utf8'));
+  assert.equal(guardado.id, id);
+  assert.equal(guardado.chat, CHAT);
+  assert.equal(guardado.nombre, 'Ana');
+  assert.equal(guardado.conversacion.length, 3);
+  assert.equal(guardado.conversacion[2].quien, 'Yo');
+  assert.equal(guardado.resumen.tareas[0].mensajeId, 'p2');
+  assert.deepEqual(guardado.resumen.tareas[0].requisitos, ['Papel bond']);
+  const html = await readFile(join(base, 'r', `${id}.html`), 'utf8');
+  assert.match(html, /Para tu agente de IA/);
+  assert.match(html, new RegExp(`/reportes/${id}\\.zip`));
+  assert.match(html, /<details class="hilo">/);
+});
+
+test('un reporte en texto plano (sin estructura) no ofrece paquete', async () => {
+  const { base, vigilados, almacen } = await montar(true);
+  await almacen.guardar({ id: 'q1', chat: CHAT, tipo: 'texto', texto: 'hola', fecha: '2026-11-09T10:00:00Z', propio: false });
+  const { id } = await generarReporte({
+    chat: CHAT, desde: '2026-11-09T00:00:00Z', hasta: '2026-11-10T00:00:00Z',
+    almacen, vigilados, medios: { apiKey: 'k', fetchFn: fakeFetch() }, dirReportes: join(base, 'r'),
+  });
+  const html = await readFile(join(base, 'r', `${id}.html`), 'utf8');
+  assert.ok(!html.includes('Para tu agente'));
+  await assert.rejects(() => readFile(join(base, 'r', `${id}.json`)), /ENOENT/);
+});

@@ -2,7 +2,8 @@
 import { procesarMedio } from './medios.js';
 import { resumir } from './resumen.js';
 import { conNombres } from './nombres.js';
-import { renderReporte, guardarReporte, nuevoIdReporte, buscarReporte, registrarReporte } from './reporte.js';
+import { renderReporte, guardarReporte, guardarDatosReporte, nuevoIdReporte, buscarReporte, registrarReporte } from './reporte.js';
+import { compactarConversacion } from './agente.js';
 import pkg from '../package.json' with { type: 'json' };
 
 // `evolution` es opcional: si falta el archivo de un medio, se intenta bajarlo una vez.
@@ -93,7 +94,8 @@ async function generarUnReporte({ chat, nombre, desde, hasta, regenerar, almacen
 
   // A Gemini le llegan nombres de personas, no números internos de WhatsApp.
   const mapaNombres = await Promise.resolve(nombres?.()).catch(() => undefined);
-  const salida = await resumir({ mensajes: conNombres(mensajes, mapaNombres), apiKey, model, fetchFn, contacto: nombre });
+  const conNombre = conNombres(mensajes, mapaNombres);
+  const salida = await resumir({ mensajes: conNombre, apiKey, model, fetchFn, contacto: nombre });
   // Si el periodo no tiene mensajes, el reporte dice de qué fechas sí hay.
   let guardados = null;
   if (mensajes.length === 0) {
@@ -102,7 +104,13 @@ async function generarUnReporte({ chat, nombre, desde, hasta, regenerar, almacen
   }
   const id = nuevoIdReporte(); // se conoce antes de escribir para que la conversación pueda volver a este reporte
   const enlaceConversacion = `/conversacion?${new URLSearchParams({ chat, desde, hasta, reporte: id })}`;
-  const html = renderReporte({ chat, nombre, desde, hasta, ...(typeof salida === 'string' ? { markdown: salida } : { resumen: salida }), mensajes: mensajes.length, guardados, version: pkg.version, enlaceConversacion, aviso });
+  // Con resumen estructurado se guardan sus datos (resumen + conversación) para armar el paquete del agente.
+  // Primero los datos y luego la página, para que sus botones nunca apunten a algo que no existe.
+  const conversacion = typeof salida !== 'string' && mensajes.length > 0 ? await compactarConversacion(conNombre, almacen) : undefined;
+  if (conversacion) {
+    await guardarDatosReporte({ dir: dirReportes, id, datos: { id, chat, nombre: nombre || '', desde, hasta, creado: new Date().toISOString(), version: pkg.version, resumen: salida, conversacion } });
+  }
+  const html = renderReporte({ chat, nombre, desde, hasta, conversacion, paqueteId: conversacion ? id : undefined, ...(typeof salida === 'string' ? { markdown: salida } : { resumen: salida }), mensajes: mensajes.length, guardados, version: pkg.version, enlaceConversacion, aviso });
   await guardarReporte({ dir: dirReportes, html, id });
   // Un periodo sin mensajes no costó nada y no se reutiliza: en cuanto lleguen mensajes se puede resumir.
   if (mensajes.length > 0) await registrarReporte({ dir: dirReportes, entrada: { id, chat, desde, hasta, creado: new Date().toISOString(), mensajes: mensajes.length } });
