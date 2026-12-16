@@ -131,10 +131,11 @@ input:focus { border-color: var(--acento); }
 .fila:hover { background: var(--hover); }
 .fila[aria-current="page"] { background: var(--barra); }
 .avatar {
-  flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%;
+  position: relative; overflow: hidden; flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%;
   background: var(--avatar-bg); color: var(--avatar-fg); font-weight: 600; font-size: 1.1rem;
 }
 .avatar svg { width: 24px; height: 24px; }
+.foto-perfil { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .datos { flex: 1; min-width: 0; display: grid; gap: 1px; }
 .fila-alta { display: flex; align-items: baseline; gap: 8px; }
 .hora { flex: none; margin-left: auto; color: var(--suave); font-size: .75rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -206,6 +207,10 @@ const JS_LISTA = String.raw`
 (() => {
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  // Foto de perfil: si no carga (el chat no tiene) se quita y queda la inicial de debajo.
+  const quitarFoto = (i) => i.parentNode && i.parentNode.removeChild(i);
+  addEventListener('error', (e) => { if (e.target && e.target.matches && e.target.matches('img.foto-perfil')) quitarFoto(e.target); }, true);
+  $$('img.foto-perfil').forEach((i) => { if (i.complete && i.naturalWidth === 0) quitarFoto(i); });
   // Filtro local: sin red. Ignora mayúsculas y acentos.
   const sinAcentos = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const LIMITE = 40;
@@ -430,6 +435,13 @@ ${scripts}
 
 const pie = (version) => `<footer class="pie">Resumen de WhatsApp v${escaparHtml(version)} · Desarrollado por JP</footer>`;
 
+// Foto de perfil encima de la inicial (o del icono de grupo): si no hay foto, la inicial queda a la vista.
+function avatar(c) {
+  const foto = c.jid && !String(c.jid).startsWith('ig:')
+    ? `<img class="foto-perfil" src="/avatar?chat=${encodeURIComponent(c.jid)}" alt="" loading="lazy" width="48" height="48">` : '';
+  return `<span class="avatar" aria-hidden="true">${c.esGrupo ? svg(ICONO_GRUPO) : escaparHtml(inicial(c.nombre))}${foto}</span>`;
+}
+
 const plural = (n) => `${n} ${n === 1 ? 'mensaje' : 'mensajes'}`;
 
 function fila(c, ahora, activo) {
@@ -437,7 +449,7 @@ function fila(c, ahora, activo) {
   const href = escaparHtml(`/chat?chat=${encodeURIComponent(c.jid)}`);
   const buscar = escaparHtml(`${c.nombre} ${c.numero ?? ''}`);
   return `<li data-buscar="${buscar}" data-tipo="${c.esGrupo ? 'grupo' : 'persona'}"><a class="fila" href="${href}"${activo ? ' aria-current="page"' : ''}>
-<span class="avatar" aria-hidden="true">${c.esGrupo ? svg(ICONO_GRUPO) : escaparHtml(inicial(c.nombre))}</span>
+${avatar(c)}
 <span class="datos"><span class="fila-alta"><span class="nombre">${nombre}</span><span class="hora">${escaparHtml(etiquetaReciente(c.ultimo, ahora))}</span></span><span class="detalle-fila">${escaparHtml(plural(c.total))}</span></span>
 ${ICONO_FLECHA}</a></li>`;
 }
@@ -633,7 +645,7 @@ export function paginaChat(c, version, ahora = new Date(), chats = [], conVideo 
 ${lateral(chats, version, aviso, ahora, c.jid, conVideo)}
 <main class="detalle">
 <header class="det-barra"><a class="volver solo-movil" href="/" aria-label="Todos los chats">${ICONO_ATRAS}</a>
-<span class="avatar" aria-hidden="true">${c.esGrupo ? svg(ICONO_GRUPO) : escaparHtml(inicial(c.nombre))}</span>
+${avatar(c)}
 <div class="det-cab"><h1>${nombre}</h1><p class="suave">${meta}</p></div></header>
 <form id="form-resumen" data-chat="${escaparHtml(c.jid)}" data-nombre="${nombre}" novalidate aria-label="Pedir un resumen">
 <div class="barra-form">

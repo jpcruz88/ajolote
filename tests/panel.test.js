@@ -59,7 +59,7 @@ test('un contacto o grupo sin nombre se muestra claro, sin el número completo',
   const { html } = await get(panel, '/');
   assert.match(html, /Contacto sin nombre \(…6789\)/);
   assert.match(html, /Grupo sin nombre/);
-  assert.ok(!html.replace(/href="[^"]*"/g, '').includes('555123456789'), 'el número completo no se muestra');
+  assert.ok(!html.replace(/(href|src)="[^"]*"/g, '').includes('555123456789'), 'el número completo no se muestra');
 });
 
 test('si Evolution no responde la lista abre igual, con aviso', async () => {

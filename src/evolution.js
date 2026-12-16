@@ -76,6 +76,11 @@ export function crearClienteEvolution({ url, apiKey, instancia, fetchFn = fetch,
       if (!d?.base64) throw new Error('Evolution no devolvió el archivo');
       return { buffer: Buffer.from(d.base64, 'base64'), mimetype: d.mimetype };
     },
+    // Dirección temporal de la foto de perfil de una persona o grupo; null si no tiene o la ocultó.
+    async urlFotoPerfil(jid) {
+      const d = await post('/chat/fetchProfilePictureUrl', { number: jid });
+      return typeof d?.profilePictureUrl === 'string' && d.profilePictureUrl !== '' ? d.profilePictureUrl : null;
+    },
     // jid -> nombre de todos los contactos (número y @lid). Sirve para poner nombre a quien el historial
     // trae solo con su número interno.
     async mapaNombres() {

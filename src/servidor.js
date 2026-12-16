@@ -16,6 +16,7 @@ import { conCache } from './cache.js';
 import pkg from '../package.json' with { type: 'json' };
 import { crearConversacion } from './conversacion.js';
 import { crearMedios } from './medios-http.js';
+import { crearAvatares } from './avatares.js';
 import { crearRecuperacion } from './recuperar.js';
 import { crearTranscripcion } from './transcribir.js';
 import { crearEstadoGemini } from './estado-gemini.js';
@@ -125,7 +126,7 @@ export async function servirReporte({ dirReportes, id }) {
 
 // El webhook exige apikey; el panel y los reportes van por el tunel con Access.
 // Defensa contra CSRF y DNS rebinding en las rutas del panel (no aplica al webhook).
-export function crearRouter({ webhook, panel, conversacion, medios, recuperar, transcribir, dirReportes, hosts = [] }) {
+export function crearRouter({ webhook, panel, conversacion, medios, avatar, recuperar, transcribir, dirReportes, hosts = [] }) {
   const permitidos = new Set(hosts.map((h) => h.toLowerCase()));
   return async function enrutar(peticion) {
     const { metodo, ruta, cabeceras = {} } = peticion;
@@ -140,6 +141,7 @@ export function crearRouter({ webhook, panel, conversacion, medios, recuperar, t
     if (metodo === 'POST' && camino === '/medios/recuperar' && recuperar) return recuperar(peticion);
     if (metodo === 'POST' && camino === '/medios/transcribir' && transcribir) return transcribir(peticion);
     if (metodo === 'GET' && camino === '/conversacion' && conversacion) return conversacion(peticion);
+    if (metodo === 'GET' && camino === '/avatar' && avatar) return avatar(new URLSearchParams(ruta.split('?')[1] ?? '').get('chat'));
     if (metodo === 'GET' && camino.startsWith('/medios/') && medios) return medios({ ...peticion, ruta: camino });
     if (metodo === 'GET' && camino.startsWith('/reportes/')) {
       return servirReporte({ dirReportes, id: camino.slice('/reportes/'.length) });
@@ -288,10 +290,12 @@ export async function arrancar(env = process.env) {
   const nombrePara = async (chat) => (await listarChats().catch(() => [])).find((c) => c.jid === chat)?.nombre;
   const sincronizacion = crearSincronizacion({ archivo: join(dir, 'sincronizacion.json') });
   const recuperar = crearRecuperacion({ almacen, vigilados, evolution });
+  const avatares = crearAvatares({ dir, evolution });
   const manejar = crearRouter({
     webhook: crearManejador({ almacen, secreto: cfg.secreto, evolution, avisar: avisarEnMac, sincronizacion }),
     conversacion: crearConversacion({ almacen, vigilados, nombrePara, nombres, version: pkg.version, dirReportes }),
     medios: crearMedios({ almacen, convertir }),
+    avatar: (jid) => avatares.obtener(jid),
     recuperar,
     transcribir: crearTranscripcion({ almacen, vigilados, medios }),
     panel: crearPanel({
