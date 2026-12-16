@@ -178,7 +178,7 @@ ul.tareas{list-style:none;margin:4px 0 0;padding:0}
 .miniatura{display:block;max-width:220px;max-height:160px;margin:4px 0;border-radius:8px}
 .descripcion{display:block;color:var(--suave);font-size:.85rem}
 .agente{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin:0 0 20px;padding:0 0 16px;border-bottom:1px solid var(--borde)}
-.agente h2{margin:0;font-size:1rem}
+.agente h2{margin:0;padding:0;border:0;font-size:1rem}
 .agente p{margin:2px 0 0;color:var(--suave);font-size:.9rem;max-width:52ch}
 .agente-acciones{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .agente .copiar{min-height:44px;padding:0 20px;border:0;border-radius:999px;background:var(--acento);color:var(--sobre-acento);font:inherit;font-weight:650;cursor:pointer}
@@ -186,6 +186,8 @@ ul.tareas{list-style:none;margin:4px 0 0;padding:0}
 .agente .descargar{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border-radius:999px;color:var(--acento);font-weight:650;text-decoration:none}
 .agente .descargar:hover{background:var(--chip-bg)}
 .agente [role=status]{flex-basis:100%;margin:0;min-height:0}
+.acciones .boton-enlace{border-color:transparent;margin-left:-12px;padding:0 12px}
+@media(max-width:520px){.agente .descargar{padding:0}}
 .ninguna{margin:6px 0 4px;color:var(--suave)}
 .columnas{display:grid;grid-template-columns:1fr;gap:0 40px}
 .columna>h2{margin-top:24px}
