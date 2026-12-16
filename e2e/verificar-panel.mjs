@@ -164,6 +164,18 @@ if (vacio) {
   informe.volverAGenerarPideRegenerar = llamadasGenerar.at(-1).regenerar === true;
   informe.sinAvisoTrasRegenerar = await js("!document.querySelector('#estado button.regenerar')");
   reutilizar = false;
+  // Cambiar de chat en escritorio no recarga la página: la lista y su scroll siguen, solo cambia el detalle.
+  const otroJid = contactos[0].jid;
+  await js("window.__marca = 'viva'; const l = document.querySelector('.lat-lista'); l.dataset.marca = 'viva'; l.scrollTop = 200;");
+  const scrollAntes = await js("document.querySelector('.lat-lista').scrollTop");
+  const nombreAntes = await js("document.querySelector('.det-barra h1').textContent");
+  await js(`[...document.querySelectorAll('#lista a')].find((a) => a.getAttribute('href') === '/chat?chat=' + encodeURIComponent(${JSON.stringify(otroJid)})).click()`); await dormir(900);
+  informe.cambioSinRecargar = await js(`window.__marca === 'viva' && document.querySelector('.lat-lista').dataset.marca === 'viva' && document.querySelector('.lat-lista').scrollTop === ${scrollAntes}`);
+  informe.cambioActualizaDetalle = await js(`document.querySelector('.det-barra h1').textContent !== ${JSON.stringify(nombreAntes)} && location.search === '?chat=' + encodeURIComponent(${JSON.stringify(otroJid)}) && document.querySelectorAll('.fila[aria-current="page"]').length === 1 && document.querySelector('.fila[aria-current="page"]').getAttribute('href') === '/chat?chat=' + encodeURIComponent(${JSON.stringify(otroJid)})`);
+  await js("document.querySelector('#generar').click()"); await dormir(2600);
+  informe.cambioFuncionaGenerar = await js(`document.querySelector('#form-resumen').dataset.chat === ${JSON.stringify(otroJid)} && document.querySelector('#marco').getAttribute('src') === '/reportes/demo'`);
+  await js('history.back()'); await dormir(900);
+  informe.atrasVuelve = await js(`window.__marca === 'viva' && document.querySelector('.det-barra h1').textContent === ${JSON.stringify(nombreAntes)} && document.querySelectorAll('.fila[aria-current="page"]').length === 1`);
   await ir('', { ...cel, oscuro: false, ancho: 320, alto: 640 });
   informe.sinDesbordeHorizontal320 = await js(sinDesborde);
   await dormir(500);
@@ -196,7 +208,7 @@ const esperado = vacio
   : { sinDesbordeHorizontal390: true, sinDesbordeHorizontal320: true, chatSinDesborde320: true, visiblesSinEscribir: 40,
       visiblesGrupos: 3, soloGrupos: true, visiblesTrasMostrarMas: 64, coincidenciasAna: 40, todosLosEnlacesVanAUnChat: true,
       sugiereUltimoDia: true, fechasDentroDeLaFicha: true, rangoTrasSugerencia: true, botonDuranteCarga: true, enlaceReporte: '/reportes/demo', avisaResumenExistente: true, reutilizadoNoPidioRegenerar: true, resumenExistenteSeAbre: true, volverAGenerarPideRegenerar: true, sinAvisoTrasRegenerar: true,
-      sinSugerenciaSiHayHoy: true, dosPanelesEnEscritorio: true, chatActivoMarcado: true,
+      sinSugerenciaSiHayHoy: true, cambioSinRecargar: true, cambioActualizaDetalle: true, cambioFuncionaGenerar: true, atrasVuelve: true, dosPanelesEnEscritorio: true, chatActivoMarcado: true,
       sinScrollDePaginaEnEscritorio: true, resumenSeAbreALaDerecha: true, listaSigueVisible: true,
       sincronizacionAvanza: true, sincronizacionFalla: true, sincronizacionFallaSinDesborde320: true, sincronizacionOcultaSinDatos: true, usoVisible: true, usoPlegable: true, usoSinDesborde320: true };
 const fallos = Object.entries(esperado).filter(([k, v]) => informe[k] !== v);

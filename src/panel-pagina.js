@@ -257,11 +257,53 @@ const JS_LISTA = String.raw`
       try { sessionStorage.setItem('lateral', JSON.stringify({ y: lista.scrollTop, q: entrada.value, f: filtroActual() })); } catch { /* igual */ }
     }));
   }
+
+  // Escritorio: elegir un chat cambia solo el detalle (lista, búsqueda y scroll se quedan donde están).
+  // En móvil, con teclas modificadoras o si algo falla, el enlace navega como siempre.
+  const escritorio = () => window.matchMedia('(min-width: 900px)').matches;
+  let turno = 0;
+  async function abrirChat(url, empujar) {
+    const mio = (turno += 1);
+    const actual = $('main.detalle');
+    actual.style.opacity = '.55';
+    try {
+      const r = await fetch(url, { headers: { accept: 'text/html' } });
+      if (!r.ok) throw new Error('estado ' + r.status);
+      const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
+      const nuevo = doc.querySelector('main.detalle');
+      if (!nuevo) throw new Error('sin detalle');
+      if (mio !== turno) return; // otra elección más reciente ya ganó
+      actual.replaceWith(document.importNode(nuevo, true));
+      $('.app').className = doc.querySelector('.app').className;
+      document.title = doc.title;
+      const marcada = doc.querySelector('.fila[aria-current="page"]');
+      $$('.fila').forEach((a) => {
+        if (marcada && a.getAttribute('href') === marcada.getAttribute('href')) a.setAttribute('aria-current', 'page');
+        else a.removeAttribute('aria-current');
+      });
+      if (empujar) history.pushState({ chat: true }, '', url);
+      if (window.iniciarChat && document.getElementById('form-resumen')) window.iniciarChat();
+    } catch {
+      actual.style.opacity = '';
+      window.location.href = url;
+    }
+  }
+  const lateral = $('.lateral');
+  if (lateral) {
+    lateral.addEventListener('click', (e) => {
+      const a = e.target.closest && e.target.closest('a.fila');
+      if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !escritorio()) return;
+      e.preventDefault();
+      abrirChat(a.getAttribute('href'), true);
+    });
+    window.addEventListener('popstate', () => { if (escritorio()) abrirChat(location.pathname + location.search, false); });
+  }
 })();
 `;
 
+// Se puede iniciar más de una vez: al cambiar de chat en escritorio solo se reemplaza el detalle y se vuelve a llamar.
 const JS_CHAT = String.raw`
-(() => {
+window.iniciarChat = () => {
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
   const post = (ruta, cuerpo) => fetch(ruta, {
@@ -281,8 +323,13 @@ const JS_CHAT = String.raw`
     return m;
   }
   // Si algo falla en el navegador, que se vea escrito en pantalla en vez de quedarse mudo.
-  window.addEventListener('error', (e) => mensaje('error', 'Error en la página: ' + e.message + '. Recárgala; si sigue igual, avisa a quien la mantiene.'));
-  window.addEventListener('unhandledrejection', () => mensaje('error', 'Algo falló al comunicarse con el servicio. Recarga la página e intenta de nuevo.'));
+  // Los oyentes se ponen una sola vez y escriben en el aviso del chat que esté abierto.
+  window.mensajeChat = mensaje;
+  if (!window.erroresChat) {
+    window.erroresChat = true;
+    window.addEventListener('error', (e) => { if (!(e.target && e.target.tagName === 'IMG')) window.mensajeChat('error', 'Error en la página: ' + e.message + '. Recárgala; si sigue igual, avisa a quien la mantiene.'); });
+    window.addEventListener('unhandledrejection', () => window.mensajeChat('error', 'Algo falló al comunicarse con el servicio. Recarga la página e intenta de nuevo.'));
+  }
 
   const escritorio = () => window.matchMedia('(min-width: 900px)').matches;
   // En escritorio el resultado se muestra a la derecha; en móvil se navega en la misma pestaña.
@@ -399,7 +446,8 @@ const JS_CHAT = String.raw`
     }
   }
   form.addEventListener('submit', (e) => { e.preventDefault(); generar(false); });
-})();
+};
+if (document.getElementById('form-resumen')) window.iniciarChat();
 `;
 
 const GLOBO = '<path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4.5 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="M8 9h8M8 12h5"/>';
@@ -631,7 +679,7 @@ export function pagina(chats, version, aviso = '', ahora = new Date(), conVideo 
 ${lateral(chats, version, aviso, ahora, null, conVideo)}
 <main class="detalle detalle-vacio solo-escritorio"><div><span class="vacio-logo">${svg(GLOBO)}</span><h2>Elige un chat</h2><p>Su resumen o su conversación aparecen aquí.</p></div></main>
 </div>`;
-  return documento('Resumen de WhatsApp', cuerpo, `<script>${JS_LISTA}</script>`);
+  return documento('Resumen de WhatsApp', cuerpo, `<script>${JS_LISTA}</script>\n<script>${JS_CHAT}</script>`);
 }
 
 // c: { jid, nombre, esGrupo, total, primero, ultimo, hoy }  hoy: ¿hay mensajes de hoy?
