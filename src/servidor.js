@@ -19,7 +19,7 @@ import { crearMedios } from './medios-http.js';
 import { crearAvatares } from './avatares.js';
 import { leerDatosReporte } from './reporte.js';
 import { markdownAgente, crearPaquete } from './agente.js';
-import { diaLocal } from './fechas.js';
+import { diaLocal, inicioDelDia, finDelDia } from './fechas.js';
 import { crearRecuperacion } from './recuperar.js';
 import { crearTranscripcion } from './transcribir.js';
 import { crearEstadoGemini } from './estado-gemini.js';
@@ -152,6 +152,12 @@ export async function servirPaquete({ dirReportes, almacen, id, ext, tarea = nul
   if (tarea !== null) return no;
   const nombre = `${base}.zip`;
   return { estado: 200, descarga: { tipo: 'application/zip', nombre, datos: await crearPaquete({ datos, almacen }) } };
+}
+
+// En qué va la generación de ese chat y periodo. Se busca con el mismo inicio y fin de día con que la pide el panel;
+// una fecha que no se entiende no es error: simplemente no hay nada en curso.
+export function consultarProgreso({ chat, desde, hasta }, leer = progresoReporte) {
+  try { return leer({ chat, desde: inicioDelDia(desde), hasta: finDelDia(hasta) }) ?? { fase: null }; } catch { return { fase: null }; }
 }
 
 // El webhook exige apikey; el panel y los reportes van por el tunel con Access.
@@ -343,7 +349,7 @@ export async function arrancar(env = process.env) {
     medios: crearMedios({ almacen, convertir }),
     avatar: (jid) => avatares.obtener(jid),
     paquete: ({ id, ext, tarea }) => servirPaquete({ dirReportes, almacen, id, ext, tarea }),
-    progreso: (periodo) => ({ estado: 200, cuerpo: progresoReporte(periodo) ?? { fase: null } }),
+    progreso: (periodo) => ({ estado: 200, cuerpo: consultarProgreso(periodo) }),
     recuperar,
     transcribir: crearTranscripcion({ almacen, vigilados, medios }),
     panel: crearPanel({

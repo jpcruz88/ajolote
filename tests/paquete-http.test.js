@@ -4,7 +4,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
-import { servirPaquete, crearRouter, crearServidorHttp } from '../src/servidor.js';
+import { servirPaquete, consultarProgreso, crearRouter, crearServidorHttp } from '../src/servidor.js';
+import { inicioDelDia, finDelDia } from '../src/fechas.js';
 import { guardarDatosReporte } from '../src/reporte.js';
 
 const loc = (h, m) => new Date(2026, 10, 9, h, m).toISOString();
@@ -123,4 +124,16 @@ test('GET /resumen/estado entrega la fase de la generación en curso y exige el 
   assert.deepEqual(vistos, [{ chat: 'a@g.us', desde: '2026-11-09', hasta: '2026-11-09' }]);
   const raro = await enrutar({ metodo: 'GET', ruta: '/resumen/estado?chat=a%40g.us', cabeceras: { host: 'otro.example' } });
   assert.equal(raro.estado, 403);
+});
+
+test('el avance se busca con el mismo periodo (inicio y fin del día) con que se genera, y una fecha rara no rompe', () => {
+  const pedidos = [];
+  const leer = (p) => { pedidos.push(p); return { fase: 'resumiendo', inicio: 1 }; };
+  const r = consultarProgreso({ chat: 'a@g.us', desde: '2026-11-09', hasta: '2026-11-10' }, leer);
+  assert.deepEqual(pedidos, [{ chat: 'a@g.us', desde: inicioDelDia('2026-11-09'), hasta: finDelDia('2026-11-10') }]);
+  assert.equal(r.fase, 'resumiendo');
+  assert.deepEqual(consultarProgreso({ chat: 'a@g.us', desde: '2026-11-09', hasta: '2026-11-10' }, () => null), { fase: null });
+  for (const mala of ['', 'ayer', '2026-13-45x']) {
+    assert.deepEqual(consultarProgreso({ chat: 'a@g.us', desde: mala, hasta: mala }, () => { throw new Error('no debía llamarse'); }), { fase: null }, mala);
+  }
 });
