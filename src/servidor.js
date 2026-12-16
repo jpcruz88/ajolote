@@ -26,7 +26,7 @@ import { crearEstadoGemini } from './estado-gemini.js';
 import { crearUso } from './uso-gemini.js';
 import { buscarFfmpeg, convertirAM4a } from './audio.js';
 import { buscarWhisper, crearWhisperLocal } from './whisper-local.js';
-import { generarReporte } from './reportar.js';
+import { generarReporte, progresoReporte } from './reportar.js';
 import { leerConfig } from './config.js';
 import { PALETA_CSS, DETECTAR_MARCO } from './estilos.js';
 import { crearClienteInstagram, iniciarInstagram, leerNombresInstagram } from './instagram.js';
@@ -130,19 +130,33 @@ export async function servirReporte({ dirReportes, id }) {
 // Paquete de contexto de un reporte para una IA: el resumen con su evidencia en texto (.md) o ese texto, la conversación
 // completa y las imágenes en un zip (.zip). Sale de los datos que se guardaron al generar el reporte.
 const sinAcentos = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'chat';
-export async function servirPaquete({ dirReportes, almacen, id, ext }) {
+export async function servirPaquete({ dirReportes, almacen, id, ext, tarea = null }) {
   const no = { estado: 404, cuerpo: { error: 'no encontrado' } };
   if (ext !== 'md' && ext !== 'zip') return no;
   const datos = await leerDatosReporte({ dir: dirReportes, id });
   if (!datos) return no;
-  const nombre = `resumen-${sinAcentos(datos.nombre)}-${diaLocal(datos.desde) || 'periodo'}.${ext}`;
-  if (ext === 'md') return { estado: 200, descarga: { tipo: 'text/markdown; charset=utf-8', nombre, datos: Buffer.from(markdownAgente(datos, {})) } };
+  const base = `resumen-${sinAcentos(datos.nombre)}-${diaLocal(datos.desde) || 'periodo'}`;
+  if (ext === 'md') {
+    // ?tarea=N: solo esa tarea (con el panorama), para pasarle a una IA una sola cosa por hacer.
+    let aEntregar = datos;
+    let sufijo = '';
+    if (tarea !== null) {
+      const n = /^[1-9][0-9]{0,3}$/.test(tarea) ? Number(tarea) : 0;
+      const una = datos.resumen?.tareas?.[n - 1];
+      if (!una) return no;
+      aEntregar = { ...datos, resumen: { ...datos.resumen, tareas: [una], temas: [], personal: [] } };
+      sufijo = `-tarea-${n}`;
+    }
+    return { estado: 200, descarga: { tipo: 'text/markdown; charset=utf-8', nombre: `${base}${sufijo}.md`, datos: Buffer.from(markdownAgente(aEntregar, {})) } };
+  }
+  if (tarea !== null) return no;
+  const nombre = `${base}.zip`;
   return { estado: 200, descarga: { tipo: 'application/zip', nombre, datos: await crearPaquete({ datos, almacen }) } };
 }
 
 // El webhook exige apikey; el panel y los reportes van por el tunel con Access.
 // Defensa contra CSRF y DNS rebinding en las rutas del panel (no aplica al webhook).
-export function crearRouter({ webhook, panel, conversacion, medios, avatar, paquete, recuperar, transcribir, dirReportes, hosts = [] }) {
+export function crearRouter({ webhook, panel, conversacion, medios, avatar, paquete, progreso, recuperar, transcribir, dirReportes, hosts = [] }) {
   const permitidos = new Set(hosts.map((h) => h.toLowerCase()));
   return async function enrutar(peticion) {
     const { metodo, ruta, cabeceras = {} } = peticion;
@@ -157,11 +171,15 @@ export function crearRouter({ webhook, panel, conversacion, medios, avatar, paqu
     if (metodo === 'POST' && camino === '/medios/recuperar' && recuperar) return recuperar(peticion);
     if (metodo === 'POST' && camino === '/medios/transcribir' && transcribir) return transcribir(peticion);
     if (metodo === 'GET' && camino === '/conversacion' && conversacion) return conversacion(peticion);
+    if (metodo === 'GET' && camino === '/resumen/estado' && progreso) {
+      const q = new URLSearchParams(ruta.split('?')[1] ?? '');
+      return progreso({ chat: q.get('chat') ?? '', desde: q.get('desde') ?? '', hasta: q.get('hasta') ?? '' });
+    }
     if (metodo === 'GET' && camino === '/avatar' && avatar) return avatar(new URLSearchParams(ruta.split('?')[1] ?? '').get('chat'));
     if (metodo === 'GET' && camino.startsWith('/medios/') && medios) return medios({ ...peticion, ruta: camino });
     if (metodo === 'GET' && camino.startsWith('/reportes/')) {
       const p = /^\/reportes\/([a-z0-9-]{3,60})\.(md|zip)$/.exec(camino);
-      if (p && paquete) return paquete({ id: p[1], ext: p[2] });
+      if (p && paquete) return paquete({ id: p[1], ext: p[2], tarea: new URLSearchParams(ruta.split('?')[1] ?? '').get('tarea') });
       return servirReporte({ dirReportes, id: camino.slice('/reportes/'.length) });
     }
     return panel({ ...peticion, ruta: camino, consulta: ruta.split('?')[1] ?? '' });
@@ -324,7 +342,8 @@ export async function arrancar(env = process.env) {
     conversacion: crearConversacion({ almacen, vigilados, nombrePara, nombres, version: pkg.version, dirReportes }),
     medios: crearMedios({ almacen, convertir }),
     avatar: (jid) => avatares.obtener(jid),
-    paquete: ({ id, ext }) => servirPaquete({ dirReportes, almacen, id, ext }),
+    paquete: ({ id, ext, tarea }) => servirPaquete({ dirReportes, almacen, id, ext, tarea }),
+    progreso: (periodo) => ({ estado: 200, cuerpo: progresoReporte(periodo) ?? { fase: null } }),
     recuperar,
     transcribir: crearTranscripcion({ almacen, vigilados, medios }),
     panel: crearPanel({

@@ -33,6 +33,24 @@ test('el texto del paquete se sirve como markdown descargable', async () => {
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
+test('con ?tarea=N el texto trae solo esa tarea, con el panorama y sin temas', async () => {
+  const { dir } = await montar();
+  try {
+    const dos = { ...DATOS, resumen: { ...DATOS.resumen, temas: [{ titulo: 'Un tema', detalle: 'd', mensajeId: '' }], tareas: [DATOS.resumen.tareas[0], { ...DATOS.resumen.tareas[0], tarea: 'Segunda cosa' }] } };
+    await guardarDatosReporte({ dir, id: 'abc-123', datos: dos });
+    const r = await servirPaquete({ dirReportes: dir, almacen, id: 'abc-123', ext: 'md', tarea: '2' });
+    assert.equal(r.estado, 200);
+    const md = r.descarga.datos.toString();
+    assert.match(md, /Segunda cosa/);
+    assert.ok(!md.includes('Hacer algo') && !md.includes('Un tema'));
+    assert.match(r.descarga.nombre, /-tarea-2\.md$/);
+    for (const mala of ['0', '3', 'x', '1.5', '-1', '']) {
+      assert.equal((await servirPaquete({ dirReportes: dir, almacen, id: 'abc-123', ext: 'md', tarea: mala })).estado, 404, `tarea=${mala}`);
+    }
+    assert.equal((await servirPaquete({ dirReportes: dir, almacen, id: 'abc-123', ext: 'zip', tarea: '1' })).estado, 404, 'el zip es siempre completo');
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
 test('el zip trae resumen, conversación y LEEME', async () => {
   const { dir } = await montar();
   try {
@@ -71,7 +89,8 @@ test('el router manda /reportes/<id>.md y .zip al paquete y exige el Host permit
   const h = { host: '127.0.0.1:3100' };
   assert.equal((await enrutar({ metodo: 'GET', ruta: '/reportes/abc-123.md', cabeceras: h })).estado, 200);
   assert.equal((await enrutar({ metodo: 'GET', ruta: '/reportes/abc-123.zip', cabeceras: h })).estado, 200);
-  assert.deepEqual(vistos, [{ id: 'abc-123', ext: 'md' }, { id: 'abc-123', ext: 'zip' }]);
+  assert.equal((await enrutar({ metodo: 'GET', ruta: '/reportes/abc-123.md?tarea=2', cabeceras: h })).estado, 200);
+  assert.deepEqual(vistos, [{ id: 'abc-123', ext: 'md', tarea: null }, { id: 'abc-123', ext: 'zip', tarea: null }, { id: 'abc-123', ext: 'md', tarea: '2' }]);
   assert.equal((await enrutar({ metodo: 'GET', ruta: '/reportes/abc-123.md', cabeceras: { host: 'otro.example' } })).estado, 403);
   assert.equal((await enrutar({ metodo: 'GET', ruta: '/reportes/abc-123', cabeceras: h })).estado, 404, 'el html sigue su camino (no existe en /nada)');
 });
@@ -88,4 +107,20 @@ test('el servidor entrega la descarga con su tipo, nombre y sin dejar que el nav
     assert.equal(r.headers.get('cache-control'), 'no-store');
     assert.equal(await r.text(), 'PK-contenido');
   } finally { servidor.close(); }
+});
+
+test('GET /resumen/estado entrega la fase de la generación en curso y exige el Host permitido', async () => {
+  const vistos = [];
+  const enrutar = crearRouter({
+    webhook: async () => ({ estado: 200, cuerpo: {} }),
+    panel: async () => ({ estado: 200, html: 'panel' }),
+    progreso: (p) => { vistos.push(p); return { estado: 200, cuerpo: { fase: 'transcribiendo', hecho: 3, total: 10 } }; },
+    dirReportes: '/nada',
+    hosts: ['127.0.0.1:3100'],
+  });
+  const r = await enrutar({ metodo: 'GET', ruta: '/resumen/estado?chat=a%40g.us&desde=2026-11-09&hasta=2026-11-09', cabeceras: { host: '127.0.0.1:3100' } });
+  assert.deepEqual(r.cuerpo, { fase: 'transcribiendo', hecho: 3, total: 10 });
+  assert.deepEqual(vistos, [{ chat: 'a@g.us', desde: '2026-11-09', hasta: '2026-11-09' }]);
+  const raro = await enrutar({ metodo: 'GET', ruta: '/resumen/estado?chat=a%40g.us', cabeceras: { host: 'otro.example' } });
+  assert.equal(raro.estado, 403);
 });

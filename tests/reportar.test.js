@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { generarReporte } from '../src/reportar.js';
+import { generarReporte, progresoReporte } from '../src/reportar.js';
 import { Almacen } from '../src/almacen.js';
 
 const CHAT = 'a@g.us';
@@ -111,7 +111,7 @@ test('el reporte generado enlaza a la conversación del mismo chat y periodo', a
     almacen, vigilados, medios: { apiKey: 'k', fetchFn: fakeFetch() }, dirReportes: join(base, 'r'),
   });
   const html = await readFile(join(base, 'r', `${id}.html`), 'utf8');
-  const enlace = html.match(/<a class="boton-enlace" href="([^"]+)"/)[1].replace(/&amp;/g, '&');
+  const enlace = html.match(/<a class="pestana" href="([^"]+)"/)[1].replace(/&amp;/g, '&');
   const q = new URL(enlace, 'http://x');
   assert.equal(q.pathname, '/conversacion');
   assert.equal(q.searchParams.get('chat'), CHAT);
@@ -127,7 +127,7 @@ test('el enlace a la conversación lleva el id del propio reporte, para poder vo
     almacen, vigilados, medios: { apiKey: 'k', fetchFn: fakeFetch() }, dirReportes: join(base, 'r'),
   });
   const html = await readFile(join(base, 'r', `${id}.html`), 'utf8');
-  const enlace = html.match(/<a class="boton-enlace" href="([^"]+)"/)[1].replace(/&amp;/g, '&');
+  const enlace = html.match(/<a class="pestana" href="([^"]+)"/)[1].replace(/&amp;/g, '&');
   assert.equal(new URL(enlace, 'http://x').searchParams.get('reporte'), id);
 });
 
@@ -349,7 +349,7 @@ test('el reporte estructurado guarda sus datos (resumen y conversación) y lo of
   assert.equal(guardado.resumen.tareas[0].mensajeId, 'p2');
   assert.deepEqual(guardado.resumen.tareas[0].requisitos, ['Papel bond']);
   const html = await readFile(join(base, 'r', `${id}.html`), 'utf8');
-  assert.match(html, /Para tu agente de IA/);
+  assert.match(html, /Copiar para IA/);
   assert.match(html, new RegExp(`/reportes/${id}\\.zip`));
   assert.match(html, /<details class="hilo">/);
 });
@@ -362,6 +362,35 @@ test('un reporte en texto plano (sin estructura) no ofrece paquete', async () =>
     almacen, vigilados, medios: { apiKey: 'k', fetchFn: fakeFetch() }, dirReportes: join(base, 'r'),
   });
   const html = await readFile(join(base, 'r', `${id}.html`), 'utf8');
-  assert.ok(!html.includes('Para tu agente'));
+  assert.ok(!html.includes("Copiar para IA"));
   await assert.rejects(() => readFile(join(base, 'r', `${id}.json`)), /ENOENT/);
+});
+
+// ---------- progreso visible mientras se genera ----------
+
+test('mientras se genera se puede consultar la fase y los contadores; al terminar ya no hay progreso', async () => {
+  const e = await conHistorial(3);
+  const vistas = [];
+  const mirar = () => { const p = progresoReporte({ chat: CHAT, ...periodo }); if (p) vistas.push(`${p.fase}:${p.hecho ?? ''}/${p.total ?? ''}`); };
+  assert.equal(progresoReporte({ chat: CHAT, ...periodo }), null, 'antes de empezar no hay progreso');
+  const inner = fakeFetch();
+  const fetchFn = async (url, opts) => { mirar(); return inner(url, opts); };
+  const recuperar = async (a) => { mirar(); return e.recuperar(a); };
+  await generarReporte({
+    chat: CHAT, ...periodo, almacen: e.almacen, vigilados: e.vigilados, medios: { apiKey: 'k', fetchFn },
+    dirReportes: join(e.base, 'r'), recuperar,
+  });
+  assert.ok(vistas.some((v) => v.startsWith('cargando:')), vistas.join(' '));
+  assert.ok(vistas.some((v) => /^transcribiendo:\d\/3$/.test(v)), vistas.join(' '));
+  assert.ok(vistas.some((v) => v.startsWith('resumiendo')), vistas.join(' '));
+  assert.equal(vistas.findIndex((v) => v.startsWith('cargando')) < vistas.findIndex((v) => v.startsWith('transcribiendo')), true, 'las fases van en orden');
+  assert.equal(progresoReporte({ chat: CHAT, ...periodo }), null, 'al terminar se limpia');
+});
+
+test('si la generación falla también se limpia el progreso', async () => {
+  const e = await montar(true);
+  await e.almacen.guardar({ id: 'z1', chat: CHAT, tipo: 'texto', texto: 'hola', fecha: '2026-11-09T10:00:00Z', propio: false });
+  const fetchFn = async () => { throw new Error('sin red'); };
+  await assert.rejects(() => generarReporte({ chat: CHAT, ...periodo, almacen: e.almacen, vigilados: e.vigilados, medios: { apiKey: 'k', fetchFn }, dirReportes: join(e.base, 'r') }));
+  assert.equal(progresoReporte({ chat: CHAT, ...periodo }), null);
 });

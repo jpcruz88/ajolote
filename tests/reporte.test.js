@@ -117,7 +117,7 @@ test('renderReporte enlaza a la conversación del mismo periodo', () => {
     chat: 'a@g.us', nombre: 'X', markdown: '## Trabajo', mensajes: 2,
     enlaceConversacion: '/conversacion?chat=a%40g.us&desde=D&hasta=H',
   });
-  assert.match(html, /<a class="boton-enlace" href="\/conversacion\?chat=a%40g\.us&amp;desde=D&amp;hasta=H">[\s\S]*Ver conversación<\/a>/);
+  assert.match(html, /<a class="pestana" href="\/conversacion\?chat=a%40g\.us&amp;desde=D&amp;hasta=H">Conversación<\/a>/);
   const sin = renderReporte({ chat: 'a@g.us', nombre: 'X', markdown: '## Trabajo', mensajes: 2 });
   assert.ok(!sin.includes('Ver conversación'));
 });
@@ -202,14 +202,14 @@ test('cada tarea muestra qué hacer, su contexto, el mensaje original y quién y
   assert.ok(!filas[1].includes('<time'));
 });
 
-test('renderReporte pone temas de trabajo y personal lado a lado, con título y detalle', () => {
+test('renderReporte pone en la pestaña Resumen el panorama, los temas de trabajo y lo personal', () => {
   const html = renderReporte({ chat: 'a@g.us', nombre: 'X', resumen: RESUMEN, mensajes: 344 });
-  const columnas = html.match(/<section class="columna"[\s\S]*?<\/section>/g);
-  assert.equal(columnas.length, 2);
-  assert.match(columnas[0], /Temas de trabajo/);
-  assert.match(columnas[0], /<strong>Infraestructura<\/strong>/);
-  assert.match(columnas[0], /Caídas nocturnas en el endpoint de precios\./);
-  assert.match(columnas[1], /Personal/);
+  const panel = html.match(/<section class="panel" id="panel-resumen"[\s\S]*?<\/section>\s*<section class="panel" id="panel-tareas"/)[0];
+  assert.match(panel, /De qué trata/);
+  assert.match(panel, /Temas de trabajo/);
+  assert.match(panel, /<strong>Infraestructura<\/strong>/);
+  assert.match(panel, /Caídas nocturnas en el endpoint de precios\./);
+  assert.match(panel, /Personal/);
   assert.match(html, /2 tareas · 2 temas · 1 personal/);
 });
 
@@ -221,11 +221,34 @@ test('renderReporte con listas vacías lo dice en vez de mostrar una tabla o col
   assert.match(html, /Nada personal\./);
 });
 
-test('las tareas se presentan como lo que te pidieron, sin casillas que parezcan marcables', () => {
-  const html = renderReporte({ chat: 'a@g.us', nombre: 'X', resumen: RESUMEN, mensajes: 344 });
+test('las tareas son una lista de acción: casilla para marcarlas, título, quién y cuándo, y detalle plegado', () => {
+  const html = renderReporte({ chat: 'a@g.us', nombre: 'X', resumen: RESUMEN, mensajes: 344, paqueteId: 'r-1' });
   assert.match(html, /<h2>Lo que te pidieron /);
-  assert.ok(!html.includes('Tareas que me pidieron'));
-  assert.ok(!html.includes('<table'), 'ya no hay tabla de tres columnas');
+  assert.match(html, /<input type="checkbox" class="hecha" data-n="0" aria-label="Marcar como hecha: /);
+  assert.match(html, /<details class="detalle-tarea"><summary>Contexto y evidencia<\/summary>/);
+  assert.ok(!html.includes('<table'));
+});
+
+test('la pestaña Tareas lleva la cuenta y el reporte tiene pestañas accesibles', () => {
+  const html = renderReporte({ chat: 'a@g.us', nombre: 'X', resumen: RESUMEN, mensajes: 344, enlaceConversacion: '/conversacion?chat=a' });
+  assert.match(html, /<div class="pestanas" role="tablist"/);
+  assert.match(html, /<button type="button" role="tab" id="tab-resumen" aria-selected="true" aria-controls="panel-resumen">Resumen<\/button>/);
+  assert.match(html, /<button type="button" role="tab" id="tab-tareas" aria-selected="false" aria-controls="panel-tareas">Tareas <span class="cuenta">2<\/span><\/button>/);
+  assert.match(html, /<a class="pestana" href="\/conversacion\?chat=a">Conversación<\/a>/);
+  assert.match(html, /localStorage/, 'las casillas se recuerdan');
+});
+
+test('sin detalle que mostrar la tarea no lleva el desplegable vacío', () => {
+  const resumen = { tareas: [{ tarea: 'Mandar la factura', quien: 'Ana', cuando: '' }], temas: [], personal: [] };
+  const html = renderReporte({ chat: 'a@g.us', nombre: 'X', resumen, mensajes: 3, paqueteId: 'r-1' });
+  assert.ok(!html.includes('class="detalle-tarea"'));
+});
+
+test('el encabezado ofrece copiar para IA (primario) y descargar; cada tarea, copiar solo ella', () => {
+  const html = renderReporte({ chat: 'a@g.us', nombre: 'X', resumen: { tareas: [{ tarea: 'T', contexto: 'c', quien: 'Ana', cuando: '' }], temas: [], personal: [] }, mensajes: 3, paqueteId: 'r-1' });
+  assert.match(html, /<button type="button" class="copiar" data-url="\/reportes\/r-1\.md">Copiar para IA<\/button>/);
+  assert.match(html, /<a class="descargar" href="\/reportes\/r-1\.zip" download>Descargar \.zip<\/a>/);
+  assert.match(html, /<button type="button" class="copiar-tarea" data-url="\/reportes\/r-1\.md\?tarea=1">Copiar esta tarea para IA<\/button>/);
 });
 
 test('quién pidió: un nombre genérico se sustituye por el nombre del chat y "yo" por "Lo pediste tú"', () => {
@@ -313,10 +336,9 @@ test('sin conversación o sin mensaje de origen no hay hilo', () => {
 
 test('el reporte ofrece copiar el texto y descargar el paquete cuando hay datos guardados', () => {
   const html = renderReporte({ chat: 'x', nombre: 'G', desde: '2026-11-09', hasta: '2026-11-09', resumen: RES, mensajes: 5, conversacion: CONV, paqueteId: 'abc-123' });
-  assert.match(html, /<h2[^>]*>Para tu agente de IA<\/h2>/);
   assert.match(html, /data-url="\/reportes\/abc-123\.md"/);
   assert.match(html, /href="\/reportes\/abc-123\.zip" download/);
   assert.match(html, /navigator\.clipboard\.writeText/);
   const sin = renderReporte({ chat: 'x', nombre: 'G', desde: '2026-11-09', hasta: '2026-11-09', resumen: RES, mensajes: 5 });
-  assert.ok(!sin.includes('Para tu agente'));
+  assert.ok(!sin.includes('Copiar para IA'));
 });

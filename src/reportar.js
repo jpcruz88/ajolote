@@ -16,15 +16,17 @@ const esMedio = (m) => m.tipo === 'audio' || m.tipo === 'imagen';
 
 // Pide a WhatsApp los archivos del historial que faltan, los más recientes primero. Los que no se logran
 // quedan sin archivo y el resumen los marca como no disponibles.
-async function cargarDelHistorial({ chat, mensajes, almacen, recuperar, tope, presupuestoMs }) {
+async function cargarDelHistorial({ chat, mensajes, almacen, recuperar, tope, presupuestoMs, avanza = () => {} }) {
   const faltan = [];
   for (const m of mensajes) {
     if (esMedio(m) && m.sinMedio && m.medio && !(await almacen.localizarMedio({ mediaId: m.mediaId, mimetype: m.mimetype }))) faltan.push(m);
   }
   const inicio = Date.now();
+  const total = Math.min(faltan.length, tope);
   let intentos = 0;
   for (const m of faltan.reverse()) {
     if (intentos >= tope || Date.now() - inicio >= presupuestoMs) break;
+    avanza('cargando', { hecho: intentos, total });
     intentos++;
     try { await recuperar({ cuerpo: { chat, id: m.id } }); } catch { /* sigue sin archivo */ }
   }
@@ -39,7 +41,7 @@ async function contarFaltantes(mensajes, almacen) {
   return n;
 }
 
-async function generarUnReporte({ chat, nombre, desde, hasta, regenerar, almacen, vigilados, medios, dirReportes, evolution, nombres, recuperar, topeRecuperar = TOPE_RECUPERAR, presupuestoMs = PRESUPUESTO_MS }) {
+async function generarUnReporte({ chat, nombre, desde, hasta, regenerar, almacen, vigilados, medios, dirReportes, evolution, nombres, recuperar, topeRecuperar = TOPE_RECUPERAR, presupuestoMs = PRESUPUESTO_MS, avanza = () => {} }) {
   // Primero el rechazo: antes de leer mensajes o mandar nada a Gemini.
   if (!(await vigilados.esVigilado(chat))) throw new Error('chat no vigilado');
 
@@ -56,7 +58,7 @@ async function generarUnReporte({ chat, nombre, desde, hasta, regenerar, almacen
   const { apiKey, model, fetchFn, transcribirLocal } = medios;
   const mensajes = await almacen.leer({ chat, desde, hasta });
 
-  if (recuperar) await cargarDelHistorial({ chat, mensajes, almacen, recuperar, tope: topeRecuperar, presupuestoMs });
+  if (recuperar) await cargarDelHistorial({ chat, mensajes, almacen, recuperar, tope: topeRecuperar, presupuestoMs, avanza });
 
   const procesarMensaje = async (m) => {
     if (m.tipo !== 'audio' && m.tipo !== 'imagen') return;
@@ -84,8 +86,14 @@ async function generarUnReporte({ chat, nombre, desde, hasta, regenerar, almacen
   };
   // Varias transcripciones a la vez: con decenas de audios, una por una no cabe en el tiempo que aguanta el túnel.
   const pendientes = [...mensajes];
+  const totalMedios = mensajes.filter(esMedio).length;
+  let hechos = 0;
+  if (totalMedios > 0) avanza('transcribiendo', { hecho: 0, total: totalMedios });
   await Promise.all(Array.from({ length: SIMULTANEOS }, async () => {
-    for (let m = pendientes.shift(); m; m = pendientes.shift()) await procesarMensaje(m);
+    for (let m = pendientes.shift(); m; m = pendientes.shift()) {
+      await procesarMensaje(m);
+      if (esMedio(m)) avanza('transcribiendo', { hecho: ++hechos, total: totalMedios });
+    }
   }));
   const faltantes = recuperar ? await contarFaltantes(mensajes, almacen) : 0;
   const aviso = faltantes > 0
@@ -95,6 +103,7 @@ async function generarUnReporte({ chat, nombre, desde, hasta, regenerar, almacen
   // A Gemini le llegan nombres de personas, no números internos de WhatsApp.
   const mapaNombres = await Promise.resolve(nombres?.()).catch(() => undefined);
   const conNombre = conNombres(mensajes, mapaNombres);
+  avanza('resumiendo');
   const salida = await resumir({ mensajes: conNombre, apiKey, model, fetchFn, contacto: nombre });
   // Si el periodo no tiene mensajes, el reporte dice de qué fechas sí hay.
   let guardados = null;
@@ -106,6 +115,7 @@ async function generarUnReporte({ chat, nombre, desde, hasta, regenerar, almacen
   const enlaceConversacion = `/conversacion?${new URLSearchParams({ chat, desde, hasta, reporte: id })}`;
   // Con resumen estructurado se guardan sus datos (resumen + conversación) para armar el paquete del agente.
   // Primero los datos y luego la página, para que sus botones nunca apunten a algo que no existe.
+  avanza('guardando');
   const conversacion = typeof salida !== 'string' && mensajes.length > 0 ? await compactarConversacion(conNombre, almacen) : undefined;
   if (conversacion) {
     await guardarDatosReporte({ dir: dirReportes, id, datos: { id, chat, nombre: nombre || '', desde, hasta, creado: new Date().toISOString(), version: pkg.version, resumen: salida, conversacion } });
@@ -117,6 +127,15 @@ async function generarUnReporte({ chat, nombre, desde, hasta, regenerar, almacen
   return { id, url: `/reportes/${id}` };
 }
 
+// En qué va una generación (fase y contadores), para que el panel lo muestre mientras espera. Está en memoria:
+// solo existe mientras se genera. Una generación con cualquier variante de "regenerar" comparte la misma entrada.
+const progresos = new Map();
+const claveProgreso = ({ chat, desde, hasta }) => JSON.stringify([chat, desde, hasta]);
+export function progresoReporte(periodo) {
+  const p = progresos.get(claveProgreso(periodo));
+  return p ? { ...p } : null;
+}
+
 // Dos peticiones iguales a la vez (doble clic, reintento del túnel) comparten una sola generación.
 const enCurso = new Map();
 export function generarReporte(args) {
@@ -124,7 +143,11 @@ export function generarReporte(args) {
   const regenerar = args.regenerar === true;
   const clave = JSON.stringify([dirReportes, chat, desde, hasta, regenerar]);
   if (enCurso.has(clave)) return enCurso.get(clave);
-  const trabajo = generarUnReporte({ ...args, regenerar }).finally(() => enCurso.delete(clave));
+  const pk = claveProgreso({ chat, desde, hasta });
+  const inicio = Date.now();
+  progresos.set(pk, { fase: 'preparando', inicio });
+  const avanza = (fase, datos = {}) => progresos.set(pk, { fase, inicio, ...datos });
+  const trabajo = generarUnReporte({ ...args, regenerar, avanza }).finally(() => { enCurso.delete(clave); progresos.delete(pk); });
   enCurso.set(clave, trabajo);
   return trabajo;
 }

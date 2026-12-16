@@ -198,8 +198,20 @@ input:focus { border-color: var(--acento); }
 }
 @media (min-width: 900px) { #vista-ayuda[hidden] { display: none !important; } }
 @media (max-width: 899px) { #vista-ayuda { margin: 0; padding: 40px 24px; text-align: center; color: var(--suave); } }
+.msg.progreso .tit { margin: 0 0 8px; font-weight: 600; }
+.msg.progreso .tiempo { color: var(--suave); font-weight: 400; font-variant-numeric: tabular-nums; }
+.pasos { list-style: none; margin: 0 0 10px; padding: 0; }
+.pasos li { position: relative; padding: 6px 0 6px 28px; color: var(--suave); }
+.pasos li::before { content: ""; position: absolute; left: 2px; top: 8px; width: 16px; height: 16px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--borde); }
+.pasos li.hecho { color: var(--texto); }
+.pasos li.hecho::before { background: var(--acento); border-color: var(--acento); }
+.pasos li.hecho::after { content: ""; position: absolute; left: 8px; top: 11px; width: 4px; height: 8px; border: solid var(--sobre-acento); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.pasos li.activo { color: var(--texto); font-weight: 600; }
+.pasos li.activo::before { border-color: var(--acento); border-right-color: transparent; animation: gira .8s linear infinite; }
+.pasos .det { font-weight: 400; color: var(--suave); font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
+  .pasos li.activo::before { animation: none; border-right-color: var(--acento); }
 }
 `;
 
@@ -385,6 +397,67 @@ window.iniciarChat = () => {
     if (min < 1440) return 'hace ' + Math.round(min / 60) + ' h';
     return 'el ' + new Date(iso).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
   }
+  // Mientras se genera: los pasos reales (el servicio dice en cuál va), con contadores y el tiempo que lleva.
+  const PASOS = [
+    ['cargando', 'Cargar los audios y las imágenes del historial'],
+    ['transcribiendo', 'Transcribir los audios y describir las imágenes'],
+    ['resumiendo', 'Resumir con IA'],
+    ['guardando', 'Guardar el reporte'],
+  ];
+  const reloj = (ms) => { const s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  function seguirAvance(p, inicio) {
+    let tarjeta = null;
+    let tiempo = null;
+    const lis = {};
+    const vistos = new Set();
+    function construir() {
+      tarjeta = mensaje('progreso', '');
+      tarjeta.replaceChildren();
+      const tit = document.createElement('p');
+      tit.className = 'tit';
+      tit.append('Preparando el resumen ');
+      tiempo = document.createElement('span');
+      tiempo.className = 'tiempo';
+      tit.append(tiempo);
+      const ol = document.createElement('ol');
+      ol.className = 'pasos';
+      for (const [fase, texto] of PASOS) {
+        const li = document.createElement('li');
+        li.append(texto);
+        const det = document.createElement('span');
+        det.className = 'det';
+        li.append(det);
+        lis[fase] = li;
+        ol.append(li);
+      }
+      const pista = document.createElement('p');
+      pista.className = 'pista';
+      pista.textContent = 'Si hay audios tarda un par de minutos. No cierres esta pantalla.';
+      tarjeta.append(tit, ol, pista);
+    }
+    function pintar(d) {
+      if (!d || !d.fase) return;
+      if (!tarjeta) construir();
+      const actual = PASOS.findIndex((x) => x[0] === d.fase);
+      if (actual >= 0) vistos.add(d.fase);
+      PASOS.forEach(([fase], i) => {
+        const li = lis[fase];
+        li.className = i < actual ? 'hecho' : i === actual ? 'activo' : '';
+        li.hidden = i < actual && !vistos.has(fase);
+        if (i === actual) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
+        li.querySelector('.det').textContent = i === actual && d.total ? ' · ' + d.hecho + ' de ' + d.total : '';
+      });
+    }
+    const consulta = new URLSearchParams({ chat: form.dataset.chat, desde: p.desde, hasta: p.hasta });
+    const ciclo = setInterval(async () => {
+      if (tiempo) tiempo.textContent = reloj(Date.now() - inicio);
+      try {
+        const r = await fetch('/resumen/estado?' + consulta.toString(), { cache: 'no-store' });
+        if (r.ok) pintar(await r.json());
+      } catch (e) { /* si falla la consulta, el resultado lo da la petición principal */ }
+    }, 1200);
+    return () => clearInterval(ciclo);
+  }
   // Pedir otra vez el mismo periodo abre el resumen que ya existe sin gastar; solo "Volver a generar" lo rehace.
   async function generar(regenerar) {
     const p = validar();
@@ -396,6 +469,7 @@ window.iniciarChat = () => {
     mensaje('', regenerar
       ? 'Generando el resumen de nuevo. Puede tardar un par de minutos.'
       : 'Buscando el resumen. Si no existe, se cargan y transcriben los audios y se arma. Puede tardar un par de minutos.');
+    const dejarDeSeguir = seguirAvance(p, Date.now());
     try {
       const r = await post('/resumen', { chat: form.dataset.chat, desde: p.desde, hasta: p.hasta, ...(regenerar ? { regenerar: true } : {}) });
       const d = await r.json().catch(() => ({}));
@@ -440,6 +514,7 @@ window.iniciarChat = () => {
       const motivo = err && err.message ? ' Motivo: ' + err.message + '.' : '';
       mensaje('error', 'No se pudo generar el resumen.' + motivo + ' Intenta de nuevo; si sigue fallando, revisa que el servicio esté encendido.');
     } finally {
+      dejarDeSeguir();
       boton.disabled = false;
       delete boton.dataset.cargando;
       boton.textContent = 'Generar resumen';
