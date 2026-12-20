@@ -1,8 +1,8 @@
 #!/bin/zsh
-# Lleva lo que está en main a la copia que corre el servicio (/Users/jp/resumen-whatsapp) y lo reinicia.
+# Lleva lo que está en main a la copia que corre el servicio (por omisión ~/resumen-whatsapp; se cambia con DESTINO) y lo reinicia.
 # Uso, desde cualquier copia del repo: npm run desplegar
 set -euo pipefail
-DESTINO="/Users/jp/resumen-whatsapp"
+DESTINO="${DESTINO:-$HOME/resumen-whatsapp}"
 cd "$(dirname "$0")/.."
 
 [[ -z "$(git status --porcelain)" ]] || { echo "Hay cambios sin commit: haz commit y push antes de desplegar." >&2; exit 1; }

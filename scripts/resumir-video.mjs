@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Uso: cd /Users/jp/resumen-whatsapp && set -a && . ./.env && set +a && node scripts/resumir-video.mjs "<enlace del reel>"
+// Uso: cd ~/resumen-whatsapp && set -a && . ./.env && set +a && node scripts/resumir-video.mjs "<enlace del reel>"
 // Baja el video con yt-dlp (con INSTAGRAM_COOKIE si está en el entorno) y lo resume con Gemini.
 // El video y la cookie temporal se borran al terminar. No envía nada a Instagram.
 import { mkdtemp, rm } from 'node:fs/promises';

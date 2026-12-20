@@ -1,8 +1,15 @@
 # resumen-whatsapp
 
-Guarda mensajes de chats de WhatsApp elegidos (vía Evolution API v2) y genera
+[![pruebas](https://github.com/jpcruz88/resumen-whatsapp/actions/workflows/pruebas.yml/badge.svg)](https://github.com/jpcruz88/resumen-whatsapp/actions/workflows/pruebas.yml)
+
+Guarda los mensajes de tus chats de WhatsApp (vía Evolution API v2) y genera
 un resumen por periodo: qué es trabajo y qué es personal, y la lista de tareas
 que te pidieron. **No responde ni envía nada a WhatsApp.**
+
+## Requisitos
+
+Node 26 o posterior y Docker (para Evolution API y su Postgres). Sin dependencias de npm. Opcionales: `ffmpeg`
+y `whisper.cpp`. Los scripts de launchd son para macOS y sus `.plist` traen rutas absolutas: cámbialas por las tuyas.
 
 ## Uso
 
@@ -45,7 +52,7 @@ Una tarea de launchd (`scripts/local.resumen-evolution-update.plist`, lunes 9:00
 ## Respaldo y despliegue
 
 - **Respaldo diario:** `scripts/local.resumen-respaldo.plist` (13:00) corre `scripts/respaldar-datos.mjs`: guarda `DATOS_DIR` comprimido en `~/Respaldos/resumen-whatsapp` (o `RESPALDO_DIR`), verifica que se pueda leer, conserva 14 copias y avisa si falla. Está en el mismo disco: para protegerte de un disco dañado, apunta `RESPALDO_DIR` a otro disco. Instalación: `cp scripts/local.resumen-respaldo.plist ~/Library/LaunchAgents/ && launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.resumen-respaldo.plist`.
-- **Desplegar:** el servicio corre desde `/Users/jp/resumen-whatsapp`, con su propio `.env` (el real). Tras hacer commit y push desde cualquier copia, `npm run desplegar` corre las pruebas, actualiza esa copia y reinicia el servicio.
+- **Desplegar:** el servicio corre desde `~/resumen-whatsapp`, con su propio `.env` (el real). Tras hacer commit y push desde cualquier copia, `npm run desplegar` corre las pruebas, actualiza esa copia y reinicia el servicio.
 
 Para abrir el panel desde el celular u otro lugar, con acceso protegido por Cloudflare Access, sigue [docs/cloudflare.md](docs/cloudflare.md).
 
@@ -81,6 +88,21 @@ El panel muestra el avance en la columna izquierda mientras llega el historial: 
 - Los mensajes, medios y reportes quedan en `DATOS_DIR` (en `.gitignore`). Nunca se suben al repo.
 - Los textos se envían a Gemini para resumir. Revisa tu política de uso de la API.
 
-## Pruebas
+## Estructura
 
-`npm test` (usa `node:test`, sin dependencias).
+| Ruta | Qué contiene |
+|---|---|
+| `src/servidor.js` | Servidor HTTP, rutas y arranque |
+| `src/evolution.js`, `src/chats.js`, `src/nombres*.js` | Evolution API, lista de chats y nombres |
+| `src/almacen.js` | Mensajes y archivos en disco |
+| `src/reportar.js`, `src/resumen.js`, `src/reporte.js` | Generar un resumen, pedirlo a Gemini y pintarlo |
+| `src/panel*.js`, `src/conversacion.js` | Panel web y vista de conversación |
+| `src/web/` | CSS y JavaScript que van al navegador |
+| `tests/`, `e2e/` | Pruebas unitarias y de navegador |
+
+## Desarrollo
+
+- `npm test`: pruebas con `node:test`, sin dependencias. GitHub Actions las corre en cada push.
+- `npm run e2e` y `npm run e2e:conversacion`: pruebas en un navegador; necesitan `playwright-cli` instalado.
+- Los cambios van con su prueba. En pruebas y documentos se usan solo nombres y números inventados:
+  nunca datos de chats reales (`tests/privacidad.test.js` rechaza identificadores y claves).

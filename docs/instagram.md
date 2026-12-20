@@ -6,7 +6,7 @@ Sin cookie ni riesgo para la cuenta. Funciona con la exportación que Instagram 
 
 1. Centro de cuentas de Meta, luego Tu información y permisos, luego Exportar tu información. Elige el perfil, "Exportar al dispositivo", personaliza solo **Mensajes**, intervalo **Desde el principio** y formato **JSON**.
 2. Cuando llegue el aviso, descarga el ZIP (tienes 4 días) y descomprímelo en una carpeta.
-3. Importa: `cd /Users/jp/resumen-whatsapp && node scripts/importar-instagram.mjs "<carpeta descomprimida>"`. Si no detecta cuál eres tú, repite con `--yo "Tu nombre en Instagram"`.
+3. Importa: `cd ~/resumen-whatsapp && node scripts/importar-instagram.mjs "<carpeta descomprimida>"`. Si no detecta cuál eres tú, repite con `--yo "Tu nombre en Instagram"`.
 4. Se puede repetir con una exportación nueva: no duplica. Solo importa texto (también el de enlaces compartidos).
 
 ## Lectura en vivo con cookie (experimental, no funciona hoy)
