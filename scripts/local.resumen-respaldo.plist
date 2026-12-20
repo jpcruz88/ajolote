@@ -7,7 +7,7 @@
   <array>
     <string>/bin/zsh</string>
     <string>-c</string>
-    <string>cd "/Users/jp/resumen-whatsapp" &amp;&amp; set -a &amp;&amp; . ./.env &amp;&amp; set +a &amp;&amp; exec "/opt/homebrew/bin/node" scripts/respaldar-datos.mjs</string>
+    <string>cd "/Users/TU-USUARIO/resumen-whatsapp" &amp;&amp; set -a &amp;&amp; . ./.env &amp;&amp; set +a &amp;&amp; exec "/opt/homebrew/bin/node" scripts/respaldar-datos.mjs</string>
   </array>
   <!-- Todos los días a las 13:00. Si la Mac estaba dormida, launchd lo corre al despertar. -->
   <key>StartCalendarInterval</key>
@@ -15,7 +15,7 @@
     <key>Hour</key><integer>13</integer>
     <key>Minute</key><integer>0</integer>
   </dict>
-  <key>StandardOutPath</key><string>/Users/jp/Library/Logs/resumen-respaldo.log</string>
-  <key>StandardErrorPath</key><string>/Users/jp/Library/Logs/resumen-respaldo.log</string>
+  <key>StandardOutPath</key><string>/Users/TU-USUARIO/Library/Logs/resumen-respaldo.log</string>
+  <key>StandardErrorPath</key><string>/Users/TU-USUARIO/Library/Logs/resumen-respaldo.log</string>
 </dict>
 </plist>

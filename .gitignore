@@ -7,3 +7,9 @@ curl-instagram.txt
 .impeccable/hook.cache.json
 .impeccable/mocks/
 .impeccable/review/
+
+# Notas de trabajo y herramientas de diseño: se quedan en este equipo, no se publican.
+.impeccable/
+docs/superpowers/
+PRODUCT.md
+DESIGN.md
