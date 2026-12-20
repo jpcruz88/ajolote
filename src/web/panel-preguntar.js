@@ -4,6 +4,7 @@
   const charla = document.getElementById('charla');
   const boton = form.querySelector('button');
   const historial = [];
+  const texto = (etiqueta, valor) => { const e = document.createElement(etiqueta); e.textContent = valor; return e; };
   function burbuja(clase, texto) {
     const li = document.createElement('li');
     li.className = clase;
@@ -35,6 +36,7 @@
           a.textContent = f.nombre + ' · ' + f.fecha;
           const li = document.createElement('li');
           li.append(a);
+          if (f.texto) li.append(texto('q', f.texto));
           ul.append(li);
         });
         espera.append(ul);

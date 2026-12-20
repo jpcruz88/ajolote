@@ -48,17 +48,27 @@ test('si los resúmenes no bastan busca en los mensajes, solo de los chats marca
   assert.match(r.fuentes[0].url, /^\/conversacion\?chat=55000001%40s\.whatsapp\.net&desde=2026-11-09&hasta=2026-11-09&msg=a2$/);
 }));
 
-test('si los resúmenes bastan no busca, y si no hay coincidencias lo dice', () => conCarpeta(async ({ dir, almacen, marcas }) => {
+test('mezcla resúmenes, coincidencias y lo más reciente, y avisa qué chats están marcados', () => conCarpeta(async ({ dir, almacen, marcas }) => {
   await marcas.marcar(MARCADO, true);
   await mkdir(join(dir, 'reportes'));
   await writeFile(join(dir, 'reportes', 'r1.json'), JSON.stringify({ chat: MARCADO, nombre: 'Ana', desde: '2026-11-09', hasta: '2026-11-09', resumen: { panorama: 'Se cotizó.', tareas: [{ tarea: 'Mandar factura', mensajeId: 'a2', cuando: '[2026-11-09 09:02]' }], temas: [], personal: [] } }));
-  const ia = iaFalsa({ suficiente: true, respuesta: 'Mandar la factura.', fuentes: ['m1'] });
-  const preguntar = crearPreguntar({ almacen, marcas, ia, dirReportes: join(dir, 'reportes') });
-  const r = await preguntar({ pregunta: '¿qué debo?' });
-  assert.equal(ia.prompts.length, 1);
+  const ia = iaFalsa({ buscar: ['factura'] }, { respuesta: 'Pendiente: mandar la factura.', fuentes: ['m1'] });
+  const r = await crearPreguntar({ almacen, marcas, ia, dirReportes: join(dir, 'reportes'), nombrePara: async () => 'Ana' })({ pregunta: '¿qué debo?' });
+  assert.equal(ia.prompts.length, 2, 'siempre busca además de leer los resúmenes');
+  assert.ok(ia.prompts[1].includes('Mandar factura') && ia.prompts[1].includes('hola'), 'resumen y mensajes recientes van juntos');
+  assert.ok(ia.prompts[1].includes('Chats marcados: Ana'));
+  assert.match(ia.prompts[1], /no está entre los chats marcados/);
+  assert.doesNotMatch(ia.prompts[1], /breve/i);
   assert.match(r.fuentes[0].url, /msg=a2$/);
-  const sin = iaFalsa({ suficiente: false, buscar: ['unicornio'] });
-  assert.match((await crearPreguntar({ almacen, marcas, ia: sin, dirReportes: join(dir, 'reportes') })({ pregunta: 'x' })).respuesta, /No lo encontré/);
+  assert.equal(r.fuentes[0].texto, 'La cotización quedó en 500 pesos');
+}));
+
+test('un chat marcado sin nada guardado dice que no lo encontró sin gastar la segunda consulta', () => conCarpeta(async ({ dir, almacen, marcas }) => {
+  await marcas.marcar('55000009@s.whatsapp.net', true);
+  const ia = iaFalsa({ buscar: ['unicornio'] });
+  const r = await crearPreguntar({ almacen, marcas, ia, dirReportes: join(dir, 'reportes') })({ pregunta: 'x' });
+  assert.match(r.respuesta, /No lo encontré/);
+  assert.equal(ia.prompts.length, 1);
 }));
 
 test('marcar un chat transcribe en este equipo sus audios guardados, sin Gemini', () => conCarpeta(async ({ dir, almacen, marcas }) => {

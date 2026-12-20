@@ -228,3 +228,6 @@ input:focus { border-color: var(--acento); }
   .app.con-chat .detalle:has(#charla) { display: flex; flex-direction: column; height: 100dvh; }
   .detalle:has(#charla) .det-cab .suave { white-space: normal; }
 }
+#charla li q { display: block; color: var(--suave); font-size: .85rem; quotes: none; overflow-wrap: anywhere; }
+#charla li q::before { content: '“'; }
+#charla li q::after { content: '”'; }

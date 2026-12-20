@@ -8,6 +8,8 @@ import { procesarMedio } from './medios.js';
 const MAX_RESUMENES = 40;
 const MAX_HALLAZGOS = 25;
 const VECINOS = 3;
+const RECIENTES = 30;
+const LARGO_LINEA = 500;
 
 export function crearMarcas({ archivo }) {
   let cola = Promise.resolve();
@@ -55,7 +57,14 @@ function leerJson(texto) {
   try { return JSON.parse(texto); } catch { return {}; }
 }
 
-const REGLAS = `Responde en español, breve y directo, hablándole de tú al dueño de los chats ("yo" en los mensajes es el dueño). Usa solo lo que aparece abajo: no inventes. Cada dato lleva una etiqueta [mN]; en "fuentes" pon las etiquetas en que te basas.`;
+const REGLAS = `Eres el asistente del dueño de estos chats ("yo" en los mensajes es el dueño). Responde en español, de tú, con la información completa y útil que haya abajo, no una frase suelta.
+- Si preguntan por pendientes, tareas o proyectos: haz una lista con viñetas ("- "); en cada una di qué es, quién lo pidió o quién lo debe, la fecha y el estado si se sabe.
+- Si la pregunta menciona una persona o un chat que no está entre los chats marcados, dilo al principio y sugiere marcarlo con «Incluir en Preguntar».
+- Usa solo lo que aparece abajo; si falta algo, di qué falta. No inventes.
+- Cada dato lleva una etiqueta [mN]; en "fuentes" pon las etiquetas en que te basas, sin copiarlas en el texto de la respuesta.`;
+
+const recortar = (t) => (t.length > LARGO_LINEA ? `${t.slice(0, LARGO_LINEA)}…` : t);
+const textoDe = (m) => [m.texto, m.textoMedia].filter(Boolean).join(' | ') || `[${m.tipo}]`;
 
 export function crearPreguntar({ almacen, marcas, ia, dirReportes, nombrePara = async () => undefined }) {
   async function resumenesDe(marcados) {
@@ -73,9 +82,10 @@ export function crearPreguntar({ almacen, marcas, ia, dirReportes, nombrePara = 
     const citas = new Map();
     return {
       citas,
-      etiqueta(chat, id, fecha) {
+      etiqueta(chat, id, fecha, texto = '') {
+        for (const [clave, c] of citas) if (c.chat === chat && c.id === id) return `[${clave}]`;
         const clave = `m${citas.size + 1}`;
-        citas.set(clave, { chat, id, fecha });
+        citas.set(clave, { chat, id, fecha, texto: texto.slice(0, 160) });
         return `[${clave}]`;
       },
     };
@@ -85,7 +95,7 @@ export function crearPreguntar({ almacen, marcas, ia, dirReportes, nombrePara = 
     const bloques = [];
     for (const d of resumenes) {
       const mensajes = new Map((await almacen.leer({ chat: d.chat })).map((m) => [m.id, m]));
-      const marca = (x) => { const m = mensajes.get(x.mensajeId); return m ? `${citas.etiqueta(d.chat, m.id, m.fecha)} ` : ''; };
+      const marca = (x) => { const m = mensajes.get(x.mensajeId); return m ? `${citas.etiqueta(d.chat, m.id, m.fecha, m.texto ?? '')} ` : ''; };
       const { panorama = '', tareas = [], temas = [], personal = [] } = d.resumen;
       bloques.push([
         `## ${d.nombre || await nombrePara(d.chat) || 'Chat'} (${diaLocal(d.desde)} a ${diaLocal(d.hasta)})`,
@@ -97,9 +107,9 @@ export function crearPreguntar({ almacen, marcas, ia, dirReportes, nombrePara = 
     return bloques.join('\n\n');
   }
 
-  async function buscar(marcados, palabras, citas) {
+  // Coincidencias con las palabras propuestas (y su contexto) más los últimos mensajes de cada chat marcado.
+  async function mensajesRelevantes(marcados, palabras, citas) {
     const terminos = [...new Set(palabras.map(sinAcentos).filter((p) => p.length >= 3))];
-    if (terminos.length === 0) return '';
     const hallazgos = [];
     const porChat = new Map();
     for (const chat of marcados) {
@@ -115,18 +125,17 @@ export function crearPreguntar({ almacen, marcas, ia, dirReportes, nombrePara = 
       });
     }
     hallazgos.sort((a, b) => b.puntos - a.puntos || String(b.fecha).localeCompare(String(a.fecha)));
-    const elegidos = new Map();
+    const elegidos = new Map([...porChat].map(([chat, mensajes]) => [chat, new Set(mensajes.map((_, i) => i).slice(-RECIENTES))]));
     for (const h of hallazgos.slice(0, MAX_HALLAZGOS)) {
-      const indices = elegidos.get(h.chat) ?? new Set();
-      for (let i = h.i - VECINOS; i <= h.i + VECINOS; i++) if (porChat.get(h.chat)[i]) indices.add(i);
-      elegidos.set(h.chat, indices);
+      for (let i = h.i - VECINOS; i <= h.i + VECINOS; i++) if (porChat.get(h.chat)[i]) elegidos.get(h.chat).add(i);
     }
     const bloques = [];
     for (const [chat, indices] of elegidos) {
+      if (indices.size === 0) continue;
       const lineas = [...indices].sort((a, b) => a - b).map((i) => {
         const m = porChat.get(chat)[i];
         const quien = m.propio ? 'yo' : m.nombre || 'contacto';
-        return `${citas.etiqueta(chat, m.id, m.fecha)} ${formatoLocal(m.fecha)} ${quien}: ${[m.texto, m.textoMedia].filter(Boolean).join(' | ') || `[${m.tipo}]`}`;
+        return recortar(`${citas.etiqueta(chat, m.id, m.fecha, [m.texto, m.textoMedia].filter(Boolean).join(' | '))} ${formatoLocal(m.fecha)} ${quien}: ${textoDe(m)}`);
       });
       bloques.push(`## ${await nombrePara(chat) || 'Chat'}\n${lineas.join('\n')}`);
     }
@@ -139,7 +148,7 @@ export function crearPreguntar({ almacen, marcas, ia, dirReportes, nombrePara = 
       const c = citas.get(String(e).replace(/[[\]]/g, ''));
       if (!c) continue;
       const dia = diaLocal(c.fecha);
-      vistas.push({ nombre: await nombrePara(c.chat) || 'Chat', fecha: formatoLocal(c.fecha), url: `/conversacion?${new URLSearchParams({ chat: c.chat, desde: dia, hasta: dia, msg: c.id })}` });
+      vistas.push({ nombre: await nombrePara(c.chat) || 'Chat', fecha: formatoLocal(c.fecha), texto: c.texto, url: `/conversacion?${new URLSearchParams({ chat: c.chat, desde: dia, hasta: dia, msg: c.id })}` });
     }
     return vistas.slice(0, 6);
   }
@@ -152,14 +161,16 @@ export function crearPreguntar({ almacen, marcas, ia, dirReportes, nombrePara = 
     const { citas, etiqueta } = crearCitas();
 
     const resumido = await textoResumenes(await resumenesDe(marcados), { etiqueta });
-    const primero = leerJson((await ia.generar({ prompt: `${encabezado}\nDevuelve JSON {"suficiente": true o false, "respuesta": "", "fuentes": [], "buscar": []}. Si los resúmenes no contestan con seguridad, pon "suficiente": false y en "buscar" de 3 a 8 palabras sueltas (con sinónimos) para encontrarlo en los mensajes.\n\nResúmenes:\n${resumido || '(no hay)'}` })).texto);
-    if (primero.suficiente === true && primero.respuesta) return { respuesta: primero.respuesta, fuentes: await fuentes(primero.fuentes, citas) };
+    const nombres = await Promise.all([...marcados].map(async (chat) => await nombrePara(chat) || 'Chat'));
+    const marcadosTexto = `Chats marcados: ${nombres.join(', ')}`;
 
-    const palabras = Array.isArray(primero.buscar) && primero.buscar.length > 0 ? primero.buscar.map(String) : String(pregunta).split(/\s+/).filter((p) => p.length >= 4);
-    const hallado = await buscar(marcados, palabras, { etiqueta });
+    // Primero solo se piden palabras para buscar; la respuesta se arma con todo junto.
+    const pedido = leerJson((await ia.generar({ prompt: `${encabezado}\n${marcadosTexto}\n\nDevuelve JSON {"buscar": []} con de 3 a 8 palabras sueltas (con sinónimos) para encontrar en los mensajes lo que pregunta.` })).texto);
+    const palabras = Array.isArray(pedido.buscar) && pedido.buscar.length > 0 ? pedido.buscar.map(String) : String(pregunta).split(/\s+/).filter((p) => p.length >= 4);
+    const mensajes = await mensajesRelevantes(marcados, palabras, { etiqueta });
     const nada = { respuesta: 'No lo encontré en los chats marcados.', fuentes: [] };
-    if (!hallado) return nada;
-    const segundo = leerJson((await ia.generar({ prompt: `${encabezado}\nDevuelve JSON {"respuesta": "", "fuentes": []}. Si no está, dilo.\n\nMensajes encontrados:\n${hallado}` })).texto);
-    return segundo.respuesta ? { respuesta: segundo.respuesta, fuentes: await fuentes(segundo.fuentes, citas) } : nada;
+    if (!resumido && !mensajes) return nada;
+    const final = leerJson((await ia.generar({ prompt: `${encabezado}\n${marcadosTexto}\n\nDevuelve JSON {"respuesta": "", "fuentes": []}.\n\nResúmenes:\n${resumido || '(no hay)'}\n\nMensajes (coincidencias y los más recientes):\n${mensajes || '(no hay)'}` })).texto);
+    return final.respuesta ? { respuesta: final.respuesta, fuentes: await fuentes(final.fuentes, citas) } : nada;
   };
 }
