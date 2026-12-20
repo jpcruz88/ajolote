@@ -146,3 +146,19 @@ test('el estado sobrevive a un reinicio del servicio y un archivo dañado se ign
     assert.equal((await de().leer()).estado, 'sin-datos');
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+
+test('un lote rezagado que llega después del 100 % no reabre la ronda ni la marca como detenida', async () => {
+  const { dir, sync, reloj } = await montar();
+  try {
+    // Evolution manda el último lote (pequeño) casi a la vez que el anterior y puede procesarse antes.
+    for (const progreso of [88, 94, 100, 99]) {
+      await sync.registrarLote({ recibidos: 1, nuevos: 1, progreso });
+      reloj.ms += 100;
+    }
+    reloj.ms += 12 * MIN;
+    const v = await sync.leer();
+    assert.equal(v.estado, 'terminado');
+    assert.equal(v.progreso, 100);
+    assert.equal(v.guardados, 4, 'el lote rezagado también se cuenta');
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});

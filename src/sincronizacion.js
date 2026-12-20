@@ -59,7 +59,11 @@ export function crearSincronizacion({ archivo, ahora = () => new Date() }) {
         const t = ahora().getTime();
         let s = estado;
         if (!s || t - s.ultimo > SESION_MS) s = { desde: t, guardados: 0, recibidos: 0, progreso: null, rondaInicio: t, rondaP0: null };
-        const p = Number.isFinite(progreso) ? progreso : null;
+        let p = Number.isFinite(progreso) ? progreso : null;
+        // Los lotes se atienden a la vez y uno anterior puede terminar después del de 100 %: no es otra ronda,
+        // porque una ronda nueva empieza por debajo de lo que ya se había visto antes del 100.
+        if (s.progreso === 100 && s.anterior != null && p !== null && p >= s.anterior) p = null;
+        if (p === 100 && s.progreso !== 100) s.anterior = s.progreso;
         if (p !== null && (s.progreso === null || p < s.progreso)) { s.rondaInicio = t; s.rondaP0 = p; }
         estado = { ...s, ultimo: t, progreso: p ?? s.progreso, guardados: s.guardados + nuevos, recibidos: s.recibidos + recibidos, error: null };
       });
