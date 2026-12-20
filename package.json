@@ -1,6 +1,7 @@
 {
   "name": "resumen-whatsapp",
   "version": "0.31.0",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "engines": {
