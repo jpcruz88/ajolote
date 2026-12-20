@@ -1,92 +1,97 @@
-# resumen-whatsapp
+<div align="center">
 
-[![pruebas](https://github.com/jpcruz88/resumen-whatsapp/actions/workflows/pruebas.yml/badge.svg)](https://github.com/jpcruz88/resumen-whatsapp/actions/workflows/pruebas.yml)
+<img src="docs/img/logo.svg" alt="Logo de Ajolote: un ajolote rosa sonriendo" width="140">
 
-Guarda los mensajes de tus chats de WhatsApp (vía Evolution API v2) y genera
-un resumen por periodo: qué es trabajo y qué es personal, y la lista de tareas
-que te pidieron. **No responde ni envía nada a WhatsApp.**
+# Ajolote
 
-## Requisitos
+**Tus chats, convertidos en pendientes.**
 
-Node 26 o posterior y Docker (para Evolution API y su Postgres). Sin dependencias de npm. Opcionales: `ffmpeg`
-y `whisper.cpp`. Los scripts de launchd son para macOS y sus `.plist` usan `/Users/TU-USUARIO`: los comandos de instalación de abajo ponen tu carpeta.
+Resume tus conversaciones de WhatsApp y te dice qué te pidieron, quién y para cuándo.<br>
+Corre en tu propio equipo. **Solo lee: nunca responde ni envía nada.**
 
-## Uso
+[![pruebas](https://github.com/jpcruz88/ajolote/actions/workflows/pruebas.yml/badge.svg)](https://github.com/jpcruz88/ajolote/actions/workflows/pruebas.yml)
+[![licencia MIT](https://img.shields.io/badge/licencia-MIT-008069)](LICENSE)
+![Node 26](https://img.shields.io/badge/node-%E2%89%A526-008069)
+![sin dependencias](https://img.shields.io/badge/dependencias%20npm-0-008069)
 
-1. `cp .env.example .env` y llena las variables (las dos claves de Evolution y
-   `SECRETO_WEBHOOK` y `EVOLUTION_DB_PASSWORD` son secretos tuyos; no se imprimen ni se registran).
-2. Levanta Evolution y su Postgres: `docker compose up -d` (Evolution solo escucha en
-   `127.0.0.1:8080`; Postgres no publica puertos). El compose fija estas variables para que
-   Evolution no guarde el contenido de los mensajes y solo guarde chats y contactos (metadatos),
-   que el panel necesita para listar los chats:
-   - `DATABASE_SAVE_DATA_NEW_MESSAGE=false`, `DATABASE_SAVE_DATA_HISTORIC=false` y
-     `DATABASE_SAVE_MESSAGE_UPDATE=false`: ni mensajes nuevos, ni historial, ni ediciones.
-   - `DATABASE_SAVE_DATA_CHATS=true` y `DATABASE_SAVE_DATA_CONTACTS=true`: lista de chats y contactos.
-   - `DATABASE_SAVE_DATA_INSTANCE=true`: la instancia sobrevive a un reinicio.
-   - `DATABASE_PROVIDER=postgresql` y `DATABASE_CONNECTION_URI`: Evolution necesita Postgres para esto.
-3. Crea la instancia y escanea el QR:
-   ```
-   curl -X POST http://127.0.0.1:8080/instance/create \
-     -H "apikey: $EVOLUTION_API_KEY" -H "Content-Type: application/json" \
-     -d '{"instanceName":"resumen","integration":"WHATSAPP-BAILEYS","qrcode":true}'
-   ```
-   Abre `http://127.0.0.1:8080/manager` para ver el QR y escanearlo desde WhatsApp.
-4. Configura el webhook de la instancia (eventos `MESSAGES_UPSERT`, `MESSAGES_SET` y `CONNECTION_UPDATE` (este último mantiene las notificaciones del celular), cabecera `apikey` = `SECRETO_WEBHOOK`).
-   Con `"base64":true` Evolution manda el audio o la imagen dentro del propio webhook y esta app lo
-   guarda en `DATOS_DIR/media`; así Evolution no tiene que conservar el mensaje para que lo descargues:
-   ```
-   curl -X POST http://127.0.0.1:8080/webhook/set/resumen \
-     -H "apikey: $EVOLUTION_API_KEY" -H "Content-Type: application/json" \
-     -d '{"webhook":{"enabled":true,"url":"http://host.docker.internal:3100/webhook/evolution","events":["MESSAGES_UPSERT","MESSAGES_SET","CONNECTION_UPDATE"],"base64":true,"headers":{"apikey":"<SECRETO_WEBHOOK>"}}}'
-   ```
-5. Arranca el servidor: `npm start` (escucha solo en `127.0.0.1:PUERTO`). Desde el
-   panel (`http://127.0.0.1:3100/`) eliges un chat de la lista y generas su resumen o abres su conversación.
-6. Reporte por terminal:
-   `node src/cli.js --chat 5215511111111@s.whatsapp.net --desde 2026-11-02 --hasta 2026-11-09`
-   Imprime la URL local del reporte (`http://127.0.0.1:3100/reportes/<id>`).
+<img src="docs/img/tareas.png" alt="Reporte con la lista de tareas que te pidieron" width="760">
 
-## Actualizar Evolution
+<sub>Las capturas usan datos inventados.</sub>
 
-Una tarea de launchd (`scripts/local.resumen-evolution-update.plist`, lunes 9:00) corre `scripts/actualizar-evolution.mjs`: si hay una versión de parche nueva (2.3.7 a 2.3.8), cambia la imagen en `docker-compose.yml`, recrea Evolution y espera a que conteste; si no contesta, vuelve a la versión anterior y avisa con una notificación. Si sale una versión menor o mayor (2.4.0), solo avisa: actualízala a mano y repite `docs/prueba-manual.md`. Instalación: `sed "s#/Users/TU-USUARIO#$HOME#g" scripts/local.resumen-evolution-update.plist > ~/Library/LaunchAgents/local.resumen-evolution-update.plist && launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.resumen-evolution-update.plist`. Log: `~/Library/Logs/resumen-evolution-update.log`.
+</div>
 
-## Respaldo y despliegue
+## Qué hace
 
-- **Respaldo diario:** `scripts/local.resumen-respaldo.plist` (13:00) corre `scripts/respaldar-datos.mjs`: guarda `DATOS_DIR` comprimido en `~/Respaldos/resumen-whatsapp` (o `RESPALDO_DIR`), verifica que se pueda leer, conserva 14 copias y avisa si falla. Está en el mismo disco: para protegerte de un disco dañado, apunta `RESPALDO_DIR` a otro disco. Instalación: `sed "s#/Users/TU-USUARIO#$HOME#g" scripts/local.resumen-respaldo.plist > ~/Library/LaunchAgents/local.resumen-respaldo.plist && launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.resumen-respaldo.plist`.
-- **Desplegar:** el servicio corre desde `~/resumen-whatsapp`, con su propio `.env` (el real). Tras hacer commit y push desde cualquier copia, `npm run desplegar` corre las pruebas, actualiza esa copia y reinicia el servicio.
+- **Lista de pendientes:** cada tarea con quién la pidió, cuándo, contexto, requisitos y el enlace al mensaje original.
+- **Separa trabajo y personal** y cuenta en pocas líneas de qué trata el periodo.
+- **Escucha y mira por ti:** transcribe audios (en tu equipo con `whisper.cpp`, o con Gemini) y describe imágenes.
+- **Listo para tu asistente de IA:** copia el contexto de un resumen o de una sola tarea, o descárgalo en `.zip` con sus imágenes.
+- **Conversación completa** como en el teléfono, con buscador, filtros de imágenes y audios.
+- **No gasta dos veces:** un resumen ya hecho se reutiliza, y el panel muestra cuánto llevas gastado en Gemini.
 
-Para abrir el panel desde el celular u otro lugar, con acceso protegido por Cloudflare Access, sigue [docs/cloudflare.md](docs/cloudflare.md).
+<table>
+<tr>
+<td width="68%"><img src="docs/img/panel.png" alt="Panel con la lista de chats y el avance de la sincronización"></td>
+<td width="32%"><img src="docs/img/conversacion.png" alt="Conversación en el celular con audio transcrito"></td>
+</tr>
+</table>
 
-## Ver la conversación
+## Cómo funciona
 
-En el panel, **Ver conversación** abre los mensajes del chat y del periodo elegido como en WhatsApp: con hora, quién escribió, imágenes que se abren y audios con reproductor (y su transcripción si ya se generó un resumen). También hay un botón en cada reporte. No usa Gemini. Los audios de WhatsApp son `.ogg`; si hay `ffmpeg` instalado se convierten a `.m4a` para que suenen en el iPhone y en Safari.
-
-### Transcripción de audios en este equipo (opcional)
-
-Con `whisper.cpp` y `ffmpeg` instalados (`brew install whisper-cpp ffmpeg`) los audios se transcriben en tu propio equipo: sin costo y sin mandarlos a Gemini. Descarga un modelo (por ejemplo `ggml-large-v3-turbo.bin`, de `huggingface.co/ggerganov/whisper.cpp`) y pon su ruta en `.env`:
-
-```
-WHISPER_MODEL=/ruta/al/ggml-large-v3-turbo.bin
-# Opcionales: idioma (por omisión es; auto para detectarlo) y audios a la vez (por omisión 1)
-WHISPER_IDIOMA=es
-WHISPER_SIMULTANEOS=1
+```mermaid
+flowchart LR
+  W[WhatsApp] --> E[Evolution API<br>en Docker]
+  E -- webhook --> A[Ajolote<br>Node]
+  A --> D[(Tu disco)]
+  A -- solo el periodo que pides --> G[Gemini]
+  A --> P[Panel web<br>127.0.0.1:3100]
 ```
 
-Si falta el programa, `ffmpeg` o el modelo, el servicio lo avisa al arrancar y usa Gemini. Si Whisper falla con un audio, ese audio se manda a Gemini. Las imágenes siempre usan Gemini. La transcripción queda guardada junto al audio (`<archivo>.txt`).
+## Empezar
 
-Las imágenes y los audios que llegan se descargan al llegar, de todos los chats. Los del historial importado salen con un botón **Cargar**, que se los pide a WhatsApp de uno en uno (ver `docs/importar-historial.md`).
+Necesitas Node 26 o posterior, Docker y una clave de la API de Gemini. No hay dependencias de npm.
+Opcionales: `ffmpeg` y `whisper.cpp` para transcribir los audios sin mandarlos fuera.
 
-## Historial anterior
+```bash
+git clone https://github.com/jpcruz88/ajolote.git
+cd ajolote
+cp .env.example .env      # pon tus claves
+docker compose up -d      # Evolution API y su Postgres
+npm start                 # panel en http://127.0.0.1:3100
+```
 
-Al vincular WhatsApp, el historial que manda de todos tus chats se guarda (ver `docs/importar-historial.md`).
+Antes de usarlo hay que crear la instancia, escanear el código QR y configurar el webhook:
+**[instalación paso a paso](docs/instalacion.md)**.
 
-El panel muestra el avance en la columna izquierda mientras llega el historial: el porcentaje que manda Evolution (`progress`, de la ronda en curso: WhatsApp manda varias rondas y el porcentaje vuelve a empezar), cuánto falta aproximadamente, cuántos mensajes se guardaron, y cuándo terminó. Si un lote no se puede guardar, si WhatsApp se desconecta a mitad o si dejan de llegar lotes antes del 100 %, lo marca en rojo con el motivo. El estado vive en `DATOS_DIR/sincronizacion.json` (solo conteos, nunca mensajes) y se consulta en `/sincronizacion`. Solo aparece cuando llega un historial nuevo, es decir, al vincular WhatsApp otra vez.
+| Variable | Para qué |
+|---|---|
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | Resumir, describir imágenes y transcribir |
+| `EVOLUTION_API_URL`, `EVOLUTION_API_KEY`, `EVOLUTION_INSTANCE` | Conectar con Evolution API |
+| `EVOLUTION_DB_PASSWORD` | Contraseña del Postgres de Evolution |
+| `SECRETO_WEBHOOK` | Que solo Evolution pueda entregar mensajes |
+| `DATOS_DIR`, `PUERTO` | Dónde se guarda todo y en qué puerto escucha |
+| `PANEL_HOSTS` | Dominios permitidos si publicas el panel con un túnel |
+| `WHISPER_MODEL` | Modelo local para los audios (opcional) |
 
 ## Privacidad
 
-- Se guardan **todos** los chats: texto y datos de descarga en `DATOS_DIR` (un `.jsonl` por chat) y audios e imágenes en `DATOS_DIR/media`, sin límite de tiempo. Los archivos ocupan disco: revisa `DATOS_DIR/media`.
-- A Gemini solo llega lo del chat y el periodo cuyo resumen pides.
-- Los mensajes, medios y reportes quedan en `DATOS_DIR` (en `.gitignore`). Nunca se suben al repo.
-- Los textos se envían a Gemini para resumir. Revisa tu política de uso de la API.
+Ajolote guarda **todos** tus chats en tu disco, así que trátalo como tratarías tu teléfono.
+
+- A Gemini solo llega el chat y el periodo cuyo resumen pides.
+- El servidor escucha solo en `127.0.0.1`. Si lo publicas, hazlo detrás de un control de acceso ([guía con Cloudflare Access](docs/cloudflare.md)): el panel no tiene contraseña propia.
+- Los datos quedan en `DATOS_DIR`, fuera de git.
+- Usa una API no oficial de WhatsApp (Evolution API). WhatsApp puede restringir cuentas que la usan: úsalo bajo tu responsabilidad.
+
+## Documentación
+
+- [Instalación paso a paso](docs/instalacion.md)
+- [Operación: actualizar, respaldar, desplegar y audios](docs/operacion.md)
+- [Importar el historial](docs/importar-historial.md)
+- [Publicar el panel con Cloudflare Access](docs/cloudflare.md)
+- [Chats de Instagram](docs/instagram.md)
+- [Prueba manual con servicios reales](docs/prueba-manual.md)
+
+Los `.plist` de `scripts/` son para macOS (launchd) y usan `/Users/TU-USUARIO`; los comandos de instalación ponen tu carpeta.
 
 ## Estructura
 
@@ -110,3 +115,7 @@ El panel muestra el avance en la columna izquierda mientras llega el historial: 
 ## Licencia
 
 [MIT](LICENSE).
+
+---
+
+<sub>Ajolote es un proyecto independiente, sin relación con WhatsApp ni con Meta.</sub>

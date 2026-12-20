@@ -14,10 +14,10 @@ export function escaparHtml(texto) {
 
 // Escapa primero y despues convierte; el markdown nunca introduce texto sin escapar.
 const MES_CORTO = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-// "[2026-11-09 09:12]" (la cita que el resumen pone en cada tarea) pasa a ser una etiqueta legible.
+// "[2026-11-09 09:12]" (la cita de cada tarea; a veces llega sin corchetes) pasa a ser una etiqueta legible.
 // Una fecha imposible se deja tal cual.
 function conCitas(texto) {
-  return texto.replace(/\[(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})\]/g, (entero, a, m, d, h, min) => {
+  return texto.replace(/\[?\b(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})\b\]?/g, (entero, a, m, d, h, min) => {
     const mes = Number(m); const dia = Number(d);
     if (mes < 1 || mes > 12 || dia < 1 || dia > 31 || Number(h) > 23 || Number(min) > 59) return entero;
     return `<time class="cita" datetime="${a}-${m}-${d}T${h}:${min}">${dia} ${MES_CORTO[mes - 1]}, ${h}:${min}</time>`;
@@ -169,7 +169,7 @@ export function renderReporte({ chat, nombre, desde, hasta, markdown, resumen, m
   const pestanas = resumen && !vacio
     ? `<div class="barra-pestanas"><div class="pestanas" role="tablist" aria-label="Secciones del resumen"><button type="button" role="tab" id="tab-resumen" aria-selected="true" aria-controls="panel-resumen">Resumen</button><button type="button" role="tab" id="tab-tareas" aria-selected="false" aria-controls="panel-tareas">Tareas <span class="cuenta">${resumen.tareas.length}</span></button></div>${verConversacion}</div>\n`
     : (verConversacion ? `<div class="barra-pestanas">${verConversacion}</div>\n` : '');
-  const pie = version ? `<footer class="pie">Resumen de WhatsApp v${escaparHtml(version)} · Desarrollado por JP</footer>` : '';
+  const pie = version ? `<footer class="pie">Ajolote v${escaparHtml(version)} · Desarrollado por JP</footer>` : '';
   return `<!doctype html>
 <html lang="es">
 <head>

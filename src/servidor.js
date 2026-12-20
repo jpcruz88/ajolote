@@ -45,7 +45,7 @@ function igual(a, b) {
 
 // Notificación de macOS con texto fijo (sin datos de chats). Si falla, solo queda el aviso del panel.
 export function avisarEnMac(texto) {
-  execFile('osascript', ['-e', 'on run argv', '-e', 'display notification (item 1 of argv) with title "Resumen de WhatsApp"', '-e', 'end run', texto], () => {});
+  execFile('osascript', ['-e', 'on run argv', '-e', 'display notification (item 1 of argv) with title "Ajolote"', '-e', 'end run', texto], () => {});
 }
 
 export function crearManejador({ almacen, secreto, evolution, avisar = () => {}, sincronizacion }) {

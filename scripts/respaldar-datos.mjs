@@ -26,6 +26,6 @@ try {
   console.log(new Date().toISOString(), 'respaldo listo:', final);
 } catch (e) {
   console.error(new Date().toISOString(), 'respaldo fallido:', e.message);
-  avisarEnMac('El respaldo diario de Resumen de WhatsApp falló. Revisa ~/Library/Logs/resumen-respaldo.log');
+  avisarEnMac('El respaldo diario de Ajolote falló. Revisa ~/Library/Logs/resumen-respaldo.log');
   process.exitCode = 1;
 }

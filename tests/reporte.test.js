@@ -342,3 +342,8 @@ test('el reporte ofrece copiar el texto y descargar el paquete cuando hay datos 
   const sin = renderReporte({ chat: 'x', nombre: 'G', desde: '2026-11-09', hasta: '2026-11-09', resumen: RES, mensajes: 5 });
   assert.ok(!sin.includes('Copiar para IA'));
 });
+
+test('la fecha de una tarea se lee bien aunque Gemini la mande sin corchetes', () => {
+  const html = resumenAHtml({ panorama: '', tareas: [{ tarea: 't', quien: 'Ana', cuando: '2026-11-09 09:06' }], temas: [], personal: [] });
+  assert.match(html, /<time datetime="2026-11-09T09:06">9 nov, 09:06<\/time>/);
+});

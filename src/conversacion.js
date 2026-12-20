@@ -135,7 +135,7 @@ export function renderConversacion({ nombre, chat, desde, hasta, reporte, mensaj
 </form>
 </div>` : '';
   const iconos = `${mensajes.length === 0 ? '' : `<button type="button" class="icono" data-abre="panel-buscar" aria-label="Buscar en esta página" aria-expanded="false" aria-controls="panel-buscar">${ICONO_BUSCAR}</button>`}${guardados ? `<button type="button" class="icono" data-abre="panel-dia" aria-label="Ir a otro día" aria-expanded="false" aria-controls="panel-dia">${ICONO_CALENDARIO}</button>` : ''}`;
-  const pie = version ? `<footer class="pie">Resumen de WhatsApp v${escaparHtml(version)} · Desarrollado por JP</footer>` : '';
+  const pie = version ? `<footer class="pie">Ajolote v${escaparHtml(version)} · Desarrollado por JP</footer>` : '';
   return `<!doctype html>
 <html lang="es">
 <head>

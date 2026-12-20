@@ -46,7 +46,7 @@ ${scripts}
 </html>`;
 }
 
-const pie = (version) => `<footer class="pie">Resumen de WhatsApp v${escaparHtml(version)} · Desarrollado por JP</footer>`;
+const pie = (version) => `<footer class="pie">Ajolote v${escaparHtml(version)} · Desarrollado por JP</footer>`;
 
 // Foto de perfil encima de la inicial (o del icono de grupo): si no hay foto, la inicial queda a la vista.
 function avatar(c) {
@@ -90,7 +90,7 @@ ${chats.map((c) => fila(c, ahora, c.jid === activo)).join('\n')}
 </ul>
 <button type="button" class="boton secundario" id="mas" hidden>Mostrar más</button></div>`;
   return `<aside class="lateral" aria-label="Chats">
-<div class="lat-cab"><span class="logo">${svg(GLOBO)}</span><p class="marca"><a href="/">Resumen de WhatsApp</a></p></div>
+<div class="lat-cab"><span class="logo">${svg(GLOBO)}</span><p class="marca"><a href="/">Ajolote</a></p></div>
 <div class="aviso-global"><p id="aviso" class="msg error" role="alert"${aviso ? '' : ' hidden'}>${escaparHtml(aviso)}</p></div>
 <div id="sync" class="sync" role="status" aria-live="polite" hidden><p class="sync-titulo" id="sync-titulo"></p><progress id="sync-barra" max="100" hidden></progress><p class="suave" id="sync-detalle"></p></div>
 <script>${JS_SYNC}</script>
@@ -128,7 +128,7 @@ export function pagina(chats, version, aviso = '', ahora = new Date(), conVideo 
 ${lateral(chats, version, aviso, ahora, null, conVideo)}
 <main class="detalle detalle-vacio solo-escritorio"><div><span class="vacio-logo">${svg(GLOBO)}</span><h2>Elige un chat</h2><p>Su resumen o su conversación aparecen aquí.</p></div></main>
 </div>`;
-  return documento('Resumen de WhatsApp', cuerpo, `<script>${JS_LISTA}</script>\n<script>${JS_CHAT}</script>`);
+  return documento('Ajolote', cuerpo, `<script>${JS_LISTA}</script>\n<script>${JS_CHAT}</script>`);
 }
 
 // c: { jid, nombre, esGrupo, total, primero, ultimo, hoy }  hoy: ¿hay mensajes de hoy?
