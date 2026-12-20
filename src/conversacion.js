@@ -481,7 +481,7 @@ export function crearConversacion({ almacen, vigilados, nombrePara, nombres, ver
       m.urlMedio = `/medios/${encodeURIComponent(m.mediaId)}`;
       if (m.tipo === 'audio') m.transcripcion = await almacen.leerTranscripcion({ mediaId: m.mediaId, mimetype: m.mimetype });
     }
-    const nombre = await Promise.resolve(nombrePara?.(chat)).catch(() => undefined);
+    const nombre = await Promise.resolve(nombrePara?.(chat)).catch(() => undefined) || mapaNombres?.get(chat);
     return {
       estado: 200,
       html: renderConversacion({ nombre, chat, desde, hasta, reporte, mensajes, total: todos.length, pagina, totalPaginas, version, guardados, destacado }),

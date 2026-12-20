@@ -8,7 +8,7 @@ const porNombre = (a, b) => {
   return String(a.nombre ?? '').localeCompare(String(b.nombre ?? ''), 'es');
 };
 
-export function crearClienteEvolution({ url, apiKey, instancia, fetchFn = fetch, timeoutMs = 30000, timeoutRecuperarMs = 90000 }) {
+export function crearClienteEvolution({ url, apiKey, instancia, fetchFn = fetch, timeoutMs = 30000, timeoutRecuperarMs = 90000, memoriaGrupos }) {
   async function post(ruta, cuerpo) {
     const r = await fetchFn(`${url}${ruta}/${instancia}`, {
       method: 'POST',
@@ -97,7 +97,11 @@ export function crearClienteEvolution({ url, apiKey, instancia, fetchFn = fetch,
       const [chats, contactos, grupos] = await Promise.all([
         post('/chat/findChats', {}),
         post('/chat/findContacts', { where: {} }),
-        obtenerGrupos().catch(() => null), // si falla, se usan los grupos de la lista de contactos
+        // si falla, se usan los grupos de la lista de contactos y los nombres recordados
+        obtenerGrupos().catch((e) => {
+          if (memoriaGrupos) console.error('lista de grupos no disponible:', e.message);
+          return null;
+        }),
       ]);
       const gruposVigentes = Array.isArray(grupos) ? grupos : null;
       const porJid = new Map();
@@ -118,6 +122,8 @@ export function crearClienteEvolution({ url, apiKey, instancia, fetchFn = fetch,
           porJid.set(g.id, { jid: g.id, nombre: g.subject ?? null, grupo: true });
         }
       }
+      // El nombre oficial recordado vale más que el de la lista de contactos.
+      for (const [jid, nombre] of (await memoriaGrupos?.(gruposVigentes ?? [])) ?? []) porJid.set(jid, { jid, nombre, grupo: true });
       const clave = (n) => String(n ?? '').trim().toLowerCase();
       // Una misma persona aparece como número y como @lid: se queda el número.
       const conNumero = new Set();

@@ -13,6 +13,7 @@ import { readFile } from 'node:fs/promises';
 import { crearPanel } from './panel.js';
 import { crearClienteEvolution } from './evolution.js';
 import { conCache } from './cache.js';
+import { crearMemoriaGrupos } from './nombres-grupos.js';
 import pkg from '../package.json' with { type: 'json' };
 import { crearConversacion } from './conversacion.js';
 import { crearMedios } from './medios-http.js';
@@ -317,7 +318,8 @@ export async function arrancar(env = process.env) {
   const dirReportes = join(dir, 'reportes');
   const estadoGemini = crearEstadoGemini({ avisar: avisarEnMac });
   const uso = crearUso({ archivo: join(dir, 'uso-gemini.jsonl') });
-  const evolution = crearClienteEvolution(cfg.evolution);
+  const memoriaGrupos = crearMemoriaGrupos({ archivo: join(dir, 'nombres-grupos.json') });
+  const evolution = crearClienteEvolution({ ...cfg.evolution, memoriaGrupos });
   // Listar contactos y grupos tarda ~10 s (Evolution consulta a WhatsApp): se guarda en memoria y se
   // renueva por detrás, para que el panel abra al instante.
   const listarChats = conCache(() => evolution.listarChats(), { ttlMs: 5 * 60 * 1000 });
