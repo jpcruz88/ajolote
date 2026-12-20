@@ -2,18 +2,16 @@
 // Se alcanza por el tunel de Cloudflare protegido con Access; no usa apikey. Las páginas viven en panel-pagina.js.
 import { pagina, paginaChat, paginaVideo } from './panel-pagina.js';
 import { urlValida } from './video.js';
-import { inicioDelDia, finDelDia, diaLocal } from './fechas.js';
+import { inicioDelDia, finDelDia, diaLocal, FECHA } from './fechas.js';
 import { escaparHtml } from './reporte.js';
 import { TEXTO_AVISO } from './estado-gemini.js';
 import pkg from '../package.json' with { type: 'json' };
+import { esNombre } from './nombres.js';
 
-const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 const AVISO_DESCONECTADO = 'WhatsApp está desconectado: no se puede cargar la lista de contactos. Los chats guardados y sus reportes siguen disponibles.';
 export const AVISO_SESION_CERRADA = 'WhatsApp está desconectado: no llegan mensajes nuevos. En la Mac abre http://127.0.0.1:8080/manager y escanea el QR otra vez.';
 export const AVISO_GEMINI = TEXTO_AVISO;
 const es429 = (e) => /\b429\b/.test(String(e?.message));
-const SOLO_NUMERO = /^\d{6,}$/;
-const esNombre = (n) => typeof n === 'string' && n.trim() !== '' && !SOLO_NUMERO.test(n.trim());
 // Respaldo cuando Evolution no nombra el chat: el nombre con que escribe la otra persona (ver almacen.resumenChats).
 const nombreEnMensajes = (c) => (esNombre(c?.nombreEnMensajes) ? c.nombreEnMensajes : undefined);
 

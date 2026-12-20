@@ -1,7 +1,7 @@
 // Recuerda si Gemini rechaza las peticiones por falta de saldo o de cuota (HTTP 429) para avisarlo en el
 // panel y en una notificación de macOS, una sola vez por episodio. Se alimenta solo: envuelve el fetch que
 // usan todas las llamadas a Gemini (resúmenes, transcripciones, imágenes y videos).
-const HOST_GEMINI = 'generativelanguage.googleapis.com';
+export const HOST_GEMINI = 'generativelanguage.googleapis.com';
 
 export const TEXTO_AVISO = 'Gemini no acepta más peticiones: se agotó el saldo o el límite de uso de su proyecto. Súbelo en https://aistudio.google.com/spend o cambia la clave; mientras tanto no se pueden hacer resúmenes ni transcripciones.';
 

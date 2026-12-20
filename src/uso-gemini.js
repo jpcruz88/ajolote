@@ -4,8 +4,8 @@
 import { appendFile, mkdir, readFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { diaLocal } from './fechas.js';
+import { HOST_GEMINI } from './estado-gemini.js';
 
-const HOST_GEMINI = 'generativelanguage.googleapis.com';
 const M = 1_000_000;
 // Dólares por millón de tokens. Precios de gemini-3.1-flash-lite según ai.google.dev/gemini-api/docs/pricing
 // (diciembre de 2026); un modelo que no esté aquí se estima con estos mismos.

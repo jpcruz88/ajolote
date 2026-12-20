@@ -1,6 +1,7 @@
 // Respaldo diario de DATOS_DIR (mensajes, medios, reportes). Solo la parte pura: el nombre y qué copias viejas borrar.
+import { dos } from './fechas.js';
+
 const PATRON = /^datos-\d{4}-\d{2}-\d{2}\.tar\.gz$/;
-const dos = (n) => String(n).padStart(2, '0');
 
 export function nombreRespaldo(fecha) {
   return `datos-${fecha.getFullYear()}-${dos(fecha.getMonth() + 1)}-${dos(fecha.getDate())}.tar.gz`;

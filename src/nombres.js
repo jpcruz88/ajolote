@@ -3,7 +3,7 @@
 // lista de contactos de Evolution: aquí se resuelven al mostrar un mensaje o al armar un resumen, sin tocar
 // lo que está guardado.
 const SOLO_NUMERO = /^\d{6,}$/;
-const esNombre = (n) => typeof n === 'string' && n.trim() !== '' && !SOLO_NUMERO.test(n.trim());
+export const esNombre = (n) => typeof n === 'string' && n.trim() !== '' && !SOLO_NUMERO.test(n.trim());
 
 // mapa: Map de jid (número o @lid) -> nombre. Puede faltar si Evolution no responde.
 export function nombreMostrable(m, mapa) {

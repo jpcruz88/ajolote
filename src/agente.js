@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { formatoLocal, etiquetaPeriodo } from './fechas.js';
 import { crearZip } from './zip.js';
 
-const ID_MEDIO = /^[A-Za-z0-9_-]{1,100}$/;
+export const ID_MEDIO = /^[A-Za-z0-9_-]{1,100}$/;
 const EXTENSION = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
 const esMedio = (m) => m.tipo === 'imagen' || m.tipo === 'audio';
 

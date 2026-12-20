@@ -1,4 +1,8 @@
 // Fechas de calendario (AAAA-MM-DD) interpretadas en hora LOCAL, no UTC.
+export const dos = (n) => String(n).padStart(2, '0');
+// Forma de un día tal como llega del panel: AAAA-MM-DD.
+export const FECHA = /^\d{4}-\d{2}-\d{2}$/;
+
 function partes(fecha) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(fecha));
   if (!m) throw new Error(`fecha inválida (se espera AAAA-MM-DD): ${fecha}`);
@@ -19,7 +23,6 @@ export function finDelDia(fecha) {
 export function formatoLocal(iso) {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return String(iso);
-  const dos = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())} ${dos(d.getHours())}:${dos(d.getMinutes())}`;
 }
 
@@ -43,7 +46,6 @@ export function etiquetaPeriodo(desde, hasta) {
 export function fechaHoraLarga(iso) {
   const d = valida(iso);
   if (!d) return String(iso ?? '');
-  const dos = (n) => String(n).padStart(2, '0');
   return `${d.getDate()} de ${MESES[d.getMonth()]} de ${d.getFullYear()}, ${dos(d.getHours())}:${dos(d.getMinutes())}`;
 }
 
@@ -60,7 +62,6 @@ const MES3 = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oc
 export function diaLocal(iso) {
   const d = valida(iso);
   if (!d) return '';
-  const dos = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`;
 }
 
@@ -68,7 +69,6 @@ export function diaLocal(iso) {
 export function etiquetaReciente(iso, ahora = new Date()) {
   const d = valida(iso);
   if (!d) return '';
-  const dos = (n) => String(n).padStart(2, '0');
   const hora = `${dos(d.getHours())}:${dos(d.getMinutes())}`;
   if (mismoDia(d, ahora)) return `hoy ${hora}`;
   const ayer = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate() - 1);

@@ -4,14 +4,13 @@
 import { access } from 'node:fs/promises';
 import { join } from 'node:path';
 import { escaparHtml, ID_REPORTE } from './reporte.js';
-import { inicioDelDia, finDelDia, etiquetaPeriodo, etiquetaRango, etiquetaDia } from './fechas.js';
+import { inicioDelDia, finDelDia, etiquetaPeriodo, etiquetaRango, etiquetaDia, dos, FECHA } from './fechas.js';
 import { BASE_CSS, DETECTAR_MARCO, FLECHA, ICONO_BUSCAR, ICONO_CHAT, ICONO_IMAGEN, ICONO_AUDIO } from './estilos.js';
 import { conNombres } from './nombres.js';
 import { recurso } from './recursos.js';
+import { ID_MEDIO } from './agente.js';
 
 export const POR_PAGINA = 300;
-const FECHA = /^\d{4}-\d{2}-\d{2}$/;
-const ID_MEDIO = /^[A-Za-z0-9_-]{1,100}$/;
 
 const CSS = recurso('conversacion.css');
 
@@ -28,7 +27,6 @@ const JS_BARRA = recurso('conversacion-barra.js');
 
 const ICONO_CALENDARIO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>';
 
-const dos = (n) => String(n).padStart(2, '0');
 const hora = (iso) => { const d = new Date(iso); return `${dos(d.getHours())}:${dos(d.getMinutes())}`; };
 const diaClave = (iso) => { const d = new Date(iso); return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`; };
 const tono = (nombre) => [...String(nombre ?? '')].reduce((s, c) => s + c.charCodeAt(0), 0) % 5;
