@@ -103,6 +103,6 @@ El panel muestra el avance en la columna izquierda mientras llega el historial: 
 ## Desarrollo
 
 - `npm test`: pruebas con `node:test`, sin dependencias. GitHub Actions las corre en cada push.
-- `npm run e2e` y `npm run e2e:conversacion`: pruebas en un navegador; necesitan `playwright-cli` instalado.
+- `npm run e2e` y `npm run e2e:conversacion`: pruebas en un navegador; necesitan Google Chrome instalado.
 - Los cambios van con su prueba. En pruebas y documentos se usan solo nombres y números inventados:
   nunca datos de chats reales (`tests/privacidad.test.js` rechaza identificadores y claves).
