@@ -43,8 +43,11 @@ const almacen = { resumenChats: async () => (vacio ? [] : chats), formas: async 
 // Estado de la sincronización que ve el panel; la prueba lo cambia para revisar cada caso.
 const vistaUso = { mes: { llamadas: 412, costo: 1.2345, porTipo: { transcripcion: { llamadas: 380, costo: 0.8 }, resumen: { llamadas: 20, costo: 0.3 }, imagen: { llamadas: 12, costo: 0.1345 } } }, hoy: { llamadas: 30, costo: 0.12 } };
 let vistaSync = { estado: 'sincronizando', progreso: 64, faltanMin: 3, guardados: 12340, recibidos: 15000, hace: 4, error: null };
+const marcados = new Set();
 const panel = crearPanel({
   almacen,
+  marcas: { leer: async () => marcados, marcar: async (chat, si) => (si ? marcados.add(chat) : marcados.delete(chat)) },
+  preguntar: async ({ pregunta, historial }) => ({ respuesta: `Respuesta ${historial.length + 1} a: ${pregunta}. Quedó en 500 pesos.`, fuentes: [{ nombre: 'Ana Beltrán', fecha: '2026-11-09 09:02', url: '/conversacion?chat=demo' }] }),
   evolution: { listarChats: async () => contactos },
   sincronizacion: { leer: async () => vistaSync },
   uso: { resumen: async () => vistaUso },
@@ -200,6 +203,21 @@ if (vacio) {
   informe.sincronizacionOcultaSinDatos = await js("document.querySelector('#sync').hidden");
   await ir(chatPersona, { ...cel, oscuro: false, ancho: 320, alto: 640 });
   informe.chatSinDesborde320 = await js(sinDesborde);
+  await js("document.querySelector('[data-incluir]').click()"); await dormir(400);
+  informe.marcaGuardada = marcados.size === 1;
+  await foto('13-movil-marca');
+  informe.nombreLegibleConMarca = await js("document.querySelector('.det-barra h1').getBoundingClientRect().width > 150");
+  await ir('preguntar', { ...cel, oscuro: false, ancho: 320, alto: 640 });
+  const preguntarUna = async (texto) => { await js(`document.querySelector('#pregunta').value = ${JSON.stringify(texto)}; document.querySelector('#form-preguntar button').click()`); await dormir(500); };
+  await preguntarUna('¿en cuánto quedó la cotización?');
+  await preguntarUna('¿y para cuándo?');
+  informe.repregunta = await js("document.querySelectorAll('#charla > li').length === 4 && document.querySelector('#charla > li:last-child p').textContent.startsWith('Respuesta 2') && document.querySelector('#charla a').getAttribute('href').startsWith('/conversacion?')");
+  informe.preguntarSinDesborde320 = await js(sinDesborde);
+  informe.preguntarLlenaLaPantalla = await js("Math.abs(document.querySelector('#form-preguntar').getBoundingClientRect().bottom - innerHeight) < 2");
+  await foto('14-movil-preguntar');
+  await ir('preguntar', { ancho: 1280, alto: 800, movil: false, oscuro: true });
+  await preguntarUna('¿en cuánto quedó la cotización?');
+  await foto('15-escritorio-preguntar');
 }
 
 chrome.kill(); srv.close();
@@ -210,7 +228,9 @@ const esperado = vacio
       sugiereUltimoDia: true, fechasDentroDeLaFicha: true, rangoTrasSugerencia: true, botonDuranteCarga: true, enlaceReporte: '/reportes/demo', avisaResumenExistente: true, reutilizadoNoPidioRegenerar: true, resumenExistenteSeAbre: true, volverAGenerarPideRegenerar: true, sinAvisoTrasRegenerar: true,
       sinSugerenciaSiHayHoy: true, cambioSinRecargar: true, cambioActualizaDetalle: true, cambioFuncionaGenerar: true, atrasVuelve: true, dosPanelesEnEscritorio: true, chatActivoMarcado: true,
       sinScrollDePaginaEnEscritorio: true, resumenSeAbreALaDerecha: true, listaSigueVisible: true,
-      sincronizacionAvanza: true, sincronizacionFalla: true, sincronizacionFallaSinDesborde320: true, sincronizacionOcultaSinDatos: true, usoVisible: true, usoPlegable: true, usoSinDesborde320: true };
+      sincronizacionAvanza: true, sincronizacionFalla: true, sincronizacionFallaSinDesborde320: true, sincronizacionOcultaSinDatos: true, usoVisible: true, usoPlegable: true, usoSinDesborde320: true,
+      marcaGuardada: true, repregunta: true, preguntarSinDesborde320: true,
+      nombreLegibleConMarca: true, preguntarLlenaLaPantalla: true };
 const fallos = Object.entries(esperado).filter(([k, v]) => informe[k] !== v);
 console.log(JSON.stringify(informe, null, 1));
 if (fallos.length) {

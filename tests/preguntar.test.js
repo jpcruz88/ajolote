@@ -1,0 +1,85 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, mkdir, rm, writeFile, readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Almacen } from '../src/almacen.js';
+import { TodosLosChats } from '../src/vigilados.js';
+import { crearMarcas, crearPreguntar, crearTranscriptorDeMarcados } from '../src/preguntar.js';
+import { crearPanel } from '../src/panel.js';
+
+const MARCADO = '55000001@s.whatsapp.net';
+const AJENO = '55000002@s.whatsapp.net';
+const msg = (chat, id, texto, extra = {}) => ({ id, chat, fecha: `2026-11-09T15:0${id.slice(-1)}:00.000Z`, propio: false, nombre: 'Ana', tipo: 'texto', texto, ...extra });
+
+async function montar() {
+  const dir = await mkdtemp(join(tmpdir(), 'preguntar-'));
+  const almacen = new Almacen({ dir, vigilados: new TodosLosChats() });
+  for (const m of [msg(MARCADO, 'a1', 'hola'), msg(MARCADO, 'a2', 'La cotización quedó en 500 pesos'), msg(AJENO, 'b3', 'cotización secreta')]) await almacen.guardar(m);
+  const marcas = crearMarcas({ archivo: join(dir, 'preguntar.json') });
+  return { dir, almacen, marcas };
+}
+// IA de mentira: responde en orden lo que se le programe y guarda lo que recibió.
+function iaFalsa(...respuestas) {
+  const prompts = [];
+  return { prompts, generar: async ({ prompt }) => { prompts.push(prompt); return { texto: JSON.stringify(respuestas.shift()), proveedor: 'gemini', saltados: [] }; } };
+}
+const conCarpeta = async (fn) => { const m = await montar(); try { await fn(m); } finally { await rm(m.dir, { recursive: true, force: true }); } };
+
+test('sin chats marcados no se consulta a la IA', () => conCarpeta(async ({ dir, almacen, marcas }) => {
+  const ia = iaFalsa();
+  const r = await crearPreguntar({ almacen, marcas, ia, dirReportes: join(dir, 'reportes') })({ pregunta: '¿cuánto?' });
+  assert.match(r.respuesta, /Marca al menos un chat/);
+  assert.equal(ia.prompts.length, 0);
+}));
+
+test('si los resúmenes no bastan busca en los mensajes, solo de los chats marcados, y cita el mensaje', () => conCarpeta(async ({ dir, almacen, marcas }) => {
+  await marcas.marcar(MARCADO, true);
+  await mkdir(join(dir, 'reportes'));
+  await writeFile(join(dir, 'reportes', 'r1.json'), JSON.stringify({ chat: AJENO, desde: '2026-11-09', hasta: '2026-11-09', resumen: { panorama: 'resumen ajeno', tareas: [], temas: [], personal: [] } }));
+  const ia = iaFalsa({ suficiente: false, buscar: ['cotizacion'] }, { respuesta: 'Quedó en 500 pesos.', fuentes: ['m2', 'm99'] });
+  const r = await crearPreguntar({ almacen, marcas, ia, dirReportes: join(dir, 'reportes'), nombrePara: async () => 'Ana' })({ pregunta: '¿en cuánto quedó?', historial: [{ pregunta: 'hola', respuesta: 'dime' }] });
+  assert.equal(r.respuesta, 'Quedó en 500 pesos.');
+  assert.ok(ia.prompts[1].includes('La cotización quedó en 500 pesos'));
+  assert.ok(!ia.prompts.join('').includes('secreta') && !ia.prompts.join('').includes('resumen ajeno'));
+  assert.ok(ia.prompts[0].includes('hola') && ia.prompts[0].includes('dime'), 'lleva la conversación previa');
+  assert.equal(r.fuentes.length, 1, 'una cita inventada se descarta');
+  assert.equal(r.fuentes[0].nombre, 'Ana');
+  assert.match(r.fuentes[0].url, /^\/conversacion\?chat=55000001%40s\.whatsapp\.net&desde=2026-11-09&hasta=2026-11-09&msg=a2$/);
+}));
+
+test('si los resúmenes bastan no busca, y si no hay coincidencias lo dice', () => conCarpeta(async ({ dir, almacen, marcas }) => {
+  await marcas.marcar(MARCADO, true);
+  await mkdir(join(dir, 'reportes'));
+  await writeFile(join(dir, 'reportes', 'r1.json'), JSON.stringify({ chat: MARCADO, nombre: 'Ana', desde: '2026-11-09', hasta: '2026-11-09', resumen: { panorama: 'Se cotizó.', tareas: [{ tarea: 'Mandar factura', mensajeId: 'a2', cuando: '[2026-11-09 09:02]' }], temas: [], personal: [] } }));
+  const ia = iaFalsa({ suficiente: true, respuesta: 'Mandar la factura.', fuentes: ['m1'] });
+  const preguntar = crearPreguntar({ almacen, marcas, ia, dirReportes: join(dir, 'reportes') });
+  const r = await preguntar({ pregunta: '¿qué debo?' });
+  assert.equal(ia.prompts.length, 1);
+  assert.match(r.fuentes[0].url, /msg=a2$/);
+  const sin = iaFalsa({ suficiente: false, buscar: ['unicornio'] });
+  assert.match((await crearPreguntar({ almacen, marcas, ia: sin, dirReportes: join(dir, 'reportes') })({ pregunta: 'x' })).respuesta, /No lo encontré/);
+}));
+
+test('marcar un chat transcribe en este equipo sus audios guardados, sin Gemini', () => conCarpeta(async ({ dir, almacen, marcas }) => {
+  await marcas.marcar(MARCADO, true);
+  const ruta = await almacen.guardarMedio({ chat: MARCADO, mediaId: 'AUD4', mimetype: 'audio/ogg', buffer: Buffer.from('x') });
+  await almacen.guardar(msg(MARCADO, 'a4', '', { tipo: 'audio', mediaId: 'AUD4', mimetype: 'audio/ogg' }));
+  let veces = 0;
+  const ponerAlDia = crearTranscriptorDeMarcados({ almacen, marcas, transcribirLocal: async () => { veces += 1; return 'te debo cien'; } });
+  await Promise.all([ponerAlDia(), ponerAlDia()]);
+  await ponerAlDia();
+  assert.equal(veces, 1);
+  assert.equal(await readFile(`${ruta}.txt`, 'utf8'), 'te debo cien');
+}));
+
+test('el panel marca chats y recibe preguntas', async () => {
+  const marcados = new Set();
+  let puestas = 0;
+  const panel = crearPanel({ almacen: {}, marcas: { marcar: async (c, si) => (si ? marcados.add(c) : marcados.delete(c)) }, preguntar: async ({ pregunta }) => ({ respuesta: pregunta, fuentes: [] }), alMarcar: () => { puestas += 1; } });
+  assert.equal((await panel({ metodo: 'POST', ruta: '/preguntar/marca', cuerpo: { chat: MARCADO, incluir: true } })).estado, 200);
+  assert.ok(marcados.has(MARCADO) && puestas === 1);
+  assert.equal((await panel({ metodo: 'POST', ruta: '/preguntar/marca', cuerpo: {} })).estado, 400);
+  assert.equal((await panel({ metodo: 'POST', ruta: '/preguntar', cuerpo: { pregunta: '  ' } })).estado, 400);
+  assert.equal((await panel({ metodo: 'POST', ruta: '/preguntar', cuerpo: { pregunta: 'hola' } })).cuerpo.respuesta, 'hola');
+});

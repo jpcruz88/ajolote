@@ -1,6 +1,6 @@
 // Rutas del panel web: la lista de chats guardados, la página de cada chat y el pedido de resúmenes.
 // Se alcanza por el tunel de Cloudflare protegido con Access; no usa apikey. Las páginas viven en panel-pagina.js.
-import { pagina, paginaChat, paginaVideo } from './panel-pagina.js';
+import { pagina, paginaChat, paginaVideo, paginaPreguntar } from './panel-pagina.js';
 import { urlValida } from './video.js';
 import { inicioDelDia, finDelDia, diaLocal, FECHA } from './fechas.js';
 import { escaparHtml } from './reporte.js';
@@ -15,7 +15,7 @@ const es429 = (e) => /\b429\b/.test(String(e?.message));
 // Respaldo cuando Evolution no nombra el chat: el nombre con que escribe la otra persona (ver almacen.resumenChats).
 const nombreEnMensajes = (c) => (esNombre(c?.nombreEnMensajes) ? c.nombreEnMensajes : undefined);
 
-export function crearPanel({ almacen, evolution, nombres, generar, video, sincronizacion, estadoGemini, uso, ia, ordenIA, ahora = () => new Date() }) {
+export function crearPanel({ almacen, evolution, nombres, generar, video, sincronizacion, estadoGemini, uso, ia, ordenIA, preguntar, marcas, alMarcar = () => {}, ahora = () => new Date() }) {
   let videoEnCurso = false;
   // jid -> nombre, de los contactos y grupos de Evolution y del mapa de nombres. Si Evolution no responde, ok=false.
   async function leerNombres() {
@@ -91,7 +91,7 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, sincro
     const { mapa } = await leerNombres();
     const hoy = diaLocal(ahora().toISOString()) === diaLocal(c.ultimo);
     const chats = await listaDeChats(mapa);
-    return { estado: 200, html: paginaChat({ jid: c.chat, nombre: await nombreDe(c, mapa), esGrupo: c.esGrupo, total: c.total, primero: c.primero, ultimo: c.ultimo, hoy }, pkg.version, ahora(), chats, Boolean(video), avisos()) };
+    return { estado: 200, html: paginaChat({ incluido: marcas ? (await marcas.leer()).has(c.chat) : undefined, jid: c.chat, nombre: await nombreDe(c, mapa), esGrupo: c.esGrupo, total: c.total, primero: c.primero, ultimo: c.ultimo, hoy }, pkg.version, ahora(), chats, Boolean(video), avisos()) };
   }
 
   async function verVideo() {
@@ -143,7 +143,36 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, sincro
     return verIA();
   }
 
+  async function verPreguntar() {
+    const { mapa } = await leerNombres();
+    const marcados = await marcas.leer();
+    return { estado: 200, html: paginaPreguntar(await listaDeChats(mapa), marcados.size, pkg.version, ahora()) };
+  }
+
+  async function responder({ cuerpo }) {
+    const pregunta = typeof cuerpo?.pregunta === 'string' ? cuerpo.pregunta.trim().slice(0, 1000) : '';
+    if (!pregunta) return { estado: 400, cuerpo: { error: 'Escribe una pregunta' } };
+    const historial = (Array.isArray(cuerpo.historial) ? cuerpo.historial : []).slice(-6)
+      .map((h) => ({ pregunta: String(h?.pregunta ?? '').slice(0, 1000), respuesta: String(h?.respuesta ?? '').slice(0, 3000) }));
+    try {
+      return { estado: 200, cuerpo: await preguntar({ pregunta, historial }) };
+    } catch (e) {
+      if (e.sinProveedor) return { estado: 502, cuerpo: { error: e.message } };
+      if (es429(e)) return { estado: 502, cuerpo: { error: AVISO_GEMINI } };
+      throw e;
+    }
+  }
+
+  async function marcarChat({ cuerpo }) {
+    if (typeof cuerpo?.chat !== 'string' || !cuerpo.chat || typeof cuerpo.incluir !== 'boolean') return { estado: 400, cuerpo: { error: 'chat e incluir requeridos' } };
+    await marcas.marcar(cuerpo.chat, cuerpo.incluir);
+    if (cuerpo.incluir) alMarcar();
+    return { estado: 200, cuerpo: { incluido: cuerpo.incluir } };
+  }
+
   const rutas = {
+    ...(preguntar ? { 'GET /preguntar': verPreguntar, 'POST /preguntar': responder } : {}),
+    ...(marcas ? { 'POST /preguntar/marca': marcarChat } : {}),
     'GET /ia': verIA,
     'POST /ia': ordenarIA,
     'GET /': verInicio,

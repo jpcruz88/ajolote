@@ -92,6 +92,7 @@ ${chats.map((c) => fila(c, ahora, c.jid === activo)).join('\n')}
 <button type="button" class="boton secundario" id="mas" hidden>Mostrar más</button></div>`;
   return `<aside class="lateral" aria-label="Chats">
 <div class="lat-cab"><span class="logo">${svg(GLOBO)}</span><p class="marca"><a href="/">Ajolote</a></p></div>
+<p class="lat-preguntar"><a class="boton secundario" href="/preguntar"${activo === 'preguntar' ? ' aria-current="page"' : ''}>Preguntar</a></p>
 <div class="aviso-global"><p id="aviso" class="msg error" role="alert"${aviso ? '' : ' hidden'}>${escaparHtml(aviso)}</p></div>
 <div id="sync" class="sync" role="status" aria-live="polite" hidden><p class="sync-titulo" id="sync-titulo"></p><progress id="sync-barra" max="100" hidden></progress><p class="suave" id="sync-detalle"></p></div>
 <script>${JS_SYNC}</script>
@@ -106,6 +107,25 @@ ${pie(version)}
 }
 
 const JS_VIDEO = recurso('panel-video.js');
+const JS_PREGUNTAR = recurso('panel-preguntar.js');
+
+export function paginaPreguntar(chats, marcados, version, ahora = new Date()) {
+  const alcance = marcados === 0 ? 'Todavía no marcas ningún chat: abre uno y activa «Incluir en Preguntar».' : `Busca en ${marcados === 1 ? 'el chat que marcaste' : `los ${marcados} chats que marcaste`}: primero en sus resúmenes y luego en los mensajes.`;
+  const cuerpo = `<div class="app con-chat">
+${lateral(chats, version, '', ahora, 'preguntar')}
+<main class="detalle">
+<header class="det-barra"><a class="volver solo-movil" href="/" aria-label="Todos los chats">${ICONO_ATRAS}</a>
+<div class="det-cab"><h1>Preguntar</h1><p class="suave">${alcance}</p></div></header>
+<ol id="charla" aria-live="polite"></ol>
+<form id="form-preguntar" aria-label="Hacer una pregunta">
+<label class="solo-lectores" for="pregunta">Tu pregunta</label>
+<input type="text" id="pregunta" autocomplete="off" enterkeyhint="send" maxlength="1000" placeholder="¿En cuánto quedó la cotización?" required>
+<button type="submit" class="boton primario">Preguntar</button>
+</form>
+</main>
+</div>`;
+  return documento('Preguntar', cuerpo, `<script>${JS_LISTA}</script>\n<script>${JS_PREGUNTAR}</script>`);
+}
 
 export function paginaVideo(chats, version, ahora = new Date()) {
   const cuerpo = `<div class="app con-chat">
@@ -146,7 +166,7 @@ ${lateral(chats, version, aviso, ahora, c.jid, conVideo)}
 <main class="detalle">
 <header class="det-barra"><a class="volver solo-movil" href="/" aria-label="Todos los chats">${ICONO_ATRAS}</a>
 ${avatar(c)}
-<div class="det-cab"><h1>${nombre}</h1><p class="suave">${meta}</p></div></header>
+<div class="det-cab"><h1>${nombre}</h1><p class="suave">${meta}</p></div>${c.incluido === undefined ? '' : `<label class="incluir"><input type="checkbox" data-incluir="${escaparHtml(c.jid)}"${c.incluido ? ' checked' : ''}> Incluir en Preguntar</label>`}</header>
 <form id="form-resumen" data-chat="${escaparHtml(c.jid)}" data-nombre="${nombre}" novalidate aria-label="Pedir un resumen">
 <div class="barra-form">
 <fieldset><legend>Periodo</legend>

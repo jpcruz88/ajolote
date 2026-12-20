@@ -206,3 +206,10 @@ window.iniciarChat = () => {
   form.addEventListener('submit', (e) => { e.preventDefault(); generar(false); });
 };
 if (document.getElementById('form-resumen')) window.iniciarChat();
+// Marcar o desmarcar el chat abierto para «Preguntar». Delegado: sigue valiendo al cambiar de chat sin recargar.
+document.addEventListener('change', async (e) => {
+  const caja = e.target.closest && e.target.closest('[data-incluir]');
+  if (!caja) return;
+  const r = await fetch('/preguntar/marca', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat: caja.dataset.incluir, incluir: caja.checked }) }).catch(() => null);
+  if (!r || !r.ok) caja.checked = !caja.checked;
+});

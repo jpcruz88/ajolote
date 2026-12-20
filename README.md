@@ -27,6 +27,7 @@ Corre en tu propio equipo. **Solo lee: nunca responde ni envía nada.**
 - **Escucha y mira por ti:** transcribe audios (en tu equipo con `whisper.cpp`, o con Gemini) y describe imágenes.
 - **Listo para tu asistente de IA:** copia el contexto de un resumen o de una sola tarea, o descárgalo en `.zip` con sus imágenes.
 - **Conversación completa** como en el teléfono, con buscador, filtros de imágenes y audios.
+- **Pregúntale a tus chats:** marca los que quieras y pregunta; busca en sus resúmenes y mensajes, y cita de dónde sacó la respuesta.
 - **No gasta dos veces:** un resumen ya hecho se reutiliza, y el panel muestra cuánto llevas gastado en Gemini.
 
 <table>
@@ -79,6 +80,7 @@ Antes de usarlo hay que crear la instancia, escanear el código QR y configurar 
 Ajolote guarda **todos** tus chats en tu disco, así que trátalo como tratarías tu teléfono.
 
 - A la IA solo llega el chat y el periodo cuyo resumen pides. Si configuras DeepSeek u OpenRouter, ese texto puede ir a ellos.
+- Al usar «Preguntar» también le llegan resúmenes y fragmentos de los chats que marcaste, y solo de esos.
 - El servidor escucha solo en `127.0.0.1`. Si lo publicas, hazlo detrás de un control de acceso ([guía con Cloudflare Access](docs/cloudflare.md)): el panel no tiene contraseña propia.
 - Los datos quedan en `DATOS_DIR`, fuera de git.
 - Usa una API no oficial de WhatsApp (Evolution API). WhatsApp puede restringir cuentas que la usan: úsalo bajo tu responsabilidad.

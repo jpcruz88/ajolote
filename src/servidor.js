@@ -14,6 +14,7 @@ import { crearPanel } from './panel.js';
 import { crearClienteEvolution } from './evolution.js';
 import { conCache } from './cache.js';
 import { crearIA, crearOrden } from './ia.js';
+import { crearMarcas, crearPreguntar, crearTranscriptorDeMarcados } from './preguntar.js';
 import { crearMemoriaGrupos } from './nombres-grupos.js';
 import pkg from '../package.json' with { type: 'json' };
 import { crearConversacion } from './conversacion.js';
@@ -342,6 +343,9 @@ export async function arrancar(env = process.env) {
   const ordenIA = crearOrden({ archivo: join(dir, 'proveedores.json') });
   const ia = crearIA({ proveedores: cfg.ia, orden: ordenIA.leer, fetchFn: medios.fetchFn });
   medios.ia = ia;
+  const marcas = crearMarcas({ archivo: join(dir, 'preguntar.json') });
+  const ponerAlDia = crearTranscriptorDeMarcados({ almacen, marcas, transcribirLocal });
+  const transcribirMarcados = () => ponerAlDia().catch((e) => console.error('transcripción de chats marcados:', e.message));
   const convertir = ffmpeg ? (origen, destino) => convertirAM4a({ origen, destino, ffmpeg }) : null;
   const nombresWhatsapp = conCache(() => evolution.mapaNombres(), { ttlMs: 5 * 60 * 1000 });
   nombresWhatsapp.precalentar();
@@ -368,6 +372,9 @@ export async function arrancar(env = process.env) {
       uso,
       ia,
       ordenIA,
+      marcas,
+      alMarcar: transcribirMarcados,
+      preguntar: crearPreguntar({ almacen, marcas, ia, dirReportes, nombrePara: async (chat) => await nombrePara(chat) ?? (await nombres().catch(() => new Map())).get(chat) }),
       evolution: { listarChats, estadoConexion: () => evolution.estadoConexion() },
       // Resumen de un video de Instagram: se baja a una carpeta temporal, se resume y se borra.
       video: async (url) => {
@@ -405,6 +412,9 @@ export async function arrancar(env = process.env) {
     console.log(`escuchando en 127.0.0.1:${puerto}`);
     evolution.marcarNoDisponible().catch(() => {});
     listarChats.precalentar();
+    // Los audios nuevos de los chats marcados se transcriben solos.
+    transcribirMarcados();
+    setInterval(transcribirMarcados, 10 * 60 * 1000).unref();
   });
   return servidor;
 }
