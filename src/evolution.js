@@ -1,12 +1,5 @@
 // Cliente mínimo de Evolution API: descarga medios y lista contactos y grupos. Nunca envía mensajes.
-// Los nombres que no empiezan con letra o número (".", emojis, signos) van al final: son ruido, no contactos.
-const empiezaConLetra = (n) => /^[\p{L}\p{N}]/u.test(String(n ?? '').trim());
-const porNombre = (a, b) => {
-  const ga = empiezaConLetra(a.nombre) ? 0 : 1;
-  const gb = empiezaConLetra(b.nombre) ? 0 : 1;
-  if (ga !== gb) return ga - gb;
-  return String(a.nombre ?? '').localeCompare(String(b.nombre ?? ''), 'es');
-};
+import { unirChats } from './chats.js';
 
 export function crearClienteEvolution({ url, apiKey, instancia, fetchFn = fetch, timeoutMs = 30000, timeoutRecuperarMs = 90000, memoriaGrupos }) {
   async function post(ruta, cuerpo) {
@@ -104,35 +97,8 @@ export function crearClienteEvolution({ url, apiKey, instancia, fetchFn = fetch,
         }),
       ]);
       const gruposVigentes = Array.isArray(grupos) ? grupos : null;
-      const porJid = new Map();
-      for (const c of [...chats, ...contactos]) {
-        const jid = c?.remoteJid;
-        if (!jid) continue;
-        const grupo = jid.endsWith('@g.us');
-        if (grupo && gruposVigentes) continue; // con la lista oficial, los grupos salen de ahí
-        if (!grupo && !/@(s\.whatsapp\.net|lid)$/.test(jid)) continue;
-        const nombre = c.pushName ?? null;
-        const previo = porJid.get(jid);
-        if (!previo || (previo.nombre == null && nombre != null)) {
-          porJid.set(jid, grupo ? { jid, nombre, grupo: true } : { jid, nombre });
-        }
-      }
-      for (const g of gruposVigentes ?? []) {
-        if (typeof g?.id === 'string' && g.id.endsWith('@g.us')) {
-          porJid.set(g.id, { jid: g.id, nombre: g.subject ?? null, grupo: true });
-        }
-      }
-      // El nombre oficial recordado vale más que el de la lista de contactos.
-      for (const [jid, nombre] of (await memoriaGrupos?.(gruposVigentes ?? [])) ?? []) porJid.set(jid, { jid, nombre, grupo: true });
-      const clave = (n) => String(n ?? '').trim().toLowerCase();
-      // Una misma persona aparece como número y como @lid: se queda el número.
-      const conNumero = new Set();
-      for (const x of porJid.values()) {
-        if (x.jid.endsWith('@s.whatsapp.net') && x.nombre != null) conNumero.add(clave(x.nombre));
-      }
-      return [...porJid.values()]
-        .filter((x) => !(x.jid.endsWith('@lid') && x.nombre != null && conNumero.has(clave(x.nombre))))
-        .sort(porNombre);
+      const recordados = (await memoriaGrupos?.(gruposVigentes ?? [])) ?? [];
+      return unirChats({ chats, contactos, gruposVigentes, recordados });
     },
   };
 }

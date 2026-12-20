@@ -41,27 +41,11 @@ async function contarFaltantes(mensajes, almacen) {
   return n;
 }
 
-async function generarUnReporte({ chat, nombre, desde, hasta, regenerar, almacen, vigilados, medios, dirReportes, evolution, nombres, recuperar, topeRecuperar = TOPE_RECUPERAR, presupuestoMs = PRESUPUESTO_MS, avanza = () => {} }) {
-  // Primero el rechazo: antes de leer mensajes o mandar nada a Gemini.
-  if (!(await vigilados.esVigilado(chat))) throw new Error('chat no vigilado');
-
-  // Cada resumen cuesta: si ya existe uno de ese chat y periodo se devuelve ese. Solo se genera otro si se pide
-  // explícitamente (regenerar). Los mensajes que llegaron después se cuentan para avisarlo.
-  if (!regenerar) {
-    const previo = await buscarReporte({ dir: dirReportes, chat, desde, hasta });
-    if (previo) {
-      const ahora = (await almacen.leer({ chat, desde, hasta })).length;
-      return { id: previo.id, url: `/reportes/${previo.id}`, reutilizado: true, creado: previo.creado, nuevos: Math.max(0, ahora - previo.mensajes) };
-    }
-  }
-
+// Deja en cada audio o imagen su texto (`textoMedia`), bajando el archivo una vez si falta.
+async function transcribirMedios({ mensajes, almacen, evolution, medios, avanza }) {
   const { apiKey, model, fetchFn, transcribirLocal } = medios;
-  const mensajes = await almacen.leer({ chat, desde, hasta });
-
-  if (recuperar) await cargarDelHistorial({ chat, mensajes, almacen, recuperar, tope: topeRecuperar, presupuestoMs, avanza });
-
   const procesarMensaje = async (m) => {
-    if (m.tipo !== 'audio' && m.tipo !== 'imagen') return;
+    if (!esMedio(m)) return;
     // Historial de WhatsApp: solo se transcribe si ya se recuperó el archivo.
     if (m.sinMedio && !(await almacen.localizarMedio({ mediaId: m.mediaId, mimetype: m.mimetype }))) return;
     try {
@@ -95,6 +79,28 @@ async function generarUnReporte({ chat, nombre, desde, hasta, regenerar, almacen
       if (esMedio(m)) avanza('transcribiendo', { hecho: ++hechos, total: totalMedios });
     }
   }));
+}
+
+async function generarUnReporte({ chat, nombre, desde, hasta, regenerar, almacen, vigilados, medios, dirReportes, evolution, nombres, recuperar, topeRecuperar = TOPE_RECUPERAR, presupuestoMs = PRESUPUESTO_MS, avanza = () => {} }) {
+  // Primero el rechazo: antes de leer mensajes o mandar nada a Gemini.
+  if (!(await vigilados.esVigilado(chat))) throw new Error('chat no vigilado');
+
+  // Cada resumen cuesta: si ya existe uno de ese chat y periodo se devuelve ese. Solo se genera otro si se pide
+  // explícitamente (regenerar). Los mensajes que llegaron después se cuentan para avisarlo.
+  if (!regenerar) {
+    const previo = await buscarReporte({ dir: dirReportes, chat, desde, hasta });
+    if (previo) {
+      const ahora = (await almacen.leer({ chat, desde, hasta })).length;
+      return { id: previo.id, url: `/reportes/${previo.id}`, reutilizado: true, creado: previo.creado, nuevos: Math.max(0, ahora - previo.mensajes) };
+    }
+  }
+
+  const { apiKey, model, fetchFn } = medios;
+  const mensajes = await almacen.leer({ chat, desde, hasta });
+
+  if (recuperar) await cargarDelHistorial({ chat, mensajes, almacen, recuperar, tope: topeRecuperar, presupuestoMs, avanza });
+
+  await transcribirMedios({ mensajes, almacen, evolution, medios, avanza });
   const faltantes = recuperar ? await contarFaltantes(mensajes, almacen) : 0;
   const aviso = faltantes > 0
     ? `${faltantes} ${faltantes === 1 ? 'audio o imagen del historial no se incluye' : 'audios o imágenes del historial no se incluyen'} en el resumen. Al resumir se cargan solos hasta ${topeRecuperar}, los más recientes; para el resto ábrelos en la conversación y pulsa «Cargar».`

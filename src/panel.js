@@ -66,73 +66,83 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, sincro
   // Los avisos que se ven en todas las pantallas: el de WhatsApp y, si aplica, el de Gemini.
   const avisos = (...extra) => [...extra, estadoGemini?.sinSaldo() ? AVISO_GEMINI : ''].filter(Boolean).join(' ');
 
+  async function verInicio() {
+    const { mapa, ok } = await leerNombres();
+    const chats = await listaDeChats(mapa);
+    // Evolution puede estar arriba con la sesión cerrada: la lista sale de su base y no avisa. Si el estado no se lee, no se avisa.
+    const cerrada = (await evolution.estadoConexion?.().catch(() => 'open')) === 'close';
+    return { estado: 200, html: pagina(chats, pkg.version, avisos(cerrada ? AVISO_SESION_CERRADA : ok ? '' : AVISO_DESCONECTADO), ahora(), Boolean(video)) };
+  }
+
+  async function verSincronizacion() {
+    const vacia = { estado: 'sin-datos', progreso: null, faltanMin: null, guardados: 0, recibidos: 0, hace: 0, error: null };
+    return { estado: 200, cuerpo: sincronizacion ? await sincronizacion.leer() : vacia };
+  }
+
+  async function verUso() {
+    const vacio = { mes: { llamadas: 0, costo: 0, porTipo: {} }, hoy: { llamadas: 0, costo: 0 } };
+    return { estado: 200, cuerpo: uso ? await uso.resumen().catch(() => vacio) : vacio };
+  }
+
+  async function verChat({ consulta }) {
+    const jid = new URLSearchParams(consulta).get('chat');
+    const c = jid ? await encontrar(jid) : null;
+    if (!c) return noEncontrado();
+    const { mapa } = await leerNombres();
+    const hoy = diaLocal(ahora().toISOString()) === diaLocal(c.ultimo);
+    const chats = await listaDeChats(mapa);
+    return { estado: 200, html: paginaChat({ jid: c.chat, nombre: await nombreDe(c, mapa), esGrupo: c.esGrupo, total: c.total, primero: c.primero, ultimo: c.ultimo, hoy }, pkg.version, ahora(), chats, Boolean(video), avisos()) };
+  }
+
+  async function verVideo() {
+    const { mapa } = await leerNombres();
+    return { estado: 200, html: paginaVideo(await listaDeChats(mapa), pkg.version, ahora()) };
+  }
+
+  async function resumirEnlace({ cuerpo }) {
+    const url = cuerpo?.url;
+    if (typeof url !== 'string' || !urlValida(url)) return { estado: 400, cuerpo: { error: 'Pega un enlace de Instagram que empiece con https://www.instagram.com/' } };
+    if (videoEnCurso) return { estado: 429, cuerpo: { error: 'Ya hay un video en proceso. Espera a que termine.' } };
+    videoEnCurso = true;
+    try {
+      return { estado: 200, cuerpo: { resumen: await video(url) } };
+    } catch (e) {
+      return { estado: 502, cuerpo: { error: es429(e) ? AVISO_GEMINI : e.message } };
+    } finally {
+      videoEnCurso = false;
+    }
+  }
+
+  async function pedirResumen({ cuerpo }) {
+    const { chat, desde, hasta } = cuerpo ?? {};
+    if (typeof chat !== 'string' || !chat) return { estado: 400, cuerpo: { error: 'chat requerido' } };
+    if (!FECHA.test(String(desde)) || !FECHA.test(String(hasta))) {
+      return { estado: 400, cuerpo: { error: 'fechas AAAA-MM-DD requeridas' } };
+    }
+    // El nombre sale de la lista en memoria; si Evolution no responde, el reporte sigue sin nombre.
+    const { mapa } = await leerNombres();
+    const nombre = (await almacen.formas(chat)).map((f) => mapa.get(f)).find(Boolean) ?? nombreEnMensajes(await encontrar(chat));
+    try {
+      // Solo un true explícito vuelve a generar (y a gastar); si ya hay un resumen de ese periodo se devuelve ese.
+      const r = await generar({ chat, nombre, desde: inicioDelDia(desde), hasta: finDelDia(hasta), regenerar: cuerpo?.regenerar === true });
+      return { estado: 200, cuerpo: r.reutilizado ? { url: r.url, reutilizado: true, creado: r.creado, nuevos: r.nuevos } : { url: r.url } };
+    } catch (e) {
+      if (es429(e)) return { estado: 502, cuerpo: { error: AVISO_GEMINI } };
+      throw e;
+    }
+  }
+
+  const rutas = {
+    'GET /': verInicio,
+    'GET /sincronizacion': verSincronizacion,
+    'GET /uso': verUso,
+    'GET /chat': verChat,
+    ...(video ? { 'GET /video': verVideo, 'POST /video/resumen': resumirEnlace } : {}),
+    'POST /resumen': pedirResumen,
+  };
+
   return async function manejar({ metodo, ruta, consulta = '', cuerpo }) {
-    if (metodo === 'GET' && ruta === '/') {
-      const { mapa, ok } = await leerNombres();
-      const chats = await listaDeChats(mapa);
-      // Evolution puede estar arriba con la sesión cerrada: la lista sale de su base y no avisa. Si el estado no se lee, no se avisa.
-      const cerrada = (await evolution.estadoConexion?.().catch(() => 'open')) === 'close';
-      return { estado: 200, html: pagina(chats, pkg.version, avisos(cerrada ? AVISO_SESION_CERRADA : ok ? '' : AVISO_DESCONECTADO), ahora(), Boolean(video)) };
-    }
-
-    if (metodo === 'GET' && ruta === '/sincronizacion') {
-      const vacia = { estado: 'sin-datos', progreso: null, faltanMin: null, guardados: 0, recibidos: 0, hace: 0, error: null };
-      return { estado: 200, cuerpo: sincronizacion ? await sincronizacion.leer() : vacia };
-    }
-
-    if (metodo === 'GET' && ruta === '/uso') {
-      const vacio = { mes: { llamadas: 0, costo: 0, porTipo: {} }, hoy: { llamadas: 0, costo: 0 } };
-      return { estado: 200, cuerpo: uso ? await uso.resumen().catch(() => vacio) : vacio };
-    }
-
-    if (metodo === 'GET' && ruta === '/chat') {
-      const jid = new URLSearchParams(consulta).get('chat');
-      const c = jid ? await encontrar(jid) : null;
-      if (!c) return noEncontrado();
-      const { mapa } = await leerNombres();
-      const hoy = diaLocal(ahora().toISOString()) === diaLocal(c.ultimo);
-      const chats = await listaDeChats(mapa);
-      return { estado: 200, html: paginaChat({ jid: c.chat, nombre: await nombreDe(c, mapa), esGrupo: c.esGrupo, total: c.total, primero: c.primero, ultimo: c.ultimo, hoy }, pkg.version, ahora(), chats, Boolean(video), avisos()) };
-    }
-
-    if (video && metodo === 'GET' && ruta === '/video') {
-      const { mapa } = await leerNombres();
-      return { estado: 200, html: paginaVideo(await listaDeChats(mapa), pkg.version, ahora()) };
-    }
-
-    if (video && metodo === 'POST' && ruta === '/video/resumen') {
-      const url = cuerpo?.url;
-      if (typeof url !== 'string' || !urlValida(url)) return { estado: 400, cuerpo: { error: 'Pega un enlace de Instagram que empiece con https://www.instagram.com/' } };
-      if (videoEnCurso) return { estado: 429, cuerpo: { error: 'Ya hay un video en proceso. Espera a que termine.' } };
-      videoEnCurso = true;
-      try {
-        return { estado: 200, cuerpo: { resumen: await video(url) } };
-      } catch (e) {
-        return { estado: 502, cuerpo: { error: es429(e) ? AVISO_GEMINI : e.message } };
-      } finally {
-        videoEnCurso = false;
-      }
-    }
-
-    if (metodo === 'POST' && ruta === '/resumen') {
-      const { chat, desde, hasta } = cuerpo ?? {};
-      if (typeof chat !== 'string' || !chat) return { estado: 400, cuerpo: { error: 'chat requerido' } };
-      if (!FECHA.test(String(desde)) || !FECHA.test(String(hasta))) {
-        return { estado: 400, cuerpo: { error: 'fechas AAAA-MM-DD requeridas' } };
-      }
-      // El nombre sale de la lista en memoria; si Evolution no responde, el reporte sigue sin nombre.
-      const { mapa } = await leerNombres();
-      const nombre = (await almacen.formas(chat)).map((f) => mapa.get(f)).find(Boolean) ?? nombreEnMensajes(await encontrar(chat));
-      try {
-        // Solo un true explícito vuelve a generar (y a gastar); si ya hay un resumen de ese periodo se devuelve ese.
-        const r = await generar({ chat, nombre, desde: inicioDelDia(desde), hasta: finDelDia(hasta), regenerar: cuerpo?.regenerar === true });
-        return { estado: 200, cuerpo: r.reutilizado ? { url: r.url, reutilizado: true, creado: r.creado, nuevos: r.nuevos } : { url: r.url } };
-      } catch (e) {
-        if (es429(e)) return { estado: 502, cuerpo: { error: AVISO_GEMINI } };
-        throw e;
-      }
-    }
-
-    return { estado: 404, cuerpo: { error: 'no encontrado' } };
+    const atender = rutas[`${metodo} ${ruta}`];
+    return atender ? atender({ consulta, cuerpo }) : { estado: 404, cuerpo: { error: 'no encontrado' } };
   };
 }

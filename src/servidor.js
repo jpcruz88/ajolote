@@ -307,6 +307,18 @@ export function crearServidorHttp({ manejar, maxCuerpo = MAX_CUERPO }) {
   });
 }
 
+// Audios: whisper.cpp en este equipo si está configurado y completo; si no, undefined y los hace Gemini.
+function prepararWhisper(config, ffmpeg) {
+  if (!config) return undefined;
+  const whisper = buscarWhisper();
+  if (whisper && ffmpeg && existsSync(config.modelo)) {
+    console.log('Transcripción de audios: local con whisper.cpp (Gemini de respaldo)');
+    return crearWhisperLocal({ ...config, whisper, ffmpeg });
+  }
+  console.error('WHISPER_MODEL está definido pero falta', !whisper ? 'whisper-cli' : !ffmpeg ? 'ffmpeg' : 'el archivo del modelo', '; los audios se transcriben con Gemini');
+  return undefined;
+}
+
 // Arranque real: lee configuración del entorno y escucha en el puerto indicado.
 export async function arrancar(env = process.env) {
   const cfg = leerConfig(env);
@@ -324,17 +336,7 @@ export async function arrancar(env = process.env) {
   // renueva por detrás, para que el panel abra al instante.
   const listarChats = conCache(() => evolution.listarChats(), { ttlMs: 5 * 60 * 1000 });
   const ffmpeg = buscarFfmpeg();
-  // Audios: whisper.cpp en este equipo si está configurado y completo; si no, Gemini.
-  let transcribirLocal;
-  if (cfg.whisper) {
-    const whisper = buscarWhisper();
-    if (whisper && ffmpeg && existsSync(cfg.whisper.modelo)) {
-      transcribirLocal = crearWhisperLocal({ ...cfg.whisper, whisper, ffmpeg });
-      console.log('Transcripción de audios: local con whisper.cpp (Gemini de respaldo)');
-    } else {
-      console.error('WHISPER_MODEL está definido pero falta', !whisper ? 'whisper-cli' : !ffmpeg ? 'ffmpeg' : 'el archivo del modelo', '; los audios se transcriben con Gemini');
-    }
-  }
+  const transcribirLocal = prepararWhisper(cfg.whisper, ffmpeg);
   const medios = { apiKey: cfg.geminiKey, model: cfg.geminiModel, fetchFn: estadoGemini.envolver(uso.envolver(fetch)), transcribirLocal };
   const convertir = ffmpeg ? (origen, destino) => convertirAM4a({ origen, destino, ffmpeg }) : null;
   const nombresWhatsapp = conCache(() => evolution.mapaNombres(), { ttlMs: 5 * 60 * 1000 });
