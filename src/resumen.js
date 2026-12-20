@@ -1,5 +1,6 @@
-// Arma el prompt y llama a Gemini (REST) para separar trabajo y personal.
+// Arma el prompt y pide a la IA para separar trabajo y personal.
 import { formatoLocal } from './fechas.js';
+import { crearIA } from './ia.js';
 
 const INSTRUCCIONES = `Eres un asistente que resume conversaciones de WhatsApp para su dueño.
 "yo" es el dueño; los demás son sus contactos.
@@ -111,29 +112,21 @@ export function construirPrompt(mensajes, { contacto } = {}) {
   return `${INSTRUCCIONES}${grupo ? NOTA_GRUPO : ''}\n\nConversación:\n${lineas.join('\n')}`;
 }
 
+// `ia` elige el proveedor (ver ia.js); sin ella se usa solo Gemini con la clave dada.
 export async function resumir({
   mensajes,
   apiKey,
   model = 'gemini-3.1-flash-lite',
   fetchFn = fetch,
   contacto,
+  ia = crearIA({ proveedores: { gemini: { apiKey, model } }, fetchFn }),
+  alResponder,
 }) {
   if (!mensajes || mensajes.length === 0) {
     return 'No hay mensajes en ese periodo.';
   }
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
-  const res = await fetchFn(url, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: construirPrompt(mensajes, { contacto }) }] }],
-      generationConfig: { temperature: 0.2, responseMimeType: 'application/json', responseSchema: ESQUEMA },
-    }),
-  });
-  if (!res.ok) throw new Error(`Gemini respondió ${res.status}`);
-  const json = await res.json();
-  const texto = json.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!texto) throw new Error('Gemini no devolvió texto');
+  const { texto, proveedor, saltados } = await ia.generar({ prompt: construirPrompt(mensajes, { contacto }), esquema: ESQUEMA });
+  alResponder?.({ proveedor, saltados });
   // Con la forma pedida: { tareas, temas, personal }. Si no, el texto tal cual (se muestra como Markdown).
   return leerEstructura(texto, mensajes) ?? texto;
 }

@@ -72,6 +72,7 @@ const JS_SYNC = recurso('panel-sync.js');
 
 // La columna izquierda: buscador, filtro y lista. Igual en la pantalla inicial y en cada chat.
 const JS_USO = recurso('panel-uso.js');
+const JS_IA = recurso('panel-ia.js');
 
 function lateral(chats, version, aviso, ahora, activo, conVideo = false) {
   const cuerpo = chats.length === 0
@@ -96,6 +97,8 @@ ${chats.map((c) => fila(c, ahora, c.jid === activo)).join('\n')}
 <script>${JS_SYNC}</script>
 <div id="uso" class="uso" role="status" hidden></div>
 <script>${JS_USO}</script>
+<div id="ia" class="uso" hidden></div>
+<script>${JS_IA}</script>
 ${conVideo ? `<p class="lat-video"><a href="/video"${activo === 'video' ? ' aria-current="page"' : ''}>Resumir un video de Instagram</a></p>` : ''}
 ${cuerpo}
 ${pie(version)}

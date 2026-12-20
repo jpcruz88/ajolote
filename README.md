@@ -66,6 +66,7 @@ Antes de usarlo hay que crear la instancia, escanear el código QR y configurar 
 | Variable | Para qué |
 |---|---|
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | Resumir, describir imágenes y transcribir |
+| `DEEPSEEK_API_KEY`, `OPENROUTER_API_KEY` | Opcionales: otros proveedores para resumir, en el orden que elijas en el panel |
 | `EVOLUTION_API_URL`, `EVOLUTION_API_KEY`, `EVOLUTION_INSTANCE` | Conectar con Evolution API |
 | `EVOLUTION_DB_PASSWORD` | Contraseña del Postgres de Evolution |
 | `SECRETO_WEBHOOK` | Que solo Evolution pueda entregar mensajes |
@@ -77,7 +78,7 @@ Antes de usarlo hay que crear la instancia, escanear el código QR y configurar 
 
 Ajolote guarda **todos** tus chats en tu disco, así que trátalo como tratarías tu teléfono.
 
-- A Gemini solo llega el chat y el periodo cuyo resumen pides.
+- A la IA solo llega el chat y el periodo cuyo resumen pides. Si configuras DeepSeek u OpenRouter, ese texto puede ir a ellos.
 - El servidor escucha solo en `127.0.0.1`. Si lo publicas, hazlo detrás de un control de acceso ([guía con Cloudflare Access](docs/cloudflare.md)): el panel no tiene contraseña propia.
 - Los datos quedan en `DATOS_DIR`, fuera de git.
 - Usa una API no oficial de WhatsApp (Evolution API). WhatsApp puede restringir cuentas que la usan: úsalo bajo tu responsabilidad.

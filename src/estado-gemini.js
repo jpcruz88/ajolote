@@ -3,7 +3,7 @@
 // usan todas las llamadas a Gemini (resúmenes, transcripciones, imágenes y videos).
 export const HOST_GEMINI = 'generativelanguage.googleapis.com';
 
-export const TEXTO_AVISO = 'Gemini no acepta más peticiones: se agotó el saldo o el límite de uso de su proyecto. Súbelo en https://aistudio.google.com/spend o cambia la clave; mientras tanto no se pueden hacer resúmenes ni transcripciones.';
+export const TEXTO_AVISO = 'Gemini no acepta más peticiones: se agotó el saldo o el límite de uso de su proyecto. Súbelo en https://aistudio.google.com/spend o cambia la clave; mientras tanto Gemini no transcribe ni describe imágenes, y solo hay resúmenes si tienes otro proveedor.';
 
 export function crearEstadoGemini({ avisar = () => {} } = {}) {
   let sinSaldo = false;

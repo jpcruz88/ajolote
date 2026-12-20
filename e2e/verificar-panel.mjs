@@ -179,7 +179,7 @@ if (vacio) {
   await ir('', { ...cel, oscuro: false, ancho: 320, alto: 640 });
   informe.sinDesbordeHorizontal320 = await js(sinDesborde);
   await dormir(500);
-  informe.usoVisible = await js("(() => { const c = document.querySelector('#uso'); return !c.hidden && c.querySelector('.uso-titulo').textContent === 'Gemini este mes · US$ 1.23' && c.querySelectorAll('li').length === 3 && c.querySelector('li').textContent.includes('Transcripciones'); })()");
+  informe.usoVisible = await js("(() => { const c = document.querySelector('#uso'); return !c.hidden && c.querySelector('.uso-titulo').textContent === 'IA este mes · US$ 1.23' && c.querySelectorAll('li').length === 3 && c.querySelector('li').textContent.includes('Transcripciones'); })()");
   informe.usoSinDesborde320 = await js(sinDesborde);
   const usoVe = "(() => document.querySelector('#uso li').checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true }))()";
   const usoCerrado = await js("!document.querySelector('#uso details').open") && !(await js(usoVe));

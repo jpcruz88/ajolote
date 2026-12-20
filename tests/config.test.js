@@ -24,6 +24,7 @@ test('leerConfig devuelve el objeto con todas las variables', () => {
     secreto: 's3',
     geminiKey: 'gk',
     geminiModel: 'gemini-x',
+    ia: { gemini: { apiKey: 'gk', model: 'gemini-x' } },
     panelHosts: [],
     instagram: null,
     whisper: null,

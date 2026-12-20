@@ -11,10 +11,13 @@ const M = 1_000_000;
 // (diciembre de 2026); un modelo que no esté aquí se estima con estos mismos.
 const PRECIOS = {
   'gemini-3.1-flash-lite': { texto: 0.25, audio: 0.5, salida: 1.5 },
+  // DeepSeek en hora pico, según api-docs.deepseek.com/quick_start/pricing (diciembre de 2026).
+  'deepseek-flash': { texto: 0.3, audio: 0.3, salida: 1.2 },
 };
 const PRECIO_BASE = PRECIOS['gemini-3.1-flash-lite'];
 
-export function costoDe({ modelo, entrada = 0, entradaAudio = 0, salida = 0 }) {
+export function costoDe({ modelo, entrada = 0, entradaAudio = 0, salida = 0, costo }) {
+  if (Number.isFinite(costo)) return costo; // OpenRouter informa lo que cobró
   const p = PRECIOS[modelo] ?? PRECIO_BASE;
   const audio = Math.min(entradaAudio, entrada);
   return ((entrada - audio) * p.texto + audio * p.audio + salida * p.salida) / M;
@@ -56,6 +59,15 @@ export function crearUso({ archivo, ahora = () => new Date() }) {
               entradaAudio: audio || (tipo === 'transcripcion' && !u.promptTokensDetails ? u.promptTokenCount : 0),
               salida: piensa || Math.max(0, (u.totalTokenCount || 0) - u.promptTokenCount),
             });
+          }
+        } catch { /* contar es un extra: nunca rompe la llamada */ }
+      }
+      if (res.ok && /api\.deepseek\.com|openrouter\.ai/.test(String(url)) && typeof res.clone === 'function') {
+        try {
+          const u = (await res.clone().json())?.usage;
+          if (u && Number.isFinite(u.prompt_tokens)) {
+            const modelo = JSON.parse(opciones?.body ?? '{}').model ?? 'desconocido';
+            await registrar({ t: ahora().toISOString(), tipo: 'resumen', modelo, entrada: u.prompt_tokens, entradaAudio: 0, salida: u.completion_tokens || 0, ...(Number.isFinite(u.cost) ? { costo: u.cost } : {}) });
           }
         } catch { /* contar es un extra: nunca rompe la llamada */ }
       }

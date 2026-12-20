@@ -25,6 +25,12 @@ export function leerConfig(env = process.env) {
     secreto: env.SECRETO_WEBHOOK,
     geminiKey: env.GEMINI_API_KEY,
     geminiModel: env.GEMINI_MODEL || 'gemini-3.1-flash-lite',
+    // Proveedores de texto: Gemini siempre; DeepSeek y OpenRouter si tienen clave.
+    ia: {
+      gemini: { apiKey: env.GEMINI_API_KEY, model: env.GEMINI_MODEL || 'gemini-3.1-flash-lite' },
+      ...(env.DEEPSEEK_API_KEY ? { deepseek: { apiKey: env.DEEPSEEK_API_KEY, model: env.DEEPSEEK_MODEL || 'deepseek-flash' } } : {}),
+      ...(env.OPENROUTER_API_KEY ? { openrouter: { apiKey: env.OPENROUTER_API_KEY, model: env.OPENROUTER_MODEL || 'deepseek/deepseek-v4.1-flash' } } : {}),
+    },
     panelHosts: lista(env.PANEL_HOSTS),
     // La cookie de Instagram es opcional (sirve para bajar videos). La lectura en vivo de mensajes está apagada
     // salvo INSTAGRAM_LECTURA=1: Instagram ya no la permite por la web.

@@ -15,7 +15,7 @@ const es429 = (e) => /\b429\b/.test(String(e?.message));
 // Respaldo cuando Evolution no nombra el chat: el nombre con que escribe la otra persona (ver almacen.resumenChats).
 const nombreEnMensajes = (c) => (esNombre(c?.nombreEnMensajes) ? c.nombreEnMensajes : undefined);
 
-export function crearPanel({ almacen, evolution, nombres, generar, video, sincronizacion, estadoGemini, uso, ahora = () => new Date() }) {
+export function crearPanel({ almacen, evolution, nombres, generar, video, sincronizacion, estadoGemini, uso, ia, ordenIA, ahora = () => new Date() }) {
   let videoEnCurso = false;
   // jid -> nombre, de los contactos y grupos de Evolution y del mapa de nombres. Si Evolution no responde, ok=false.
   async function leerNombres() {
@@ -127,12 +127,25 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, sincro
       const r = await generar({ chat, nombre, desde: inicioDelDia(desde), hasta: finDelDia(hasta), regenerar: cuerpo?.regenerar === true });
       return { estado: 200, cuerpo: r.reutilizado ? { url: r.url, reutilizado: true, creado: r.creado, nuevos: r.nuevos } : { url: r.url } };
     } catch (e) {
+      if (e.sinProveedor) return { estado: 502, cuerpo: { error: e.message } };
       if (es429(e)) return { estado: 502, cuerpo: { error: AVISO_GEMINI } };
       throw e;
     }
   }
 
+  async function verIA() {
+    return { estado: 200, cuerpo: { proveedores: ia ? await ia.estado() : [] } };
+  }
+
+  async function ordenarIA({ cuerpo }) {
+    if (!Array.isArray(cuerpo?.orden) || !ordenIA) return { estado: 400, cuerpo: { error: 'orden requerido' } };
+    await ordenIA.guardar(cuerpo.orden);
+    return verIA();
+  }
+
   const rutas = {
+    'GET /ia': verIA,
+    'POST /ia': ordenarIA,
     'GET /': verInicio,
     'GET /sincronizacion': verSincronizacion,
     'GET /uso': verUso,

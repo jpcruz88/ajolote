@@ -17,7 +17,7 @@
         return li;
       });
       const titulo = document.createElement('span'); titulo.className = 'uso-titulo';
-      titulo.textContent = 'Gemini este mes · ' + dolares(v.mes.costo);
+      titulo.textContent = 'IA este mes · ' + dolares(v.mes.costo);
       const hoy = document.createElement('span'); hoy.className = 'uso-hoy';
       hoy.textContent = 'Hoy ' + dolares(v.hoy.costo);
       const resumen = document.createElement('summary'); resumen.append(titulo, hoy);
