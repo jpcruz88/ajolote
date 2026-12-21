@@ -75,3 +75,28 @@ test('la pantalla del chat ofrece renombrar al contacto', async () => {
   const html = (await panel({ metodo: 'GET', ruta: '/chat', consulta: `chat=${encodeURIComponent(NUM)}` })).html;
   assert.match(html, /<button type="button" class="renombrar-chat" data-jid="55000001@s\.whatsapp\.net"/);
 });
+
+test('la pantalla «Nombres» lista a las personas con el nombre de WhatsApp y el tuyo, y deja escribir uno', () => conCarpeta(async (archivo) => {
+  const apodos = crearApodos({ archivo });
+  await apodos.poner(NUM, 'Ana Pérez');
+  const CHATS = [
+    { chat: NUM, esGrupo: false, total: 3, primero: '2026-12-01T10:00:00.000Z', ultimo: '2026-12-02T10:00:00.000Z' },
+    { chat: LID, esGrupo: false, total: 2, primero: '2026-12-01T10:00:00.000Z', ultimo: '2026-12-01T11:00:00.000Z' },
+    { chat: '120363000000000001@g.us', esGrupo: true, total: 9, primero: '2026-12-01T10:00:00.000Z', ultimo: '2026-12-02T12:00:00.000Z' },
+  ];
+  const panel = crearPanel({
+    almacen: { resumenChats: async () => CHATS, formas: async (c) => [c] },
+    evolution: { listarChats: async () => [{ jid: NUM, nombre: 'ana <b>' }, { jid: LID, nombre: 'ChavaTrava' }, { jid: '120363000000000001@g.us', nombre: 'Un grupo', grupo: true }] },
+    apodos, ahora: () => new Date('2026-12-03T10:00:00.000Z'),
+  });
+  const r = await panel({ metodo: 'GET', ruta: '/nombres' });
+  assert.equal(r.estado, 200);
+  const filas = [...r.html.matchAll(/<li class="nombre-fila"[^>]*>[\s\S]*?<\/li>/g)].map((m) => m[0]);
+  assert.equal(filas.length, 2, 'solo personas, no grupos');
+  assert.match(filas[0], /WhatsApp: ana &lt;b&gt;/);
+  assert.match(filas[0], /value="Ana Pérez"/);
+  assert.match(filas[0], /data-jid="55000001@s\.whatsapp\.net"/);
+  assert.match(filas[1], /WhatsApp: ChavaTrava/);
+  assert.match(filas[1], /value=""/);
+  assert.ok(!r.html.includes('<b>'.concat('"')));
+}));

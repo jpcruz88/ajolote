@@ -1,6 +1,6 @@
 // Rutas del panel web: la lista de chats guardados, la página de cada chat y el pedido de resúmenes.
 // Se alcanza por el tunel de Cloudflare protegido con Access; no usa apikey. Las páginas viven en panel-pagina.js.
-import { pagina, paginaChat, paginaVideo, paginaPreguntar, paginaAjustes } from './panel-pagina.js';
+import { pagina, paginaChat, paginaVideo, paginaPreguntar, paginaAjustes, paginaNombres } from './panel-pagina.js';
 import { urlValida } from './video.js';
 import { inicioDelDia, finDelDia, diaLocal, FECHA } from './fechas.js';
 import { escaparHtml } from './reporte.js';
@@ -19,7 +19,7 @@ const nombreEnMensajes = (c) => (esNombre(c?.nombreEnMensajes) ? c.nombreEnMensa
 export function crearPanel({ almacen, evolution, nombres, generar, video, sincronizacion, estadoGemini, uso, ia, ordenIA, preguntar, conversaciones, marcas, claves, apodos, alMarcar = () => {}, ahora = () => new Date() }) {
   let videoEnCurso = false;
   // jid -> nombre, de los contactos y grupos de Evolution y del mapa de nombres. Si Evolution no responde, ok=false.
-  async function leerNombres() {
+  async function leerNombres({ conApodos = true } = {}) {
     const mapa = new Map();
     let ok = true;
     try {
@@ -33,7 +33,7 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, sincro
       } catch { /* los nombres son un extra */ }
     }
     // Los nombres puestos a mano valen más que los de WhatsApp.
-    for (const [jid, n] of apodos?.mapa() ?? []) mapa.set(jid, n);
+    if (conApodos) for (const [jid, n] of apodos?.mapa() ?? []) mapa.set(jid, n);
     return { mapa, ok };
   }
 
@@ -160,6 +160,15 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, sincro
     return { estado: 200, html: paginaAjustes(await listaDeChats(mapa), pkg.version, Boolean(video), ahora()) };
   }
 
+  // Los nombres que da WhatsApp (sin los puestos a mano) junto al campo para escribir el propio.
+  async function verNombres() {
+    const { mapa } = await leerNombres({ conApodos: false });
+    const propios = apodos.mapa();
+    const personas = (await listaDeChats(mapa)).filter((c) => !c.esGrupo).map((c) => ({ ...c, apodo: propios.get(c.jid) ?? '' }));
+    const { mapa: conPropios } = await leerNombres();
+    return { estado: 200, html: paginaNombres(await listaDeChats(conPropios), personas, pkg.version, ahora()) };
+  }
+
   async function verPreguntar() {
     const { mapa } = await leerNombres();
     const marcados = await marcas.leer();
@@ -228,7 +237,7 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, sincro
   }
 
   const rutas = {
-    ...(apodos ? { 'POST /apodos': ponerApodo } : {}),
+    ...(apodos ? { 'POST /apodos': ponerApodo, 'GET /nombres': verNombres } : {}),
     ...(claves ? { 'POST /ia/clave': ponerClave } : {}),
     'GET /ajustes': verAjustes,
     ...(preguntar ? { 'GET /preguntar': verPreguntar, 'POST /preguntar': responder, 'GET /preguntar/conversaciones': listarConversaciones, 'GET /preguntar/conversacion': verConversacion, 'POST /preguntar/borrar': borrarConversacion } : {}),

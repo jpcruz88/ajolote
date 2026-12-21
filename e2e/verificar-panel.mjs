@@ -45,6 +45,8 @@ const vistaUso = { mes: { llamadas: 412, costo: 1.2345, porTipo: { transcripcion
 let vistaSync = { estado: 'sincronizando', progreso: 64, faltanMin: 3, guardados: 12340, recibidos: 15000, hace: 4, error: null };
 const marcados = new Set();
 const convs = []; let secuencia = 0;
+const propios = new Map();
+const apodos = { mapa: () => new Map(propios), poner: async (jid, n) => { if (n.trim()) propios.set(jid, n.trim()); else propios.delete(jid); } };
 const conversaciones = {
   listar: async () => [...convs].reverse().map((c) => ({ id: c.id, titulo: c.titulo, actualizado: c.actualizado, total: c.mensajes.length })),
   obtener: async (id) => convs.find((c) => c.id === id) ?? null,
@@ -66,6 +68,7 @@ const panel = crearPanel({
     quitar: async (id) => { const p = proveedores.find((x) => x.id === id); p.listo = false; p.mascara = ''; },
   },
   conversaciones,
+  apodos,
   marcas: { leer: async () => marcados, marcar: async (chat, si) => (si ? marcados.add(chat) : marcados.delete(chat)) },
   preguntar: async ({ pregunta, historial }) => ({ respuesta: `Respuesta ${historial.length + 1} a: ${pregunta}.\n\n- **Cotización:** quedó en 500 pesos.\n- **Entrega:** falta confirmar.`, fuentes: [{ nombre: 'Ana Beltrán', fecha: '2026-11-09 09:02', url: '/conversacion?chat=demo' }] }),
   evolution: { listarChats: async () => contactos },
@@ -309,6 +312,14 @@ if (vacio) {
   await ir('preguntar', { ancho: 1280, alto: 800, movil: false, oscuro: true });
   await preguntarUna('¿en cuánto quedó la cotización?');
   await foto('15-escritorio-preguntar');
+  // Pantalla «Nombres»: se escribe el nombre propio y queda guardado; cabe en 320 px.
+  await ir('nombres', { ...cel, oscuro: false, ancho: 320, alto: 640 });
+  await dormir(500);
+  informe.nombresListaPersonas = await n('.nombre-fila') > 0 && await js("![...document.querySelectorAll('.nombre-fila')].some((f) => /grupo/i.test(f.textContent) && f.querySelector('.avatar svg'))");
+  await js("const i = document.querySelector('.nombre-fila input'); i.value = 'Nombre de prueba'; i.form.querySelector('button').click()"); await dormir(600);
+  informe.nombresGuarda = await js("document.querySelector('.nombre-fila [role=status]').textContent === 'Guardado' && document.querySelector('.nombre-fila strong').textContent === 'Nombre de prueba'") && propios.size === 1;
+  informe.nombresSinDesborde320 = await js(sinDesborde);
+  await foto('18-movil-nombres');
 }
 
 chrome.kill(); srv.close();
@@ -321,7 +332,7 @@ const esperado = vacio
       sinScrollDePaginaEnEscritorio: true, resumenSeAbreALaDerecha: true, listaSigueVisible: true,
       sincronizacionAvanza: true, sincronizacionFalla: true, sincronizacionFallaSinDesborde320: true, sincronizacionOcultaSinDatos: true, usoVisible: true, usoPlegable: true, usoSinDesborde320: true,
       marcaGuardada: true, repregunta: true, formatoRico: true, preguntarSinDesborde320: true,
-      desdePreguntarFunciona: true, desdeAjustesFunciona: true, conversacionRestaurada: true, nuevaConversacionLimpia: true, listaAnteriores: true, abreAnterior: true, borrarPideConfirmar: true, borrarQuitaLaConversacion: true, anterioresSinDesborde320: true, sinBrincos: true, chipsUnaLinea320: true, listaLimpia: true, terminadaOcultaEnLista: true, terminadaSeVeEnAjustes: true, nombreLegibleConMarca: true, iaFilasConCampo: true, iaGuardaClave: true, iaSinDesborde320: true, iaQuitaClave: true, preguntarLlenaLaPantalla: true };
+      desdePreguntarFunciona: true, desdeAjustesFunciona: true, conversacionRestaurada: true, nuevaConversacionLimpia: true, listaAnteriores: true, abreAnterior: true, borrarPideConfirmar: true, borrarQuitaLaConversacion: true, anterioresSinDesborde320: true, nombresListaPersonas: true, nombresGuarda: true, nombresSinDesborde320: true, sinBrincos: true, chipsUnaLinea320: true, listaLimpia: true, terminadaOcultaEnLista: true, terminadaSeVeEnAjustes: true, nombreLegibleConMarca: true, iaFilasConCampo: true, iaGuardaClave: true, iaSinDesborde320: true, iaQuitaClave: true, preguntarLlenaLaPantalla: true };
 informe.sinBrincos = brincos.length === 0;
 if (brincos.length) console.log(brincos.join('\n'));
 const fallos = Object.entries(esperado).filter(([k, v]) => informe[k] !== v);

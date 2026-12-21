@@ -105,6 +105,33 @@ ${pie(version)}
 </aside>`;
 }
 
+// personas: [{ jid, nombre (el de WhatsApp), numero?, apodo }] para poner a cada una el nombre propio.
+export function paginaNombres(chats, personas, version, ahora = new Date()) {
+  const filas = personas.map((p) => {
+    const quien = escaparHtml(p.apodo || p.nombre);
+    const whatsapp = `WhatsApp: ${escaparHtml(p.nombre)}${p.numero ? ` · ${escaparHtml(p.numero)}` : ''}`;
+    return `<li class="nombre-fila" data-buscar="${escaparHtml(`${p.nombre} ${p.apodo} ${p.numero}`.toLowerCase())}">
+<div class="nombre-info"><strong data-original="${escaparHtml(p.nombre)}">${quien}</strong><span class="suave">${whatsapp}</span></div>
+<form class="nombre-form"><input type="text" maxlength="60" value="${escaparHtml(p.apodo)}" placeholder="Tu nombre" data-jid="${escaparHtml(p.jid)}" aria-label="Tu nombre para ${quien}"><button type="submit" class="boton secundario">Guardar</button><span role="status"></span></form>
+</li>`;
+  }).join('\n');
+  const cuerpo = `<div class="app con-chat">
+${lateral(chats, version, '', ahora, 'ajustes', false)}
+<main class="detalle">
+<header class="det-barra"><a class="volver solo-movil" href="/ajustes" aria-label="Ajustes">${ICONO_ATRAS}</a>
+<div class="det-cab"><h1>Nombres</h1><p class="suave">WhatsApp solo da el nombre de perfil. Escribe aquí cómo los tienes tú.</p></div></header>
+<div class="ajustes">
+<div class="nombres-barra"><input type="search" id="nombres-buscar" placeholder="Buscar por nombre o número" aria-label="Buscar persona"><label class="incluir"><input type="checkbox" id="nombres-pendientes"> Solo sin nombre mío</label></div>
+<ul class="nombres-lista" id="nombres-lista">
+${filas}
+</ul>
+</div>
+${pie(version)}
+</main>
+</div>`;
+  return documento('Nombres', cuerpo, `<script>${JS_LISTA}</script>\n<script>${JS_NOMBRES}</script>`);
+}
+
 export function paginaAjustes(chats, version, conVideo, ahora = new Date()) {
   const cuerpo = `<div class="app con-chat">
 ${lateral(chats, version, '', ahora, 'ajustes', false)}
@@ -115,6 +142,7 @@ ${lateral(chats, version, '', ahora, 'ajustes', false)}
 <section aria-labelledby="h-sync"><h2 id="h-sync">Sincronización</h2>${bloqueSync(true)}</section>
 <section aria-labelledby="h-gasto"><h2 id="h-gasto">Gasto de IA</h2><div id="uso" class="uso" role="status" data-abierto hidden></div></section>
 <section aria-labelledby="h-ia"><h2 id="h-ia">Proveedores de IA</h2><p class="suave">Se usa el primero; si no tiene saldo o no responde, pasa al siguiente.</p><div id="ia" class="uso" data-abierto hidden></div></section>
+<section aria-labelledby="h-nombres"><h2 id="h-nombres">Nombres</h2><p class="suave">Pon a cada contacto el nombre con el que lo tienes en tu teléfono.</p><a class="boton secundario" href="/nombres">Poner nombres a mis contactos</a></section>
 ${conVideo ? '<section aria-labelledby="h-herr"><h2 id="h-herr">Herramientas</h2><a class="boton secundario" href="/video">Resumir un video de Instagram</a></section>' : ''}
 </div>
 ${pie(version)}
@@ -125,6 +153,7 @@ ${pie(version)}
 
 const JS_VIDEO = recurso('panel-video.js');
 const JS_PREGUNTAR = recurso('panel-preguntar.js');
+const JS_NOMBRES = recurso('panel-nombres.js');
 
 export function paginaPreguntar(chats, marcados, version, ahora = new Date()) {
   const alcance = marcados === 0 ? 'Todavía no marcas ningún chat: abre uno y activa «Incluir en Preguntar».' : `Busca en ${marcados === 1 ? 'el chat que marcaste' : `los ${marcados} chats que marcaste`}: primero en sus resúmenes y luego en los mensajes.`;
