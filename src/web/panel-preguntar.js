@@ -4,16 +4,53 @@
   const charla = document.getElementById('charla');
   const boton = form.querySelector('button');
   const historial = [];
-  const texto = (etiqueta, valor) => { const e = document.createElement(etiqueta); e.textContent = valor; return e; };
+  const nodo = (etiqueta, clase, valor) => {
+    const e = document.createElement(etiqueta);
+    if (clase) e.className = clase;
+    if (valor !== undefined) e.textContent = valor;
+    return e;
+  };
+  // Texto con **negritas**; todo se escribe con textContent, nunca como HTML.
+  function enLinea(destino, texto) {
+    texto.split(/\*\*(.+?)\*\*/).forEach((trozo, i) => { if (trozo) destino.append(i % 2 ? nodo('strong', '', trozo) : trozo); });
+  }
+  // Párrafos y listas con viñetas ("- " o "* ").
+  function pintarTexto(destino, texto) {
+    let lista = null;
+    destino.replaceChildren();
+    for (const linea of texto.split('\n')) {
+      const viñeta = /^\s*[-*•]\s+(.*)$/.exec(linea);
+      if (viñeta) {
+        if (!lista) { lista = nodo('ul', 'lista'); destino.append(lista); }
+        const li = nodo('li'); enLinea(li, viñeta[1]); lista.append(li);
+        continue;
+      }
+      lista = null;
+      if (!linea.trim()) continue;
+      const p = nodo('p'); enLinea(p, linea); destino.append(p);
+    }
+  }
   function burbuja(clase, texto) {
-    const li = document.createElement('li');
-    li.className = clase;
-    const p = document.createElement('p');
-    p.textContent = texto;
-    li.append(p);
+    const li = nodo('li', clase);
+    li.append(nodo('p', '', texto));
     charla.append(li);
     li.scrollIntoView({ block: 'end' });
     return li;
+  }
+  function pintarFuentes(destino, fuentes) {
+    const det = nodo('details', 'fuentes');
+    det.append(nodo('summary', '', 'Fuentes (' + fuentes.length + ')'));
+    const ul = nodo('ul', 'citas');
+    fuentes.forEach((f) => {
+      const li = nodo('li');
+      const a = nodo('a', '', f.nombre + ' · ' + f.fecha);
+      a.href = f.url;
+      li.append(a);
+      if (f.texto) li.append(nodo('q', '', f.texto));
+      ul.append(li);
+    });
+    det.append(ul);
+    destino.append(det);
   }
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -27,24 +64,12 @@
       const r = await fetch('/preguntar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pregunta, historial }) });
       const v = await r.json();
       if (!r.ok) throw new Error(v.error || 'No se pudo responder');
-      espera.querySelector('p').textContent = v.respuesta;
-      if (v.fuentes.length) {
-        const ul = document.createElement('ul');
-        v.fuentes.forEach((f) => {
-          const a = document.createElement('a');
-          a.href = f.url;
-          a.textContent = f.nombre + ' · ' + f.fecha;
-          const li = document.createElement('li');
-          li.append(a);
-          if (f.texto) li.append(texto('q', f.texto));
-          ul.append(li);
-        });
-        espera.append(ul);
-      }
+      pintarTexto(espera, v.respuesta);
+      if (v.fuentes.length) pintarFuentes(espera, v.fuentes);
       historial.push({ pregunta, respuesta: v.respuesta });
     } catch (err) {
       espera.className = 'suya error';
-      espera.querySelector('p').textContent = err.message + '. Intenta de nuevo.';
+      espera.replaceChildren(nodo('p', '', err.message + '. Intenta de nuevo.'));
     } finally {
       boton.disabled = false;
       campo.focus();

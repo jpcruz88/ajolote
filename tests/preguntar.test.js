@@ -60,6 +60,7 @@ test('mezcla resúmenes, coincidencias y lo más reciente, y avisa qué chats es
   assert.match(ia.prompts[1], /no está entre los chats marcados/);
   assert.doesNotMatch(ia.prompts[1], /breve/i);
   assert.match(ia.prompts[1], /como si se lo contaras/);
+  assert.match(ia.prompts[1], /no confirmaciones sueltas/);
   assert.match(ia.prompts[1], /Empieza por la respuesta directa/);
   assert.match(r.fuentes[0].url, /msg=a2$/);
   assert.equal(r.fuentes[0].texto, 'La cotización quedó en 500 pesos');

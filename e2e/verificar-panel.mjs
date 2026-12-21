@@ -47,7 +47,7 @@ const marcados = new Set();
 const panel = crearPanel({
   almacen,
   marcas: { leer: async () => marcados, marcar: async (chat, si) => (si ? marcados.add(chat) : marcados.delete(chat)) },
-  preguntar: async ({ pregunta, historial }) => ({ respuesta: `Respuesta ${historial.length + 1} a: ${pregunta}. Quedó en 500 pesos.`, fuentes: [{ nombre: 'Ana Beltrán', fecha: '2026-11-09 09:02', url: '/conversacion?chat=demo' }] }),
+  preguntar: async ({ pregunta, historial }) => ({ respuesta: `Respuesta ${historial.length + 1} a: ${pregunta}.\n\n- **Cotización:** quedó en 500 pesos.\n- **Entrega:** falta confirmar.`, fuentes: [{ nombre: 'Ana Beltrán', fecha: '2026-11-09 09:02', url: '/conversacion?chat=demo' }] }),
   evolution: { listarChats: async () => contactos },
   sincronizacion: { leer: async () => vistaSync },
   uso: { resumen: async () => vistaUso },
@@ -211,7 +211,8 @@ if (vacio) {
   const preguntarUna = async (texto) => { await js(`document.querySelector('#pregunta').value = ${JSON.stringify(texto)}; document.querySelector('#form-preguntar button').click()`); await dormir(500); };
   await preguntarUna('¿en cuánto quedó la cotización?');
   await preguntarUna('¿y para cuándo?');
-  informe.repregunta = await js("document.querySelectorAll('#charla > li').length === 4 && document.querySelector('#charla > li:last-child p').textContent.startsWith('Respuesta 2') && document.querySelector('#charla a').getAttribute('href').startsWith('/conversacion?')");
+  informe.repregunta = await js("document.querySelectorAll('#charla > li').length === 4 && document.querySelector('#charla > li:last-child p').textContent.startsWith('Respuesta 2') && document.querySelector('#charla details.fuentes a').getAttribute('href').startsWith('/conversacion?')");
+  informe.formatoRico = await js("(() => { const r = document.querySelector('#charla > li:last-child'); return r.querySelectorAll('strong').length === 2 && r.querySelectorAll('ul.lista li').length === 2 && !r.textContent.includes('**') && !r.textContent.includes('- ') && r.querySelector('details.fuentes') && !r.querySelector('details.fuentes').open; })()");
   informe.preguntarSinDesborde320 = await js(sinDesborde);
   informe.preguntarLlenaLaPantalla = await js("Math.abs(document.querySelector('#form-preguntar').getBoundingClientRect().bottom - innerHeight) < 2");
   await foto('14-movil-preguntar');
@@ -229,7 +230,7 @@ const esperado = vacio
       sinSugerenciaSiHayHoy: true, cambioSinRecargar: true, cambioActualizaDetalle: true, cambioFuncionaGenerar: true, atrasVuelve: true, dosPanelesEnEscritorio: true, chatActivoMarcado: true,
       sinScrollDePaginaEnEscritorio: true, resumenSeAbreALaDerecha: true, listaSigueVisible: true,
       sincronizacionAvanza: true, sincronizacionFalla: true, sincronizacionFallaSinDesborde320: true, sincronizacionOcultaSinDatos: true, usoVisible: true, usoPlegable: true, usoSinDesborde320: true,
-      marcaGuardada: true, repregunta: true, preguntarSinDesborde320: true,
+      marcaGuardada: true, repregunta: true, formatoRico: true, preguntarSinDesborde320: true,
       nombreLegibleConMarca: true, preguntarLlenaLaPantalla: true };
 const fallos = Object.entries(esperado).filter(([k, v]) => informe[k] !== v);
 console.log(JSON.stringify(informe, null, 1));

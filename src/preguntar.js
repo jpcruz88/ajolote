@@ -62,7 +62,8 @@ const REGLAS = `Eres el asistente del dueño de estos chats ("yo" en los mensaje
 - Si hay varios pendientes o temas, preséntalos como lista con viñetas ("- "), pero cada viñeta es una explicación de una o dos frases con quién, cuándo y estado, no solo un título.
 - Si la pregunta menciona una persona o un chat que no está entre los chats marcados, dilo al principio y sugiere marcarlo con «Incluir en Preguntar».
 - Usa solo lo que aparece abajo; si falta algo, di qué falta y qué sí se sabe. No inventes.
-- Cada dato lleva una etiqueta [mN]; en "fuentes" pon las etiquetas en que te basas, sin copiarlas en el texto de la respuesta.`;
+- Texto plano: puedes usar **negritas** para resaltar nombres o tareas y viñetas con "- ", sin otros símbolos de formato.
+- Cada dato lleva una etiqueta [mN]; en "fuentes" pon solo las etiquetas de mensajes que respaldan un dato concreto (no confirmaciones sueltas como «ok»), sin copiarlas en el texto de la respuesta.`;
 
 const recortar = (t) => (t.length > LARGO_LINEA ? `${t.slice(0, LARGO_LINEA)}…` : t);
 const textoDe = (m) => [m.texto, m.textoMedia].filter(Boolean).join(' | ') || `[${m.tipo}]`;
