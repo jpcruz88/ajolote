@@ -174,6 +174,12 @@ if (vacio) {
   await bloqueBrincos('móvil', false);
   await ir(chatPersona, { ...mac, oscuro: false });
   await bloqueBrincos('escritorio', true);
+  // Elegir un chat desde Preguntar o Ajustes: el formulario debe quedar vivo (no enviarse como página normal).
+  for (const [pantalla, clave] of [['preguntar', 'desdePreguntarFunciona'], ['ajustes', 'desdeAjustesFunciona']]) {
+    await ir(pantalla, { ...mac, oscuro: false });
+    await js("document.querySelector('#lista a').click()"); await dormir(1500);
+    informe[clave] = await js("(() => { const f = document.querySelector('#form-resumen'); if (!f) return false; const e = new Event('submit', { cancelable: true, bubbles: true }); f.dispatchEvent(e); return e.defaultPrevented && !!f.dataset.chat && f.elements.desde.value !== ''; })()");
+  }
   await ir('', { ...mac, oscuro: false });
   await foto('08-escritorio-lista-claro');
   await ir(chatPersona, { ...mac, oscuro: true });
@@ -283,7 +289,7 @@ const esperado = vacio
       sinScrollDePaginaEnEscritorio: true, resumenSeAbreALaDerecha: true, listaSigueVisible: true,
       sincronizacionAvanza: true, sincronizacionFalla: true, sincronizacionFallaSinDesborde320: true, sincronizacionOcultaSinDatos: true, usoVisible: true, usoPlegable: true, usoSinDesborde320: true,
       marcaGuardada: true, repregunta: true, formatoRico: true, preguntarSinDesborde320: true,
-      sinBrincos: true, chipsUnaLinea320: true, listaLimpia: true, terminadaOcultaEnLista: true, terminadaSeVeEnAjustes: true, nombreLegibleConMarca: true, iaFilasConCampo: true, iaGuardaClave: true, iaSinDesborde320: true, iaQuitaClave: true, preguntarLlenaLaPantalla: true };
+      desdePreguntarFunciona: true, desdeAjustesFunciona: true, sinBrincos: true, chipsUnaLinea320: true, listaLimpia: true, terminadaOcultaEnLista: true, terminadaSeVeEnAjustes: true, nombreLegibleConMarca: true, iaFilasConCampo: true, iaGuardaClave: true, iaSinDesborde320: true, iaQuitaClave: true, preguntarLlenaLaPantalla: true };
 informe.sinBrincos = brincos.length === 0;
 if (brincos.length) console.log(brincos.join('\n'));
 const fallos = Object.entries(esperado).filter(([k, v]) => informe[k] !== v);

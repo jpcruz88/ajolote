@@ -57,6 +57,8 @@
   const escritorio = () => window.matchMedia('(min-width: 900px)').matches;
   let turno = 0;
   async function abrirChat(url, empujar) {
+    // Sin el script de la pantalla de chat (Preguntar, Ajustes) el formulario quedaría sin vida: se navega normal.
+    if (!window.iniciarChat) { window.location.href = url; return; }
     const mio = (turno += 1);
     const actual = $('main.detalle');
     actual.style.opacity = '.55';
