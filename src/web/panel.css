@@ -267,7 +267,7 @@ input:focus { border-color: var(--acento); }
 .incluir input:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
 @media (min-width: 900px) {
   .resultado { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
-  .resultado > #estado { position: absolute; z-index: 2; top: 12px; left: 50%; transform: translateX(-50%); width: min(36rem, calc(100% - 32px)); margin: 0; }
+  .resultado > #estado { margin: 12px 16px 0; max-width: 44rem; }
 }
 @media (max-width: 899px) {
   .resultado > #estado { margin: 12px 16px; }

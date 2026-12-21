@@ -347,3 +347,36 @@ test('la fecha de una tarea se lee bien aunque Gemini la mande sin corchetes', (
   const html = resumenAHtml({ panorama: '', tareas: [{ tarea: 't', quien: 'Ana', cuando: '2026-11-09 09:06' }], temas: [], personal: [] });
   assert.match(html, /<time datetime="2026-11-09T09:06">9 nov, 09:06<\/time>/);
 });
+
+const RESUMEN_P = { panorama: 'Ana y Beto hablaron del viaje; Beto confirmó.', tareas: [], temas: [], personal: [{ titulo: 'Viaje', detalle: 'Ana propuso salir el viernes y Anabel dijo que sí.', cuando: '', mensajeId: '' }] };
+const CONV_P = [
+  { id: 'm1', fecha: '2026-11-09T15:00:00.000Z', quien: 'Ana', propio: false, tipo: 'texto', texto: 'a' },
+  { id: 'm2', fecha: '2026-11-09T15:01:00.000Z', quien: 'Beto', propio: false, tipo: 'texto', texto: 'b' },
+  { id: 'm3', fecha: '2026-11-09T15:02:00.000Z', quien: 'Ana', propio: false, tipo: 'texto', texto: 'c' },
+  { id: 'm4', fecha: '2026-11-09T15:03:00.000Z', quien: 'Yo', propio: true, tipo: 'texto', texto: 'd' },
+  { id: 'm5', fecha: '2026-11-09T15:04:00.000Z', quien: 'Alguien', propio: false, tipo: 'texto', texto: 'e' },
+];
+
+test('el reporte lista a los participantes con su número de mensajes, el más activo primero', () => {
+  const html = renderReporte({ chat: 'a@g.us', nombre: 'Viaje', resumen: RESUMEN_P, conversacion: CONV_P, mensajes: 5 });
+  const bloque = /<ul class="participantes"[\s\S]*?<\/ul>/.exec(html)?.[0] ?? '';
+  assert.match(bloque, /Ana[\s\S]*<b>2<\/b>[\s\S]*Beto[\s\S]*<b>1<\/b>[\s\S]*Tú[\s\S]*<b>1<\/b>/);
+  assert.ok(!/Alguien/.test(bloque), 'los nombres genéricos no son participantes');
+});
+
+test('los nombres de los participantes se resaltan en el texto, solo como palabra completa', () => {
+  const html = renderReporte({ chat: 'a@g.us', nombre: 'Viaje', resumen: RESUMEN_P, conversacion: CONV_P, mensajes: 5 });
+  assert.match(html, /<span class="persona">Ana<\/span> propuso/);
+  assert.match(html, /<span class="persona">Beto<\/span> confirmó/);
+  assert.ok(html.includes('Anabel dijo') && !html.includes('persona">Ana</span>bel'), 'Anabel no es Ana');
+});
+
+test('el botón de descargar es secundario y distinto de los demás botones', () => {
+  const html = renderReporte({ chat: 'a@g.us', nombre: 'Viaje', resumen: RESUMEN_P, conversacion: CONV_P, mensajes: 5, paqueteId: 'abc-123' });
+  assert.match(html, /class="descargar"[^>]*>[\s\S]*?Descargar \.zip/);
+});
+
+test('sin conversación no hay lista de participantes', () => {
+  const html = renderReporte({ chat: 'a@g.us', nombre: 'Viaje', resumen: RESUMEN_P, mensajes: 5 });
+  assert.ok(!html.includes('class="participantes"'));
+});

@@ -31,6 +31,25 @@ function enLinea(texto) {
     .replace(/(^|[^*\w])\*([^*\s][^*\n]*?)\*(?![*\w])/g, '$1<em>$2</em>');
 }
 
+// Quién escribió en la conversación, el más activo primero. Los nombres genéricos ("Alguien") no cuentan; el dueño sale como «Tú».
+function participantesDe(conversacion = []) {
+  const cuenta = new Map();
+  for (const m of conversacion) {
+    const nombre = m.propio ? 'Tú' : String(m.quien ?? '').trim();
+    if (!nombre || (!m.propio && GENERICOS.has(nombre.toLowerCase()))) continue;
+    cuenta.set(nombre, (cuenta.get(nombre) ?? 0) + 1);
+  }
+  return [...cuenta].map(([nombre, total]) => ({ nombre, total })).sort((a, b) => b.total - a.total);
+}
+
+// Marca los nombres de los participantes dentro de un texto ya escapado, solo como palabra completa.
+function resaltarPersonas(texto, nombres) {
+  const lista = nombres.filter((n) => n !== 'Tú' && /[\p{L}]{3,}/u.test(n)).map(escaparHtml).sort((a, b) => b.length - a.length);
+  if (lista.length === 0) return texto;
+  const alternativas = lista.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+  return texto.replace(new RegExp(`(?<![\\p{L}\\p{N}])(${alternativas})(?![\\p{L}\\p{N}])`, 'gu'), '<span class="persona">$1</span>');
+}
+
 // nombre: el del chat; reemplaza los nombres genéricos que a veces deja el resumen ("contacto", "alguien del grupo").
 const GENERICOS = new Set(['', 'contacto', 'el contacto', 'alguien', 'alguien del grupo', 'otro', 'otra persona']);
 function quienPidio(quien, nombre) {
@@ -72,6 +91,8 @@ function hiloHtml(conversacion, mensajeId, opciones) {
 // enlace: la conversación del mismo periodo; con msg=<id> abre en ese mensaje.
 // paqueteId: con él, cada tarea ofrece copiarse sola para una IA (/reportes/<id>.md?tarea=N).
 export function resumenAHtml({ panorama, tareas, temas, personal }, nombre = '', enlace = '', conversacion = [], paqueteId = '') {
+  const nombres = participantesDe(conversacion).map((p) => p.nombre);
+  const texto = (s) => enLinea(resaltarPersonas(escaparHtml(s), nombres));
   const ver = (id, que) => (enlace
     ? `<a class="ver-mensaje" href="${escaparHtml(enlace + (id ? `&msg=${encodeURIComponent(id)}` : ''))}" aria-label="Ver en la conversación: ${escaparHtml(que)}">Ver en la conversación</a>`
     : '');
@@ -81,7 +102,7 @@ export function resumenAHtml({ panorama, tareas, temas, personal }, nombre = '',
     const de = quien === 'Tú' ? 'Lo pediste tú' : quien ? `Te lo pidió <strong>${escaparHtml(quien)}</strong>` : '';
     const origen = [de, cuando, ver(t.mensajeId, t.tarea)].filter(Boolean).join(' · ');
     const detalle = [
-      t.contexto ? `<p class="contexto">${enLinea(escaparHtml(t.contexto))}</p>\n` : '',
+      t.contexto ? `<p class="contexto">${texto(t.contexto)}</p>\n` : '',
       t.plazo ? `<p class="plazo"><strong>Plazo:</strong> ${escaparHtml(t.plazo)}</p>\n` : '',
       t.entregable ? `<p class="entrega"><strong>Entregable:</strong> ${escaparHtml(t.entregable)}</p>\n` : '',
       t.requisitos?.length ? `<ul class="requisitos">${t.requisitos.map((x) => `<li>${escaparHtml(x)}</li>`).join('')}</ul>\n` : '',
@@ -105,8 +126,8 @@ ${tareas.map(fila).join('\n')}
 </ul>`;
   const lista = (items, vacio) => (items.length === 0
     ? `<p class="ninguna">${vacio}</p>`
-    : `<ul class="temas">${items.map((x) => `<li>${x.titulo ? `<strong>${escaparHtml(x.titulo)}</strong>` : ''}${x.detalle ? `<p>${enLinea(escaparHtml(x.detalle))}</p>` : ''}${enlace ? `<p class="origen">${ver(x.mensajeId, x.titulo || x.detalle)}</p>` : ''}</li>`).join('')}</ul>`);
-  const bloquePanorama = panorama ? `<section class="panorama"><h2>De qué trata</h2><p>${enLinea(escaparHtml(panorama))}</p></section>\n` : '';
+    : `<ul class="temas">${items.map((x) => `<li>${x.titulo ? `<strong>${escaparHtml(x.titulo)}</strong>` : ''}${x.detalle ? `<p>${texto(x.detalle)}</p>` : ''}${enlace ? `<p class="origen">${ver(x.mensajeId, x.titulo || x.detalle)}</p>` : ''}</li>`).join('')}</ul>`);
+  const bloquePanorama = panorama ? `<section class="panorama"><h2>De qué trata</h2><p>${texto(panorama)}</p></section>\n` : '';
   return `<section class="panel" id="panel-resumen" role="tabpanel" aria-labelledby="tab-resumen">
 ${bloquePanorama}<div class="columnas">
 <section class="columna"><h2>Temas de trabajo <span class="cuenta">${temas.length}</span></h2>${lista(temas, 'Sin temas de trabajo.')}</section>
@@ -164,6 +185,10 @@ export function renderReporte({ chat, nombre, desde, hasta, markdown, resumen, m
   const cuerpo = vacio
     ? `<div class="vacio"><p><strong>No hay mensajes guardados de este chat en ese periodo.</strong></p><p>${desdeVigilar}</p></div>`
     : resumen ? resumenAHtml(resumen, nombre || '', enlaceConversacion || '', conversacion || [], conPaquete ? paqueteId : '') : markdownAHtml(markdown);
+  const gente = participantesDe(conversacion);
+  const participantes = resumen && !vacio && gente.length > 0
+    ? `<ul class="participantes" aria-label="Participantes">${gente.slice(0, 8).map((p) => `<li><span class="persona">${escaparHtml(p.nombre)}</span> <b>${p.total}</b></li>`).join('')}${gente.length > 8 ? `<li class="mas">+${gente.length - 8} más</li>` : ''}</ul>`
+    : '';
   const herramientas = conPaquete ? `<div class="herramientas"><button type="button" class="copiar" data-url="/reportes/${escaparHtml(paqueteId)}.md">Copiar para IA</button><a class="descargar" href="/reportes/${escaparHtml(paqueteId)}.zip" download>Descargar .zip</a><p role="status" aria-live="polite" data-estado></p></div>` : '';
   const verConversacion = enlaceConversacion ? `<a class="pestana" href="${escaparHtml(enlaceConversacion)}">Conversación</a>` : '';
   const pestanas = resumen && !vacio
@@ -186,6 +211,7 @@ export function renderReporte({ chat, nombre, desde, hasta, markdown, resumen, m
 <h1>${titulo}</h1>
 <p class="meta">${periodo}</p>
 ${cuenta ? `<p class="meta">${cuenta}</p>` : ''}
+${participantes}
 ${herramientas}
 </header>
 <main class="contenido${vacio ? ' sin-tarjeta' : ''}">
