@@ -44,8 +44,15 @@ const almacen = { resumenChats: async () => (vacio ? [] : chats), formas: async 
 const vistaUso = { mes: { llamadas: 412, costo: 1.2345, porTipo: { transcripcion: { llamadas: 380, costo: 0.8 }, resumen: { llamadas: 20, costo: 0.3 }, imagen: { llamadas: 12, costo: 0.1345 } } }, hoy: { llamadas: 30, costo: 0.12 } };
 let vistaSync = { estado: 'sincronizando', progreso: 64, faltanMin: 3, guardados: 12340, recibidos: 15000, hace: 4, error: null };
 const marcados = new Set();
+const proveedores = [{ id: 'gemini', nombre: 'Gemini', listo: true, mascara: '…9f2a' }, { id: 'deepseek', nombre: 'DeepSeek', listo: false, mascara: '' }, { id: 'openrouter', nombre: 'OpenRouter', listo: false, mascara: '' }];
 const panel = crearPanel({
   almacen,
+  ia: { estado: async () => proveedores },
+  ordenIA: { guardar: async () => {} },
+  claves: {
+    guardar: async (id, clave) => { const p = proveedores.find((x) => x.id === id); p.listo = true; p.mascara = `…${clave.slice(-4)}`; },
+    quitar: async (id) => { const p = proveedores.find((x) => x.id === id); p.listo = false; p.mascara = ''; },
+  },
   marcas: { leer: async () => marcados, marcar: async (chat, si) => (si ? marcados.add(chat) : marcados.delete(chat)) },
   preguntar: async ({ pregunta, historial }) => ({ respuesta: `Respuesta ${historial.length + 1} a: ${pregunta}.\n\n- **Cotización:** quedó en 500 pesos.\n- **Entrega:** falta confirmar.`, fuentes: [{ nombre: 'Ana Beltrán', fecha: '2026-11-09 09:02', url: '/conversacion?chat=demo' }] }),
   evolution: { listarChats: async () => contactos },
@@ -201,6 +208,17 @@ if (vacio) {
   await ir('', { ...cel, oscuro: false, ancho: 320, alto: 640 });
   await dormir(500);
   informe.sincronizacionOcultaSinDatos = await js("document.querySelector('#sync').hidden");
+  // Las claves de IA se ponen en el panel; la clave completa nunca vuelve a la página.
+  await ir('', { ...cel, oscuro: false, ancho: 320, alto: 640 });
+  await dormir(500);
+  await js("document.querySelector('#ia summary').click()"); await dormir(100);
+  informe.iaFilasConCampo = await js("document.querySelectorAll('#ia li').length === 3 && document.querySelectorAll('#ia input[type=password]').length === 3 && document.querySelector('#ia li').textContent.includes('…9f2a')");
+  await js("const f = document.querySelector('#ia li:nth-child(2) form'); f.querySelector('input').value = 'sk-prueba-1234567890wxyz'; f.querySelector('button[type=submit]').click()"); await dormir(500);
+  informe.iaGuardaClave = await js("(() => { const li = document.querySelector('#ia li:nth-child(2)'); return li.textContent.includes('…wxyz') && li.querySelector('input').value === '' && !document.documentElement.outerHTML.includes('1234567890wxyz') && document.querySelector('#ia details').open; })()");
+  informe.iaSinDesborde320 = await js(sinDesborde);
+  await foto('16-movil-claves');
+  await js("document.querySelector('#ia li:nth-child(2) button.quitar').click()"); await dormir(500);
+  informe.iaQuitaClave = await js("document.querySelector('#ia li:nth-child(2)').textContent.includes('Sin clave')");
   await ir(chatPersona, { ...cel, oscuro: false, ancho: 320, alto: 640 });
   informe.chatSinDesborde320 = await js(sinDesborde);
   await js("document.querySelector('[data-incluir]').click()"); await dormir(400);
@@ -231,7 +249,7 @@ const esperado = vacio
       sinScrollDePaginaEnEscritorio: true, resumenSeAbreALaDerecha: true, listaSigueVisible: true,
       sincronizacionAvanza: true, sincronizacionFalla: true, sincronizacionFallaSinDesborde320: true, sincronizacionOcultaSinDatos: true, usoVisible: true, usoPlegable: true, usoSinDesborde320: true,
       marcaGuardada: true, repregunta: true, formatoRico: true, preguntarSinDesborde320: true,
-      nombreLegibleConMarca: true, preguntarLlenaLaPantalla: true };
+      nombreLegibleConMarca: true, iaFilasConCampo: true, iaGuardaClave: true, iaSinDesborde320: true, iaQuitaClave: true, preguntarLlenaLaPantalla: true };
 const fallos = Object.entries(esperado).filter(([k, v]) => informe[k] !== v);
 console.log(JSON.stringify(informe, null, 1));
 if (fallos.length) {

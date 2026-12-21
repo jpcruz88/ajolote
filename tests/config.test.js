@@ -24,7 +24,8 @@ test('leerConfig devuelve el objeto con todas las variables', () => {
     secreto: 's3',
     geminiKey: 'gk',
     geminiModel: 'gemini-x',
-    ia: { gemini: { apiKey: 'gk', model: 'gemini-x' } },
+    ia: { gemini: { model: 'gemini-x' }, deepseek: { model: 'deepseek-flash' }, openrouter: { model: 'deepseek/deepseek-v4.1-flash' } },
+    clavesEntorno: { gemini: 'gk', deepseek: '', openrouter: '' },
     panelHosts: [],
     instagram: null,
     whisper: null,
@@ -41,7 +42,7 @@ test('leerConfig aplica valores por omisión y lee PANEL_HOSTS', () => {
   assert.deepEqual(c.panelHosts, ['a.dev', 'b.dev']);
 });
 
-for (const falta of ['SECRETO_WEBHOOK', 'GEMINI_API_KEY', 'EVOLUTION_API_URL', 'EVOLUTION_API_KEY', 'EVOLUTION_INSTANCE']) {
+for (const falta of ['SECRETO_WEBHOOK', 'EVOLUTION_API_URL', 'EVOLUTION_API_KEY', 'EVOLUTION_INSTANCE']) {
   test(`leerConfig sin ${falta} lanza error que la nombra`, () => {
     const env = { ...ENV };
     delete env[falta];

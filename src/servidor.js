@@ -14,6 +14,7 @@ import { crearPanel } from './panel.js';
 import { crearClienteEvolution } from './evolution.js';
 import { conCache } from './cache.js';
 import { crearIA, crearOrden } from './ia.js';
+import { crearClaves } from './claves.js';
 import { crearMarcas, crearPreguntar, crearTranscriptorDeMarcados } from './preguntar.js';
 import { crearMemoriaGrupos } from './nombres-grupos.js';
 import pkg from '../package.json' with { type: 'json' };
@@ -339,9 +340,12 @@ export async function arrancar(env = process.env) {
   const listarChats = conCache(() => evolution.listarChats(), { ttlMs: 5 * 60 * 1000 });
   const ffmpeg = buscarFfmpeg();
   const transcribirLocal = prepararWhisper(cfg.whisper, ffmpeg);
-  const medios = { apiKey: cfg.geminiKey, model: cfg.geminiModel, fetchFn: estadoGemini.envolver(uso.envolver(fetch)), transcribirLocal };
+  const claves = crearClaves({ archivo: join(dir, 'claves-ia.json'), entorno: cfg.clavesEntorno });
+  // La clave de Gemini se lee en cada uso: si la cambias en el panel, vale al instante para audios, imágenes y resúmenes.
+  const medios = { get apiKey() { return claves.actual('gemini'); }, model: cfg.geminiModel, fetchFn: estadoGemini.envolver(uso.envolver(fetch)), transcribirLocal };
   const ordenIA = crearOrden({ archivo: join(dir, 'proveedores.json') });
-  const ia = crearIA({ proveedores: cfg.ia, orden: ordenIA.leer, fetchFn: medios.fetchFn });
+  const proveedores = () => Object.fromEntries(Object.entries(cfg.ia).map(([id, c]) => [id, { ...c, apiKey: claves.actual(id) }]));
+  const ia = crearIA({ proveedores, orden: ordenIA.leer, fetchFn: medios.fetchFn });
   medios.ia = ia;
   const marcas = crearMarcas({ archivo: join(dir, 'preguntar.json') });
   const ponerAlDia = crearTranscriptorDeMarcados({ almacen, marcas, transcribirLocal });
@@ -372,6 +376,7 @@ export async function arrancar(env = process.env) {
       uso,
       ia,
       ordenIA,
+      claves,
       marcas,
       alMarcar: transcribirMarcados,
       preguntar: crearPreguntar({ almacen, marcas, ia, dirReportes, nombrePara: async (chat) => await nombrePara(chat) ?? (await nombres().catch(() => new Map())).get(chat) }),
@@ -381,7 +386,7 @@ export async function arrancar(env = process.env) {
         const temporal = await mkdtemp(join(tmpdir(), 'resumen-video-'));
         try {
           const ruta = await descargarVideo({ url, cookie: cfg.instagram?.cookie, dir: temporal });
-          return await resumirVideo({ ruta, apiKey: cfg.geminiKey, model: cfg.geminiModel, fetchFn: medios.fetchFn });
+          return await resumirVideo({ ruta, apiKey: claves.actual('gemini'), model: cfg.geminiModel, fetchFn: medios.fetchFn });
         } finally {
           await rm(temporal, { recursive: true, force: true });
         }

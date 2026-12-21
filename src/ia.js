@@ -41,9 +41,11 @@ function peticion(id, { apiKey, model }, { prompt, esquema }) {
   };
 }
 
+// `proveedores` puede ser un objeto o una función que lo devuelve: así una clave nueva del panel vale sin reiniciar.
 export function crearIA({ proveedores, orden = async () => PROVEEDORES, fetchFn = fetch }) {
-  async function pedir(id, datos) {
-    const p = peticion(id, proveedores[id], datos);
+  const actuales = () => (typeof proveedores === 'function' ? proveedores() : proveedores);
+  async function pedir(id, datos, config) {
+    const p = peticion(id, config, datos);
     const res = await fetchFn(p.url, { method: 'POST', headers: p.headers, body: JSON.stringify(p.body) });
     if (!res.ok) throw Object.assign(new Error(`${NOMBRES[id]} respondió ${res.status}`), { motivo: String(res.status) });
     const texto = p.leer(await res.json())?.trim();
@@ -54,14 +56,20 @@ export function crearIA({ proveedores, orden = async () => PROVEEDORES, fetchFn 
   return {
     // Para el panel: el orden actual y cuáles tienen clave.
     async estado() {
-      return completarOrden(await orden()).map((id) => ({ id, nombre: NOMBRES[id], listo: Boolean(proveedores[id]?.apiKey), modelo: proveedores[id]?.model ?? '' }));
+      const conf = actuales();
+      return completarOrden(await orden()).map((id) => {
+        const clave = conf[id]?.apiKey ?? '';
+        return { id, nombre: NOMBRES[id], listo: Boolean(clave), mascara: clave ? `…${clave.slice(-4)}` : '', modelo: conf[id]?.model ?? '' };
+      });
     },
     async generar(datos) {
-      const usables = completarOrden(await orden()).filter((id) => proveedores[id]?.apiKey);
+      const conf = actuales();
+      const usables = completarOrden(await orden()).filter((id) => conf[id]?.apiKey);
+      if (usables.length === 0) throw Object.assign(new Error('Falta una clave de IA: agrégala en el panel, en «Proveedor de IA».'), { sinProveedor: true });
       const fallos = [];
       for (const id of usables) {
         try {
-          return { texto: await pedir(id, datos), proveedor: id, saltados: fallos.map((f) => f.id) };
+          return { texto: await pedir(id, datos, conf[id]), proveedor: id, saltados: fallos.map((f) => f.id) };
         } catch (e) {
           fallos.push({ id, error: e });
         }

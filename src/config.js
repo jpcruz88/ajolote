@@ -5,7 +5,6 @@ const lista = (v) => (v ?? '').split(',').map((s) => s.trim()).filter(Boolean);
 export function leerConfig(env = process.env) {
   for (const nombre of [
     'SECRETO_WEBHOOK',
-    'GEMINI_API_KEY',
     'EVOLUTION_API_URL',
     'EVOLUTION_API_KEY',
     'EVOLUTION_INSTANCE',
@@ -23,14 +22,15 @@ export function leerConfig(env = process.env) {
     puerto,
     datosDir: env.DATOS_DIR || './datos',
     secreto: env.SECRETO_WEBHOOK,
-    geminiKey: env.GEMINI_API_KEY,
+    geminiKey: env.GEMINI_API_KEY ?? '',
     geminiModel: env.GEMINI_MODEL || 'gemini-3.1-flash-lite',
-    // Proveedores de texto: Gemini siempre; DeepSeek y OpenRouter si tienen clave.
+    // Modelos de cada proveedor de texto. Las claves se ponen en el panel; las del entorno son solo un respaldo.
     ia: {
-      gemini: { apiKey: env.GEMINI_API_KEY, model: env.GEMINI_MODEL || 'gemini-3.1-flash-lite' },
-      ...(env.DEEPSEEK_API_KEY ? { deepseek: { apiKey: env.DEEPSEEK_API_KEY, model: env.DEEPSEEK_MODEL || 'deepseek-flash' } } : {}),
-      ...(env.OPENROUTER_API_KEY ? { openrouter: { apiKey: env.OPENROUTER_API_KEY, model: env.OPENROUTER_MODEL || 'deepseek/deepseek-v4.1-flash' } } : {}),
+      gemini: { model: env.GEMINI_MODEL || 'gemini-3.1-flash-lite' },
+      deepseek: { model: env.DEEPSEEK_MODEL || 'deepseek-flash' },
+      openrouter: { model: env.OPENROUTER_MODEL || 'deepseek/deepseek-v4.1-flash' },
     },
+    clavesEntorno: { gemini: env.GEMINI_API_KEY ?? '', deepseek: env.DEEPSEEK_API_KEY ?? '', openrouter: env.OPENROUTER_API_KEY ?? '' },
     panelHosts: lista(env.PANEL_HOSTS),
     // La cookie de Instagram es opcional (sirve para bajar videos). La lectura en vivo de mensajes está apagada
     // salvo INSTAGRAM_LECTURA=1: Instagram ya no la permite por la web.

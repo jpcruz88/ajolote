@@ -79,8 +79,8 @@ test('el panel lee y cambia el orden, y la configuración toma las claves opcion
   assert.equal((await panel({ metodo: 'POST', ruta: '/ia', cuerpo: { orden: ['deepseek'] } })).estado, 200);
   assert.deepEqual(guardado, [['deepseek']]);
   const base = { SECRETO_WEBHOOK: 's', GEMINI_API_KEY: 'g', EVOLUTION_API_URL: 'u', EVOLUTION_API_KEY: 'k', EVOLUTION_INSTANCE: 'i' };
-  assert.deepEqual(Object.keys(leerConfig(base).ia), ['gemini']);
-  const { ia } = leerConfig({ ...base, DEEPSEEK_API_KEY: 'd', OPENROUTER_API_KEY: 'o' });
+  const { ia } = leerConfig(base);
   assert.equal(ia.deepseek.model, 'deepseek-flash');
   assert.equal(ia.openrouter.model, 'deepseek/deepseek-v4.1-flash');
+  assert.equal(leerConfig({ ...base, DEEPSEEK_API_KEY: 'd' }).clavesEntorno.deepseek, 'd');
 });

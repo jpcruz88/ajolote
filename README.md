@@ -66,8 +66,8 @@ Antes de usarlo hay que crear la instancia, escanear el código QR y configurar 
 
 | Variable | Para qué |
 |---|---|
-| `GEMINI_API_KEY`, `GEMINI_MODEL` | Resumir, describir imágenes y transcribir |
-| `DEEPSEEK_API_KEY`, `OPENROUTER_API_KEY` | Opcionales: otros proveedores para resumir, en el orden que elijas en el panel |
+| `GEMINI_MODEL`, `DEEPSEEK_MODEL`, `OPENROUTER_MODEL` | Opcionales: modelo de cada proveedor |
+| `GEMINI_API_KEY` | Opcional: clave de respaldo. Las claves de Gemini, DeepSeek y OpenRouter se ponen en el panel, en «Proveedor de IA» |
 | `EVOLUTION_API_URL`, `EVOLUTION_API_KEY`, `EVOLUTION_INSTANCE` | Conectar con Evolution API |
 | `EVOLUTION_DB_PASSWORD` | Contraseña del Postgres de Evolution |
 | `SECRETO_WEBHOOK` | Que solo Evolution pueda entregar mensajes |

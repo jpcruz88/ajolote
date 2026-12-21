@@ -15,7 +15,7 @@ const es429 = (e) => /\b429\b/.test(String(e?.message));
 // Respaldo cuando Evolution no nombra el chat: el nombre con que escribe la otra persona (ver almacen.resumenChats).
 const nombreEnMensajes = (c) => (esNombre(c?.nombreEnMensajes) ? c.nombreEnMensajes : undefined);
 
-export function crearPanel({ almacen, evolution, nombres, generar, video, sincronizacion, estadoGemini, uso, ia, ordenIA, preguntar, marcas, alMarcar = () => {}, ahora = () => new Date() }) {
+export function crearPanel({ almacen, evolution, nombres, generar, video, sincronizacion, estadoGemini, uso, ia, ordenIA, preguntar, marcas, claves, alMarcar = () => {}, ahora = () => new Date() }) {
   let videoEnCurso = false;
   // jid -> nombre, de los contactos y grupos de Evolution y del mapa de nombres. Si Evolution no responde, ok=false.
   async function leerNombres() {
@@ -170,7 +170,19 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, sincro
     return { estado: 200, cuerpo: { incluido: cuerpo.incluir } };
   }
 
+  async function ponerClave({ cuerpo }) {
+    try {
+      if (cuerpo?.clave === '') await claves.quitar(cuerpo.id);
+      else await claves.guardar(cuerpo?.id, cuerpo?.clave);
+    } catch (e) {
+      if (e.entrada) return { estado: 400, cuerpo: { error: e.message } };
+      throw e;
+    }
+    return verIA();
+  }
+
   const rutas = {
+    ...(claves ? { 'POST /ia/clave': ponerClave } : {}),
     ...(preguntar ? { 'GET /preguntar': verPreguntar, 'POST /preguntar': responder } : {}),
     ...(marcas ? { 'POST /preguntar/marca': marcarChat } : {}),
     'GET /ia': verIA,
