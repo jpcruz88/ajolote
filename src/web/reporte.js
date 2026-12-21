@@ -58,4 +58,30 @@
       boton.replaceWith(a);
     }
   });
-})();
+})();// Poner a mano el nombre de un participante (WhatsApp solo da el de perfil). Aplica a los resúmenes nuevos.
+document.addEventListener('click', (e) => {
+  const boton = e.target.closest && e.target.closest('.renombrar');
+  if (!boton) return;
+  const item = boton.closest('li');
+  const form = document.createElement('form');
+  form.className = 'renombrar-form';
+  const campo = document.createElement('input');
+  campo.type = 'text'; campo.maxLength = 60; campo.value = boton.dataset.nombre; campo.setAttribute('aria-label', 'Nombre');
+  const guardar = document.createElement('button');
+  guardar.type = 'submit'; guardar.textContent = 'Guardar';
+  const aviso = document.createElement('span');
+  aviso.className = 'renombrar-aviso'; aviso.setAttribute('role', 'status');
+  form.append(campo, guardar, aviso);
+  item.replaceChildren(form);
+  campo.focus(); campo.select();
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    guardar.disabled = true;
+    try {
+      const r = await fetch('/apodos', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jid: boton.dataset.jid, nombre: campo.value }) });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'No se pudo guardar');
+      aviso.textContent = 'Guardado. Vuelve a generar el resumen para que el texto lo use.';
+      guardar.remove(); campo.disabled = true;
+    } catch (err) { aviso.textContent = err.message; guardar.disabled = false; }
+  });
+});

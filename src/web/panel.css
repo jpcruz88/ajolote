@@ -290,3 +290,11 @@ input:focus { border-color: var(--acento); }
 .anteriores .borrar:hover { color: var(--error); }
 @media (max-width: 899px) { .pre-acciones { flex-basis: 100%; margin-left: 0; } .anteriores ul { left: 0; right: 0; width: auto; } }
 
+
+.renombrar-chat { flex: none; min-height: 32px; margin-left: 8px; padding: 0 12px; font: inherit; font-size: .85rem; color: var(--suave); background: transparent; border: 1px solid var(--borde); border-radius: 999px; cursor: pointer; }
+.renombrar-chat:hover { color: var(--acento); border-color: var(--acento); }
+.det-barra .renombrar-form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.det-barra .renombrar-form input { min-height: 40px; padding: 0 12px; font: inherit; color: var(--texto); background: var(--sup); border: 1px solid var(--borde); border-radius: var(--radio-s); }
+.det-barra .renombrar-form button { min-height: 40px; padding: 0 16px; font: inherit; font-weight: 600; color: var(--sobre-acento); background: var(--acento); border: 0; border-radius: 999px; cursor: pointer; }
+.renombrar-aviso { font-size: .85rem; color: var(--suave); }
+@media (max-width: 899px) { .renombrar-chat { display: none; } }

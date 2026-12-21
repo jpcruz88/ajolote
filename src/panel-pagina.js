@@ -185,7 +185,7 @@ ${lateral(chats, version, aviso, ahora, c.jid)}
 <main class="detalle">
 <header class="det-barra"><a class="volver solo-movil" href="/" aria-label="Todos los chats">${ICONO_ATRAS}</a>
 ${avatar(c)}
-<div class="det-cab"><h1>${nombre}</h1><p class="suave">${meta}</p></div>${c.incluido === undefined ? '' : `<label class="incluir"><input type="checkbox" data-incluir="${escaparHtml(c.jid)}"${c.incluido ? ' checked' : ''}> Incluir en Preguntar</label>`}</header>
+<div class="det-cab"><h1>${nombre}</h1><p class="suave">${meta}</p></div>${c.renombrable ? `<button type="button" class="renombrar-chat" data-jid="${escaparHtml(c.jid)}" data-nombre="${nombre}">Renombrar</button>` : ''}${c.incluido === undefined ? '' : `<label class="incluir"><input type="checkbox" data-incluir="${escaparHtml(c.jid)}"${c.incluido ? ' checked' : ''}> Incluir en Preguntar</label>`}</header>
 <form id="form-resumen" data-chat="${escaparHtml(c.jid)}" data-nombre="${nombre}" novalidate aria-label="Pedir un resumen">
 <div class="barra-form">
 <fieldset><legend class="solo-lectores">Periodo</legend>

@@ -16,6 +16,7 @@ import { conCache } from './cache.js';
 import { crearIA, crearOrden } from './ia.js';
 import { crearClaves } from './claves.js';
 import { crearConversaciones } from './conversaciones.js';
+import { crearApodos } from './apodos.js';
 import { crearMarcas, crearPreguntar, crearTranscriptorDeMarcados } from './preguntar.js';
 import { crearMemoriaGrupos } from './nombres-grupos.js';
 import pkg from '../package.json' with { type: 'json' };
@@ -355,7 +356,8 @@ export async function arrancar(env = process.env) {
   const nombresWhatsapp = conCache(() => evolution.mapaNombres(), { ttlMs: 5 * 60 * 1000 });
   nombresWhatsapp.precalentar();
   // Los chats de Instagram ('ig:…') traen su nombre del archivo que guarda la sincronización.
-  const nombres = Object.assign(async () => new Map([...(await nombresWhatsapp()), ...(await leerNombresInstagram(dir))]), { precalentar: nombresWhatsapp.precalentar });
+  const apodos = crearApodos({ archivo: join(dir, 'apodos.json') });
+  const nombres = Object.assign(async () => new Map([...(await nombresWhatsapp()), ...(await leerNombresInstagram(dir)), ...apodos.mapa()]), { precalentar: nombresWhatsapp.precalentar });
   const nombrePara = async (chat) => (await listarChats().catch(() => [])).find((c) => c.jid === chat)?.nombre;
   const sincronizacion = crearSincronizacion({ archivo: join(dir, 'sincronizacion.json') });
   const recuperar = crearRecuperacion({ almacen, vigilados, evolution });
@@ -379,6 +381,7 @@ export async function arrancar(env = process.env) {
       ordenIA,
       claves,
       marcas,
+      apodos,
       conversaciones: crearConversaciones({ archivo: join(dir, 'conversaciones-preguntar.json') }),
       alMarcar: transcribirMarcados,
       preguntar: crearPreguntar({ almacen, marcas, ia, dirReportes, nombrePara: async (chat) => await nombrePara(chat) ?? (await nombres().catch(() => new Map())).get(chat) }),

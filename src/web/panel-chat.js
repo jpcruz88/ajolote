@@ -219,3 +219,32 @@ document.addEventListener('change', async (e) => {
   const r = await fetch('/preguntar/marca', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat: caja.dataset.incluir, incluir: caja.checked }) }).catch(() => null);
   if (!r || !r.ok) caja.checked = !caja.checked;
 });
+
+// Poner a mano el nombre del contacto o grupo (WhatsApp solo da el de perfil). Se guarda en la Mac y vale en toda la app.
+document.addEventListener('click', (e) => {
+  const boton = e.target.closest && e.target.closest('.renombrar-chat');
+  if (!boton) return;
+  const cab = boton.closest('.det-barra');
+  const titulo = cab.querySelector('h1');
+  const form = document.createElement('form');
+  form.className = 'renombrar-form';
+  const campo = document.createElement('input');
+  campo.type = 'text'; campo.maxLength = 60; campo.value = boton.dataset.nombre; campo.setAttribute('aria-label', 'Nombre');
+  const guardar = document.createElement('button');
+  guardar.type = 'submit'; guardar.textContent = 'Guardar';
+  const aviso = document.createElement('span');
+  aviso.className = 'renombrar-aviso'; aviso.setAttribute('role', 'status');
+  form.append(campo, guardar, aviso);
+  titulo.replaceWith(form);
+  boton.hidden = true;
+  campo.focus(); campo.select();
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    guardar.disabled = true;
+    try {
+      const r = await fetch('/apodos', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jid: boton.dataset.jid, nombre: campo.value }) });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'No se pudo guardar');
+      location.reload();
+    } catch (err) { aviso.textContent = err.message; guardar.disabled = false; }
+  });
+});

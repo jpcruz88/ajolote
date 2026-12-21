@@ -14,7 +14,7 @@ const esMedio = (m) => m.tipo === 'imagen' || m.tipo === 'audio';
 export async function compactarConversacion(mensajes, almacen) {
   const salida = [];
   for (const m of mensajes) {
-    const c = { id: m.id, fecha: m.fecha, quien: m.propio ? 'Yo' : (String(m.nombre ?? '').trim() || 'Alguien'), propio: m.propio === true, tipo: m.tipo === 'imagen' || m.tipo === 'audio' ? m.tipo : 'texto', texto: m.texto ?? '' };
+    const c = { id: m.id, fecha: m.fecha, quien: m.propio ? 'Yo' : (String(m.nombre ?? '').trim() || 'Alguien'), ...(!m.propio && m.autor ? { autor: m.autor } : {}), propio: m.propio === true, tipo: m.tipo === 'imagen' || m.tipo === 'audio' ? m.tipo : 'texto', texto: m.texto ?? '' };
     if (esMedio(m)) {
       if (m.textoMedia) c.textoMedia = m.textoMedia;
       c.mediaId = m.mediaId;

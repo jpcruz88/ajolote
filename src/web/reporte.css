@@ -99,3 +99,10 @@ ul.temas p.origen{margin-top:6px;font-size:.9rem}
 .participantes .persona{background:none;padding:0}
 .participantes b{color:var(--suave);font-weight:600;font-size:.82rem}
 .persona{font-weight:650;color:var(--acento);background:var(--chip-bg);padding:0 4px;border-radius:4px}
+.participantes .renombrar{min-height:24px;margin-left:2px;padding:0 8px;border:0;border-radius:999px;background:none;color:var(--suave);font:inherit;font-size:.8rem;cursor:pointer}
+.participantes .renombrar:hover{color:var(--acento);text-decoration:underline}
+@media(pointer:coarse){.participantes .renombrar{min-height:44px}}
+.renombrar-form{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:2px 0}
+.renombrar-form input{min-height:36px;padding:0 10px;border:1px solid var(--borde);border-radius:8px;background:var(--sup);color:var(--texto);font:inherit}
+.renombrar-form button{min-height:36px;padding:0 14px;border:0;border-radius:999px;background:var(--acento);color:var(--sobre-acento);font:inherit;font-weight:600;cursor:pointer}
+.renombrar-aviso{font-size:.85rem;color:var(--suave)}

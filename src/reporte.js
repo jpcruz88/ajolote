@@ -37,9 +37,10 @@ function participantesDe(conversacion = []) {
   for (const m of conversacion) {
     const nombre = m.propio ? 'Tú' : String(m.quien ?? '').trim();
     if (!nombre || (!m.propio && GENERICOS.has(nombre.toLowerCase()))) continue;
-    cuenta.set(nombre, (cuenta.get(nombre) ?? 0) + 1);
+    const previo = cuenta.get(nombre) ?? { total: 0, jid: '' };
+    cuenta.set(nombre, { total: previo.total + 1, jid: previo.jid || (m.propio ? '' : String(m.autor ?? '')) });
   }
-  return [...cuenta].map(([nombre, total]) => ({ nombre, total })).sort((a, b) => b.total - a.total);
+  return [...cuenta].map(([nombre, { total, jid }]) => ({ nombre, total, jid })).sort((a, b) => b.total - a.total);
 }
 
 // Marca los nombres de los participantes dentro de un texto ya escapado, solo como palabra completa.
@@ -187,7 +188,7 @@ export function renderReporte({ chat, nombre, desde, hasta, markdown, resumen, m
     : resumen ? resumenAHtml(resumen, nombre || '', enlaceConversacion || '', conversacion || [], conPaquete ? paqueteId : '') : markdownAHtml(markdown);
   const gente = participantesDe(conversacion);
   const participantes = resumen && !vacio && gente.length > 0
-    ? `<ul class="participantes" aria-label="Participantes">${gente.slice(0, 8).map((p) => `<li><span class="persona">${escaparHtml(p.nombre)}</span> <b>${p.total}</b></li>`).join('')}${gente.length > 8 ? `<li class="mas">+${gente.length - 8} más</li>` : ''}</ul>`
+    ? `<ul class="participantes" aria-label="Participantes">${gente.slice(0, 8).map((p) => `<li><span class="persona">${escaparHtml(p.nombre)}</span> <b>${p.total}</b>${p.jid ? `<button type="button" class="renombrar" data-jid="${escaparHtml(p.jid)}" data-nombre="${escaparHtml(p.nombre)}" aria-label="Poner nombre a ${escaparHtml(p.nombre)}">Renombrar</button>` : ''}</li>`).join('')}${gente.length > 8 ? `<li class="mas">+${gente.length - 8} más</li>` : ''}</ul>`
     : '';
   const herramientas = conPaquete ? `<div class="herramientas"><button type="button" class="copiar" data-url="/reportes/${escaparHtml(paqueteId)}.md">Copiar para IA</button><a class="descargar" href="/reportes/${escaparHtml(paqueteId)}.zip" download>Descargar .zip</a><p role="status" aria-live="polite" data-estado></p></div>` : '';
   const verConversacion = enlaceConversacion ? `<a class="pestana" href="${escaparHtml(enlaceConversacion)}">Conversación</a>` : '';

@@ -16,7 +16,7 @@ const es429 = (e) => /\b429\b/.test(String(e?.message));
 // Respaldo cuando Evolution no nombra el chat: el nombre con que escribe la otra persona (ver almacen.resumenChats).
 const nombreEnMensajes = (c) => (esNombre(c?.nombreEnMensajes) ? c.nombreEnMensajes : undefined);
 
-export function crearPanel({ almacen, evolution, nombres, generar, video, sincronizacion, estadoGemini, uso, ia, ordenIA, preguntar, conversaciones, marcas, claves, alMarcar = () => {}, ahora = () => new Date() }) {
+export function crearPanel({ almacen, evolution, nombres, generar, video, sincronizacion, estadoGemini, uso, ia, ordenIA, preguntar, conversaciones, marcas, claves, apodos, alMarcar = () => {}, ahora = () => new Date() }) {
   let videoEnCurso = false;
   // jid -> nombre, de los contactos y grupos de Evolution y del mapa de nombres. Si Evolution no responde, ok=false.
   async function leerNombres() {
@@ -32,6 +32,8 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, sincro
         for (const [jid, n] of await nombres()) if (esNombre(n) && !mapa.has(jid)) mapa.set(jid, n);
       } catch { /* los nombres son un extra */ }
     }
+    // Los nombres puestos a mano valen más que los de WhatsApp.
+    for (const [jid, n] of apodos?.mapa() ?? []) mapa.set(jid, n);
     return { mapa, ok };
   }
 
@@ -101,7 +103,7 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, sincro
     const { mapa } = await leerNombres();
     const hoy = diaLocal(ahora().toISOString()) === diaLocal(c.ultimo);
     const chats = await listaDeChats(mapa);
-    return { estado: 200, html: paginaChat({ incluido: marcas ? (await marcas.leer()).has(c.chat) : undefined, jid: c.chat, nombre: await nombreDe(c, mapa), esGrupo: c.esGrupo, total: c.total, primero: c.primero, ultimo: c.ultimo, hoy }, pkg.version, ahora(), chats, avisos()) };
+    return { estado: 200, html: paginaChat({ renombrable: Boolean(apodos), incluido: marcas ? (await marcas.leer()).has(c.chat) : undefined, jid: c.chat, nombre: await nombreDe(c, mapa), esGrupo: c.esGrupo, total: c.total, primero: c.primero, ultimo: c.ultimo, hoy }, pkg.version, ahora(), chats, avisos()) };
   }
 
   async function verVideo() {
@@ -215,7 +217,18 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, sincro
     return verIA();
   }
 
+  async function ponerApodo({ cuerpo }) {
+    try {
+      await apodos.poner(cuerpo?.jid, cuerpo?.nombre);
+    } catch (e) {
+      if (e.entrada) return { estado: 400, cuerpo: { error: e.message } };
+      throw e;
+    }
+    return { estado: 200, cuerpo: { guardado: true } };
+  }
+
   const rutas = {
+    ...(apodos ? { 'POST /apodos': ponerApodo } : {}),
     ...(claves ? { 'POST /ia/clave': ponerClave } : {}),
     'GET /ajustes': verAjustes,
     ...(preguntar ? { 'GET /preguntar': verPreguntar, 'POST /preguntar': responder, 'GET /preguntar/conversaciones': listarConversaciones, 'GET /preguntar/conversacion': verConversacion, 'POST /preguntar/borrar': borrarConversacion } : {}),
