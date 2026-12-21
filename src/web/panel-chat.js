@@ -43,6 +43,10 @@ window.iniciarChat = () => {
   const dia = (mas) => { const d = new Date(); d.setDate(d.getDate() + mas); return d; };
   form.elements.desde.value = form.elements.hasta.value = iso(dia(0));
   const alternar = () => { rango.hidden = form.elements.periodo.value !== 'rango'; };
+  // El rango es una ventana flotante: se cierra al pedir algo y se reabre al tocar «Rango».
+  const cerrarRango = () => { rango.hidden = true; };
+  $('label[for="p-rango"]').addEventListener('click', () => { rango.hidden = false; });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarRango(); });
   $$('input[name="periodo"]').forEach((r) => r.addEventListener('change', alternar));
   // "Usar el último día con mensajes": deja el rango en ese día.
   const sugerido = $('[data-dia]');
@@ -68,6 +72,7 @@ window.iniciarChat = () => {
   $('#ver-conversacion').addEventListener('click', () => {
     const p = validar();
     if (!p) return;
+    cerrarRango();
     const q = new URLSearchParams({ chat: form.dataset.chat, desde: p.desde, hasta: p.hasta });
     abrir('/conversacion?' + q.toString());
   });
@@ -145,6 +150,7 @@ window.iniciarChat = () => {
   async function generar(regenerar) {
     const p = validar();
     if (!p) return;
+    cerrarRango();
     const boton = $('#generar');
     boton.disabled = true;
     boton.dataset.cargando = 'true';

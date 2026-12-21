@@ -107,6 +107,25 @@ const mac = { ancho: 1280, alto: 800, movil: false };
 const sinDesborde = 'document.documentElement.scrollWidth <= document.documentElement.clientWidth';
 const visibles = "document.querySelectorAll('#lista li:not([hidden])').length";
 const informe = {};
+// Al hacer clic en una opción, nada de lo que ya estaba en pantalla debe moverse ni cambiar de ancho.
+const HUELLA = "JSON.stringify(['.det-barra', '#form-resumen .chips', '#generar', '#ver-conversacion', '.resultado'].map((s) => { const e = document.querySelector(s); if (!e) return [s]; const r = e.getBoundingClientRect(); return [s, Math.round(r.left), Math.round(r.top), Math.round(r.width)]; })) + '|' + Math.round(document.scrollingElement.scrollTop)";
+const brincos = [];
+async function bloqueBrincos(donde, conVista) {
+  const clic = (sel) => () => js(`document.querySelector(${JSON.stringify(sel)}).click()`);
+  const pasos = [
+    ['ayer', clic('label[for=p-ayer]')], ['7 días', clic('label[for="p-7dias"]')], ['rango', clic('label[for=p-rango]')],
+    ['hoy', clic('label[for=p-hoy]')], ['rango otra vez', clic('label[for=p-rango]')], ['hoy otra vez', clic('label[for=p-hoy]')],
+    ['marca', clic('[data-incluir]')], ['desmarca', clic('[data-incluir]')],
+    ['generar', clic('#generar'), 350], ['generar listo', async () => {}, 2400],
+    ...(conVista ? [['ver conversación', clic('#ver-conversacion'), 500]] : []),
+  ];
+  for (const [nombre, accion, espera = 350] of pasos) {
+    const antes = await js(HUELLA);
+    await accion(); await dormir(espera);
+    const despues = await js(HUELLA);
+    if (antes !== despues) brincos.push(`${donde}: ${nombre}\n  antes   ${antes}\n  despues ${despues}`);
+  }
+}
 const chatPersona = 'chat?chat=' + encodeURIComponent(contactos[1].jid);
 const chatReciente = 'chat?chat=' + encodeURIComponent(contactos[0].jid);
 
@@ -151,6 +170,10 @@ if (vacio) {
   informe.sinSugerenciaSiHayHoy = await js("!document.querySelector('[data-dia]')");
   await ir(chatPersona, { ...cel, oscuro: true });
   await foto('09-movil-chat-oscuro');
+  await ir(chatPersona, { ...cel, oscuro: false });
+  await bloqueBrincos('móvil', false);
+  await ir(chatPersona, { ...mac, oscuro: false });
+  await bloqueBrincos('escritorio', true);
   await ir('', { ...mac, oscuro: false });
   await foto('08-escritorio-lista-claro');
   await ir(chatPersona, { ...mac, oscuro: true });
@@ -231,6 +254,7 @@ if (vacio) {
   informe.iaQuitaClave = await js("document.querySelector('#ia li:nth-child(2)').textContent.includes('Sin clave')");
   await ir(chatPersona, { ...cel, oscuro: false, ancho: 320, alto: 640 });
   informe.chatSinDesborde320 = await js(sinDesborde);
+  informe.chipsUnaLinea320 = await js("(() => { const t = [...document.querySelectorAll('#form-resumen .chip')].map((c) => Math.round(c.getBoundingClientRect().top)); return new Set(t).size === 1; })()");
   await js("document.querySelector('[data-incluir]').click()"); await dormir(400);
   informe.marcaGuardada = marcados.size === 1;
   await foto('13-movil-marca');
@@ -259,7 +283,9 @@ const esperado = vacio
       sinScrollDePaginaEnEscritorio: true, resumenSeAbreALaDerecha: true, listaSigueVisible: true,
       sincronizacionAvanza: true, sincronizacionFalla: true, sincronizacionFallaSinDesborde320: true, sincronizacionOcultaSinDatos: true, usoVisible: true, usoPlegable: true, usoSinDesborde320: true,
       marcaGuardada: true, repregunta: true, formatoRico: true, preguntarSinDesborde320: true,
-      listaLimpia: true, terminadaOcultaEnLista: true, terminadaSeVeEnAjustes: true, nombreLegibleConMarca: true, iaFilasConCampo: true, iaGuardaClave: true, iaSinDesborde320: true, iaQuitaClave: true, preguntarLlenaLaPantalla: true };
+      sinBrincos: true, chipsUnaLinea320: true, listaLimpia: true, terminadaOcultaEnLista: true, terminadaSeVeEnAjustes: true, nombreLegibleConMarca: true, iaFilasConCampo: true, iaGuardaClave: true, iaSinDesborde320: true, iaQuitaClave: true, preguntarLlenaLaPantalla: true };
+informe.sinBrincos = brincos.length === 0;
+if (brincos.length) console.log(brincos.join('\n'));
 const fallos = Object.entries(esperado).filter(([k, v]) => informe[k] !== v);
 console.log(JSON.stringify(informe, null, 1));
 if (fallos.length) {

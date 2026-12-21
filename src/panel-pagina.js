@@ -186,16 +186,16 @@ ${avatar(c)}
 <div class="det-cab"><h1>${nombre}</h1><p class="suave">${meta}</p></div>${c.incluido === undefined ? '' : `<label class="incluir"><input type="checkbox" data-incluir="${escaparHtml(c.jid)}"${c.incluido ? ' checked' : ''}> Incluir en Preguntar</label>`}</header>
 <form id="form-resumen" data-chat="${escaparHtml(c.jid)}" data-nombre="${nombre}" novalidate aria-label="Pedir un resumen">
 <div class="barra-form">
-<fieldset><legend>Periodo</legend>
+<fieldset><legend class="solo-lectores">Periodo</legend>
 <div class="chips">
 <input type="radio" name="periodo" value="hoy" id="p-hoy" checked><label class="chip" for="p-hoy">Hoy</label>
 <input type="radio" name="periodo" value="ayer" id="p-ayer"><label class="chip" for="p-ayer">Ayer</label>
 <input type="radio" name="periodo" value="7dias" id="p-7dias"><label class="chip" for="p-7dias">7 días</label>
-<input type="radio" name="periodo" value="rango" id="p-rango"><label class="chip" for="p-rango">Otro rango</label>
+<input type="radio" name="periodo" value="rango" id="p-rango"><label class="chip" for="p-rango">Rango</label>
 </div></fieldset>
 <div class="acciones-form">
 <button type="submit" class="boton primario" id="generar">Generar resumen</button>
-<button type="button" class="boton terciario" id="ver-conversacion">Ver conversación<span aria-hidden="true">&nbsp;›</span></button>
+<button type="button" class="boton secundario" id="ver-conversacion">Ver conversación</button>
 </div>
 </div>
 ${sugerencia}
@@ -203,10 +203,12 @@ ${sugerencia}
 <div class="campo"><label for="desde">Desde</label><input type="date" id="desde" name="desde"></div>
 <div class="campo"><label for="hasta">Hasta</label><input type="date" id="hasta" name="hasta"></div>
 </div>
-<div id="estado" aria-live="polite"></div>
 </form>
+<div class="resultado">
+<div id="estado" aria-live="polite"></div>
 <p id="vista-ayuda">Elige el periodo y pide el resumen, o abre la conversación. Aparecerá aquí.</p>
 <div id="vista" hidden><iframe id="marco" title="Resumen o conversación"></iframe></div>
+</div>
 </main>
 </div>`;
   return documento(c.nombre, cuerpo, `<script>${JS_LISTA}</script>\n<script>${JS_CHAT}</script>`);
