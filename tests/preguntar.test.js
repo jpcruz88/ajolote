@@ -96,3 +96,29 @@ test('el panel marca chats y recibe preguntas', async () => {
   assert.equal((await panel({ metodo: 'POST', ruta: '/preguntar', cuerpo: { pregunta: '  ' } })).estado, 400);
   assert.equal((await panel({ metodo: 'POST', ruta: '/preguntar', cuerpo: { pregunta: 'hola' } })).cuerpo.respuesta, 'hola');
 });
+
+test('avisa cada paso real al responder: leer, pensar qué buscar, buscar y redactar', () => conCarpeta(async ({ dir, almacen, marcas }) => {
+  await marcas.marcar(MARCADO, true);
+  await almacen.guardar(msg(MARCADO, 'a2', 'La cotización quedó en 500 pesos'));
+  const ia = iaFalsa({ buscar: ['cotizacion'] }, { respuesta: 'Quedó en 500.', fuentes: [] });
+  const pasos = [];
+  await crearPreguntar({ almacen, marcas, ia, dirReportes: join(dir, 'reportes'), nombrePara: async () => 'Ana' })({ pregunta: '¿en cuánto quedó?', alAvanzar: (etapa, texto) => pasos.push([etapa, texto]) });
+  assert.deepEqual(pasos.map((p) => p[0]), [1, 2, 3, 4]);
+  assert.ok(pasos.every((p) => typeof p[1] === 'string' && p[1].length > 5));
+}));
+
+test('el panel informa del avance de una pregunta con su token y lo olvida al terminar', async () => {
+  let soltar;
+  const espera = new Promise((r) => { soltar = r; });
+  const preguntar = async ({ alAvanzar }) => { alAvanzar(2, 'Pensando qué buscar'); await espera; return { respuesta: 'listo', fuentes: [] }; };
+  const panel = crearPanel({ almacen: {}, marcas: { marcar: async () => {} }, preguntar, conversaciones: { obtener: async () => null, agregar: async ({ respuesta }) => ({ id: 'c1', respuesta }) } });
+  const token = 'tok-prueba-12345';
+  const enCurso = panel({ metodo: 'POST', ruta: '/preguntar', cuerpo: { pregunta: 'hola', token } });
+  await new Promise((r) => setTimeout(r, 20));
+  const a = await panel({ metodo: 'GET', ruta: '/preguntar/progreso', consulta: `token=${token}` });
+  assert.deepEqual(a.cuerpo, { etapa: 2, total: 4, texto: 'Pensando qué buscar' });
+  soltar();
+  assert.equal((await enCurso).cuerpo.respuesta, 'listo');
+  assert.equal((await panel({ metodo: 'GET', ruta: '/preguntar/progreso', consulta: `token=${token}` })).cuerpo.etapa, 0);
+  assert.equal((await panel({ metodo: 'GET', ruta: '/preguntar/progreso', consulta: 'token=../x' })).estado, 400);
+});

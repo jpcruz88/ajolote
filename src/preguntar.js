@@ -68,6 +68,9 @@ const REGLAS = `Eres el asistente del dueño de estos chats ("yo" en los mensaje
 const recortar = (t) => (t.length > LARGO_LINEA ? `${t.slice(0, LARGO_LINEA)}…` : t);
 const textoDe = (m) => [m.texto, m.textoMedia].filter(Boolean).join(' | ') || `[${m.tipo}]`;
 
+// Pasos que avisa alAvanzar al responder (para la barra de avance).
+export const PASOS_PREGUNTAR = 4;
+
 export function crearPreguntar({ almacen, marcas, ia, dirReportes, nombrePara = async () => undefined }) {
   async function resumenesDe(marcados) {
     const archivos = await readdir(dirReportes).catch(() => []);
@@ -155,23 +158,27 @@ export function crearPreguntar({ almacen, marcas, ia, dirReportes, nombrePara = 
     return vistas.slice(0, 6);
   }
 
-  return async function preguntar({ pregunta, historial = [] }) {
+  return async function preguntar({ pregunta, historial = [], alAvanzar = () => {} }) {
     const marcados = await marcas.leer();
     if (marcados.size === 0) return { respuesta: 'Marca al menos un chat con «Incluir en Preguntar», arriba de la conversación.', fuentes: [] };
     const previas = historial.slice(-6).map((h) => `Pregunté: ${h.pregunta}\nRespondiste: ${h.respuesta}`).join('\n');
     const encabezado = `${REGLAS}\n${previas ? `\nConversación previa:\n${previas}\n` : ''}\nPregunta: ${pregunta}\n`;
     const { citas, etiqueta } = crearCitas();
 
+    alAvanzar(1, 'Leyendo los resúmenes de tus chats marcados');
     const resumido = await textoResumenes(await resumenesDe(marcados), { etiqueta });
     const nombres = await Promise.all([...marcados].map(async (chat) => await nombrePara(chat) || 'Chat'));
     const marcadosTexto = `Chats marcados: ${nombres.join(', ')}`;
 
     // Primero solo se piden palabras para buscar; la respuesta se arma con todo junto.
+    alAvanzar(2, 'Pensando qué buscar');
     const pedido = leerJson((await ia.generar({ prompt: `${encabezado}\n${marcadosTexto}\n\nDevuelve JSON {"buscar": []} con de 3 a 8 palabras sueltas (con sinónimos) para encontrar en los mensajes lo que pregunta.` })).texto);
     const palabras = Array.isArray(pedido.buscar) && pedido.buscar.length > 0 ? pedido.buscar.map(String) : String(pregunta).split(/\s+/).filter((p) => p.length >= 4);
+    alAvanzar(3, 'Buscando en los mensajes');
     const mensajes = await mensajesRelevantes(marcados, palabras, { etiqueta });
     const nada = { respuesta: 'No lo encontré en los chats marcados.', fuentes: [] };
     if (!resumido && !mensajes) return nada;
+    alAvanzar(4, 'Redactando la respuesta');
     const final = leerJson((await ia.generar({ prompt: `${encabezado}\n${marcadosTexto}\n\nDevuelve JSON {"respuesta": "", "fuentes": []}.\n\nResúmenes:\n${resumido || '(no hay)'}\n\nMensajes (coincidencias y los más recientes):\n${mensajes || '(no hay)'}` })).texto);
     return final.respuesta ? { respuesta: final.respuesta, fuentes: await fuentes(final.fuentes, citas) } : nada;
   };

@@ -8,6 +8,7 @@ import { TEXTO_AVISO } from './estado-gemini.js';
 import pkg from '../package.json' with { type: 'json' };
 import { esNombre } from './nombres.js';
 import { parejasDelMismoContacto } from './chats.js';
+import { PASOS_PREGUNTAR } from './preguntar.js';
 
 const AVISO_DESCONECTADO = 'WhatsApp está desconectado: no se puede cargar la lista de contactos. Los chats guardados y sus reportes siguen disponibles.';
 export const AVISO_SESION_CERRADA = 'WhatsApp está desconectado: no llegan mensajes nuevos. En la Mac abre http://127.0.0.1:8080/manager y escanea el QR otra vez.';
@@ -18,6 +19,8 @@ const nombreEnMensajes = (c) => (esNombre(c?.nombreEnMensajes) ? c.nombreEnMensa
 
 export function crearPanel({ almacen, evolution, nombres, generar, video, sincronizacion, estadoGemini, uso, ia, ordenIA, preguntar, conversaciones, marcas, claves, apodos, alMarcar = () => {}, ahora = () => new Date() }) {
   let videoEnCurso = false;
+  const avances = new Map(); // token de la pregunta -> { etapa, total, texto }
+  const FORMA_TOKEN = /^[\w-]{8,40}$/;
   // jid -> nombre, de los contactos y grupos de Evolution y del mapa de nombres. Si Evolution no responde, ok=false.
   async function leerNombres({ conApodos = true } = {}) {
     const mapa = new Map();
@@ -182,15 +185,24 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, sincro
     const previa = typeof cuerpo.id === 'string' ? await conversaciones.obtener(cuerpo.id) : null;
     if (cuerpo.id && !previa) return { estado: 404, cuerpo: { error: 'Esa conversación ya no existe' } };
     const historial = (previa?.mensajes ?? []).slice(-6).map((m) => ({ pregunta: m.pregunta, respuesta: m.respuesta }));
+    const token = typeof cuerpo.token === 'string' && FORMA_TOKEN.test(cuerpo.token) ? cuerpo.token : null;
     try {
-      const r = await preguntar({ pregunta, historial });
+      const r = await preguntar({ pregunta, historial, alAvanzar: (etapa, texto) => { if (token) avances.set(token, { etapa, total: PASOS_PREGUNTAR, texto }); } });
       const guardada = await conversaciones.agregar({ id: previa?.id, pregunta, respuesta: r.respuesta, fuentes: r.fuentes });
       return { estado: 200, cuerpo: { id: guardada.id, ...r } };
     } catch (e) {
       if (e.sinProveedor) return { estado: 502, cuerpo: { error: e.message } };
       if (es429(e)) return { estado: 502, cuerpo: { error: AVISO_GEMINI } };
       throw e;
+    } finally {
+      if (token) avances.delete(token);
     }
+  }
+
+  async function verProgreso({ consulta }) {
+    const token = new URLSearchParams(consulta).get('token') ?? '';
+    if (!FORMA_TOKEN.test(token)) return { estado: 400, cuerpo: { error: 'token no válido' } };
+    return { estado: 200, cuerpo: avances.get(token) ?? { etapa: 0, total: PASOS_PREGUNTAR, texto: '' } };
   }
 
   async function listarConversaciones() {
@@ -240,7 +252,7 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, sincro
     ...(apodos ? { 'POST /apodos': ponerApodo, 'GET /nombres': verNombres } : {}),
     ...(claves ? { 'POST /ia/clave': ponerClave } : {}),
     'GET /ajustes': verAjustes,
-    ...(preguntar ? { 'GET /preguntar': verPreguntar, 'POST /preguntar': responder, 'GET /preguntar/conversaciones': listarConversaciones, 'GET /preguntar/conversacion': verConversacion, 'POST /preguntar/borrar': borrarConversacion } : {}),
+    ...(preguntar ? { 'GET /preguntar': verPreguntar, 'POST /preguntar': responder, 'GET /preguntar/conversaciones': listarConversaciones, 'GET /preguntar/progreso': verProgreso, 'GET /preguntar/conversacion': verConversacion, 'POST /preguntar/borrar': borrarConversacion } : {}),
     ...(marcas ? { 'POST /preguntar/marca': marcarChat } : {}),
     'GET /ia': verIA,
     'POST /ia': ordenarIA,

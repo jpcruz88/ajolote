@@ -70,7 +70,7 @@ const panel = crearPanel({
   conversaciones,
   apodos,
   marcas: { leer: async () => marcados, marcar: async (chat, si) => (si ? marcados.add(chat) : marcados.delete(chat)) },
-  preguntar: async ({ pregunta, historial }) => ({ respuesta: `Respuesta ${historial.length + 1} a: ${pregunta}.\n\n- **Cotización:** quedó en 500 pesos.\n- **Entrega:** falta confirmar.`, fuentes: [{ nombre: 'Ana Beltrán', fecha: '2026-11-09 09:02', url: '/conversacion?chat=demo' }] }),
+  preguntar: async ({ pregunta, historial, alAvanzar }) => (pregunta.includes('lenta') && (alAvanzar(3, 'Buscando en los mensajes'), await new Promise((r) => setTimeout(r, 2500))), { respuesta: `Respuesta ${historial.length + 1} a: ${pregunta}.\n\n- **Cotización:** quedó en 500 pesos.\n- **Entrega:** falta confirmar.`, fuentes: [{ nombre: 'Ana Beltrán', fecha: '2026-11-09 09:02', url: '/conversacion?chat=demo' }] }),
   evolution: { listarChats: async () => contactos },
   sincronizacion: { leer: async () => vistaSync },
   uso: { resumen: async () => vistaUso },
@@ -312,6 +312,15 @@ if (vacio) {
   await ir('preguntar', { ancho: 1280, alto: 800, movil: false, oscuro: true });
   await preguntarUna('¿en cuánto quedó la cotización?');
   await foto('15-escritorio-preguntar');
+  // Mientras responde se ve el avance: barra, paso actual y tiempo.
+  await ir('preguntar?nueva', { ...cel, oscuro: false, ancho: 390, alto: 844 });
+  await dormir(400);
+  await js("document.querySelector('#pregunta').value = 'una pregunta lenta'; document.querySelector('#form-preguntar button').click()");
+  await dormir(1700);
+  informe.avanceVisible = await js("document.querySelector('.prog-pasos li.activo')?.textContent === 'Buscar en mensajes' && Number(document.querySelector('.prog-barra').getAttribute('aria-valuenow')) > 20 && /Paso 3 de 4 · \\d+ s/.test(document.querySelector('.prog-meta').textContent)");
+  await foto('19-movil-avance');
+  await dormir(1800);
+  informe.avanceSeReemplaza = await n('.progreso') === 0 && await js("document.querySelector('#charla > li.suya p').textContent.startsWith('Respuesta')");
   // Pantalla «Nombres»: se escribe el nombre propio y queda guardado; cabe en 320 px.
   await ir('nombres', { ...cel, oscuro: false, ancho: 320, alto: 640 });
   await dormir(500);
@@ -332,7 +341,7 @@ const esperado = vacio
       sinScrollDePaginaEnEscritorio: true, resumenSeAbreALaDerecha: true, listaSigueVisible: true,
       sincronizacionAvanza: true, sincronizacionFalla: true, sincronizacionFallaSinDesborde320: true, sincronizacionOcultaSinDatos: true, usoVisible: true, usoPlegable: true, usoSinDesborde320: true,
       marcaGuardada: true, repregunta: true, formatoRico: true, preguntarSinDesborde320: true,
-      desdePreguntarFunciona: true, desdeAjustesFunciona: true, conversacionRestaurada: true, nuevaConversacionLimpia: true, listaAnteriores: true, abreAnterior: true, borrarPideConfirmar: true, borrarQuitaLaConversacion: true, anterioresSinDesborde320: true, nombresListaPersonas: true, nombresGuarda: true, nombresSinDesborde320: true, sinBrincos: true, chipsUnaLinea320: true, listaLimpia: true, terminadaOcultaEnLista: true, terminadaSeVeEnAjustes: true, nombreLegibleConMarca: true, iaFilasConCampo: true, iaGuardaClave: true, iaSinDesborde320: true, iaQuitaClave: true, preguntarLlenaLaPantalla: true };
+      desdePreguntarFunciona: true, desdeAjustesFunciona: true, conversacionRestaurada: true, nuevaConversacionLimpia: true, listaAnteriores: true, abreAnterior: true, borrarPideConfirmar: true, borrarQuitaLaConversacion: true, anterioresSinDesborde320: true, nombresListaPersonas: true, nombresGuarda: true, nombresSinDesborde320: true, avanceVisible: true, avanceSeReemplaza: true, sinBrincos: true, chipsUnaLinea320: true, listaLimpia: true, terminadaOcultaEnLista: true, terminadaSeVeEnAjustes: true, nombreLegibleConMarca: true, iaFilasConCampo: true, iaGuardaClave: true, iaSinDesborde320: true, iaQuitaClave: true, preguntarLlenaLaPantalla: true };
 informe.sinBrincos = brincos.length === 0;
 if (brincos.length) console.log(brincos.join('\n'));
 const fallos = Object.entries(esperado).filter(([k, v]) => informe[k] !== v);

@@ -117,6 +117,65 @@
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') anteriores.open = false; });
   document.getElementById('nueva-conversacion').addEventListener('click', () => { limpiar(); campo.focus(); });
 
+  // Barra de avance: los pasos son los reales del servidor (se consultan cada rato). Dentro de cada paso la barra
+  // avanza sola para que se note que sigue trabajando; no promete un tiempo, solo cuántos pasos van.
+  const PASOS = ['Leer resúmenes', 'Decidir qué buscar', 'Buscar en mensajes', 'Redactar la respuesta'];
+  function cargando(token) {
+    const li = nodo('li', 'suya cargando');
+    const caja = nodo('div', 'progreso');
+    caja.setAttribute('role', 'status');
+    const titulo = nodo('p', 'prog-titulo', 'Empezando…');
+    const barra = nodo('div', 'prog-barra');
+    barra.setAttribute('role', 'progressbar');
+    barra.setAttribute('aria-valuemin', '0');
+    barra.setAttribute('aria-valuemax', '100');
+    const relleno = nodo('span', 'prog-relleno');
+    barra.append(relleno);
+    const lista = nodo('ol', 'prog-pasos');
+    const items = PASOS.map((t) => { const i = nodo('li', 'pendiente', t); lista.append(i); return i; });
+    const meta = nodo('p', 'prog-meta', '');
+    caja.append(titulo, barra, lista, meta);
+    li.append(caja);
+    charla.append(li);
+    li.scrollIntoView({ block: 'end' });
+    const inicio = Date.now();
+    let etapa = 0;
+    let visto = 0;
+    const pintar = () => {
+      const objetivo = etapa === 0 ? 0.04 : (etapa - 0.12) / PASOS.length;
+      visto += (objetivo - visto) * 0.08;
+      const pct = Math.round(Math.max(visto, 0.03) * 100);
+      relleno.style.width = pct + '%';
+      barra.setAttribute('aria-valuenow', String(pct));
+      items.forEach((it, i) => { it.className = i + 1 < etapa ? 'hecho' : i + 1 === etapa ? 'activo' : 'pendiente'; });
+      meta.textContent = (etapa ? 'Paso ' + etapa + ' de ' + PASOS.length + ' · ' : '') + Math.round((Date.now() - inicio) / 1000) + ' s';
+    };
+    const consultar = async () => {
+      try {
+        const r = await fetch('/preguntar/progreso?token=' + token, { cache: 'no-store' });
+        if (!r.ok) return;
+        const v = await r.json();
+        if (v.etapa > 0) { etapa = v.etapa; titulo.textContent = v.texto + '…'; }
+      } catch (e) { /* el resultado lo da la petición principal */ }
+    };
+    const animacion = setInterval(pintar, 120);
+    const sondeo = setInterval(consultar, 700);
+    pintar();
+    return {
+      li,
+      terminar() {
+        clearInterval(animacion); clearInterval(sondeo);
+        return new Promise((fin) => {
+          etapa = PASOS.length + 1; visto = 1; relleno.style.width = '100%';
+          items.forEach((it) => { it.className = 'hecho'; });
+          titulo.textContent = 'Listo';
+          setTimeout(fin, 250);
+        });
+      },
+      parar() { clearInterval(animacion); clearInterval(sondeo); },
+    };
+  }
+
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const pregunta = campo.value.trim();
@@ -124,15 +183,20 @@
     boton.disabled = true;
     campo.value = '';
     burbuja('mia', pregunta);
-    const espera = burbuja('suya', 'Buscando…');
+    const token = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2));
+    const carga = cargando(token);
+    const espera = carga.li;
     try {
-      const r = await fetch('/preguntar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pregunta, id }) });
+      const r = await fetch('/preguntar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pregunta, id, token }) });
       const v = await r.json();
       if (!r.ok) throw new Error(v.error || 'No se pudo responder');
+      await carga.terminar();
       pintarRespuesta(espera, v);
+      espera.className = 'suya';
       id = v.id;
       history.replaceState(null, '', url(id));
     } catch (err) {
+      carga.parar();
       espera.className = 'suya error';
       espera.replaceChildren(nodo('p', '', err.message + '. Intenta de nuevo.'));
     } finally {
