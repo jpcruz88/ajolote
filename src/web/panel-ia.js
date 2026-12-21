@@ -65,7 +65,7 @@
     const lista = nodo('ol');
     proveedores.forEach((p, i) => lista.append(fila(p, i, proveedores)));
     const det = nodo('details');
-    det.open = !!caja.querySelector('details[open]');
+    det.open = caja.hasAttribute('data-abierto') || !!caja.querySelector('details[open]');
     det.append(resumen, lista);
     caja.replaceChildren(det);
     caja.hidden = false;

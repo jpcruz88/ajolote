@@ -21,6 +21,7 @@ const FAVICON = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://w
 const ICONO_GRUPO = '<circle cx="9" cy="8" r="3"/><path d="M3.5 19c.5-3 2.8-5 5.5-5s5 2 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.2c2.4.2 4.2 1.9 4.7 4.3"/>';
 const ICONO_BUSCAR = svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>');
 const ICONO_FLECHA = svg('<path d="m9 6 6 6-6 6"/>').replace('<svg ', '<svg class="flecha" ');
+const ICONO_AJUSTES = svg('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>');
 const ICONO_ATRAS = svg('<path d="m15 6-6 6 6 6"/>');
 
 function inicial(nombre) {
@@ -70,11 +71,15 @@ ${ICONO_FLECHA}</a></li>`;
 // Avance de la sincronización del historial. Lee /sincronizacion: cada 5 s mientras sincroniza, cada 30 s si no.
 const JS_SYNC = recurso('panel-sync.js');
 
-// La columna izquierda: buscador, filtro y lista. Igual en la pantalla inicial y en cada chat.
+// Bloque de avance de la sincronización. Con `siempre` también muestra «terminada» (en Ajustes).
+const bloqueSync = (siempre = false) => `<div id="sync" class="sync" role="status" aria-live="polite"${siempre ? ' data-siempre' : ''} hidden><p class="sync-titulo" id="sync-titulo"></p><progress id="sync-barra" max="100" hidden></progress><p class="suave" id="sync-detalle"></p></div>
+<script>${JS_SYNC}</script>`;
+
 const JS_USO = recurso('panel-uso.js');
 const JS_IA = recurso('panel-ia.js');
 
-function lateral(chats, version, aviso, ahora, activo, conVideo = false) {
+// La columna izquierda: lo justo para llegar a un chat. Gasto, proveedores y claves viven en Ajustes.
+function lateral(chats, version, aviso, ahora, activo, conSync = true) {
   const cuerpo = chats.length === 0
     ? `<div class="vacio"><p><strong>Todavía no hay mensajes guardados.</strong></p><p class="suave">Aparecen aquí en cuanto WhatsApp manda los primeros chats al servicio.</p></div>`
     : `<div class="lat-cuerpo"><label class="solo-lectores" for="buscar">Buscar entre ${chats.length} ${chats.length === 1 ? 'chat' : 'chats'}</label>
@@ -91,19 +96,31 @@ ${chats.map((c) => fila(c, ahora, c.jid === activo)).join('\n')}
 </ul>
 <button type="button" class="boton secundario" id="mas" hidden>Mostrar más</button></div>`;
   return `<aside class="lateral" aria-label="Chats">
-<div class="lat-cab"><span class="logo">${svg(GLOBO)}</span><p class="marca"><a href="/">Ajolote</a></p></div>
+<div class="lat-cab"><span class="logo">${svg(GLOBO)}</span><p class="marca"><a href="/">Ajolote</a></p><a class="icono-lat" href="/ajustes" aria-label="Ajustes"${activo === 'ajustes' ? ' aria-current="page"' : ''}>${ICONO_AJUSTES}</a></div>
 <p class="lat-preguntar"><a class="boton secundario" href="/preguntar"${activo === 'preguntar' ? ' aria-current="page"' : ''}>Preguntar</a></p>
 <div class="aviso-global"><p id="aviso" class="msg error" role="alert"${aviso ? '' : ' hidden'}>${escaparHtml(aviso)}</p></div>
-<div id="sync" class="sync" role="status" aria-live="polite" hidden><p class="sync-titulo" id="sync-titulo"></p><progress id="sync-barra" max="100" hidden></progress><p class="suave" id="sync-detalle"></p></div>
-<script>${JS_SYNC}</script>
-<div id="uso" class="uso" role="status" hidden></div>
-<script>${JS_USO}</script>
-<div id="ia" class="uso" hidden></div>
-<script>${JS_IA}</script>
-${conVideo ? `<p class="lat-video"><a href="/video"${activo === 'video' ? ' aria-current="page"' : ''}>Resumir un video de Instagram</a></p>` : ''}
+${conSync ? bloqueSync() : ''}
 ${cuerpo}
 ${pie(version)}
 </aside>`;
+}
+
+export function paginaAjustes(chats, version, conVideo, ahora = new Date()) {
+  const cuerpo = `<div class="app con-chat">
+${lateral(chats, version, '', ahora, 'ajustes', false)}
+<main class="detalle">
+<header class="det-barra"><a class="volver solo-movil" href="/" aria-label="Todos los chats">${ICONO_ATRAS}</a>
+<div class="det-cab"><h1>Ajustes</h1><p class="suave">Sincronización, gasto de IA y claves.</p></div></header>
+<div class="ajustes">
+<section aria-labelledby="h-sync"><h2 id="h-sync">Sincronización</h2>${bloqueSync(true)}</section>
+<section aria-labelledby="h-gasto"><h2 id="h-gasto">Gasto de IA</h2><div id="uso" class="uso" role="status" data-abierto hidden></div></section>
+<section aria-labelledby="h-ia"><h2 id="h-ia">Proveedores de IA</h2><p class="suave">Se usa el primero; si no tiene saldo o no responde, pasa al siguiente.</p><div id="ia" class="uso" data-abierto hidden></div></section>
+${conVideo ? '<section aria-labelledby="h-herr"><h2 id="h-herr">Herramientas</h2><a class="boton secundario" href="/video">Resumir un video de Instagram</a></section>' : ''}
+</div>
+${pie(version)}
+</main>
+</div>`;
+  return documento('Ajustes', cuerpo, `<script>${JS_LISTA}</script>\n<script>${JS_USO}</script>\n<script>${JS_IA}</script>`);
 }
 
 const JS_VIDEO = recurso('panel-video.js');
@@ -129,7 +146,7 @@ ${lateral(chats, version, '', ahora, 'preguntar')}
 
 export function paginaVideo(chats, version, ahora = new Date()) {
   const cuerpo = `<div class="app con-chat">
-${lateral(chats, version, '', ahora, 'video', true)}
+${lateral(chats, version, '', ahora, 'video')}
 <main class="detalle">
 <header class="det-barra"><a class="volver solo-movil" href="/" aria-label="Todos los chats">${ICONO_ATRAS}</a>
 <div class="det-cab"><h1>Resumir un video de Instagram</h1><p class="suave">Pega el enlace de un reel o video. Se baja, se resume con Gemini y no se guarda.</p></div></header>
@@ -146,9 +163,9 @@ ${pie(version)}
 }
 
 // chats: [{ jid, nombre, numero?, esGrupo, total, ultimo }] ya ordenados, el más reciente primero.
-export function pagina(chats, version, aviso = '', ahora = new Date(), conVideo = false) {
+export function pagina(chats, version, aviso = '', ahora = new Date()) {
   const cuerpo = `<div class="app">
-${lateral(chats, version, aviso, ahora, null, conVideo)}
+${lateral(chats, version, aviso, ahora, null)}
 <main class="detalle detalle-vacio solo-escritorio"><div><span class="vacio-logo">${svg(GLOBO)}</span><h2>Elige un chat</h2><p>Su resumen o su conversación aparecen aquí.</p></div></main>
 </div>`;
   return documento('Ajolote', cuerpo, `<script>${JS_LISTA}</script>\n<script>${JS_CHAT}</script>`);
@@ -156,13 +173,13 @@ ${lateral(chats, version, aviso, ahora, null, conVideo)}
 
 // c: { jid, nombre, esGrupo, total, primero, ultimo, hoy }  hoy: ¿hay mensajes de hoy?
 // chats: la misma lista de la pantalla inicial, para mostrarla a la izquierda.
-export function paginaChat(c, version, ahora = new Date(), chats = [], conVideo = false, aviso = '') {
+export function paginaChat(c, version, ahora = new Date(), chats = [], aviso = '') {
   const nombre = escaparHtml(c.nombre);
   const meta = `${plural(c.total)}, ${escaparHtml(etiquetaRango(c.primero, c.ultimo))}`;
   const dia = diaLocal(c.ultimo);
   const sugerencia = c.hoy ? '' : `<p class="ultimo">Hoy no hay mensajes. El último fue ${escaparHtml(etiquetaReciente(c.ultimo, ahora))}. <button type="button" class="enlace" data-dia="${escaparHtml(dia)}">Usar ese día</button></p>`;
   const cuerpo = `<div class="app con-chat">
-${lateral(chats, version, aviso, ahora, c.jid, conVideo)}
+${lateral(chats, version, aviso, ahora, c.jid)}
 <main class="detalle">
 <header class="det-barra"><a class="volver solo-movil" href="/" aria-label="Todos los chats">${ICONO_ATRAS}</a>
 ${avatar(c)}

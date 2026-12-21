@@ -189,29 +189,39 @@ if (vacio) {
   await ir('', { ...cel, oscuro: false, ancho: 320, alto: 640 });
   informe.sinDesbordeHorizontal320 = await js(sinDesborde);
   await dormir(500);
+  // La lista queda limpia: gasto y proveedores viven en Ajustes, y la sincronización terminada no ocupa lugar.
+  informe.listaLimpia = await js("!document.querySelector('#uso') && !document.querySelector('#ia') && !!document.querySelector('a[href=\"/ajustes\"][aria-label=\"Ajustes\"]') && document.querySelectorAll('.lateral a.boton').length === 1 && document.querySelectorAll('.lateral button:not(#mas)').length === 0");
+  await ir('ajustes', { ...cel, oscuro: false, ancho: 320, alto: 640 });
+  await dormir(500);
   informe.usoVisible = await js("(() => { const c = document.querySelector('#uso'); return !c.hidden && c.querySelector('.uso-titulo').textContent === 'IA este mes · US$ 1.23' && c.querySelectorAll('li').length === 3 && c.querySelector('li').textContent.includes('Transcripciones'); })()");
   informe.usoSinDesborde320 = await js(sinDesborde);
   const usoVe = "(() => document.querySelector('#uso li').checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true }))()";
-  const usoCerrado = await js("!document.querySelector('#uso details').open") && !(await js(usoVe));
+  const usoAbierto = await js("document.querySelector('#uso details').open") && await js(usoVe);
+  await foto('12-movil-ajustes');
   await js("document.querySelector('#uso summary').click()");
   await dormir(100);
-  informe.usoPlegable = usoCerrado && await js(usoVe) && await js("document.querySelector('#uso .uso-hoy').textContent === 'Hoy US$ 0.12'");
-  await foto('12-movil-uso');
-  await js("document.querySelector('#uso details').open = false");
+  informe.usoPlegable = usoAbierto && !(await js(usoVe)) && await js("document.querySelector('#uso .uso-hoy').textContent === 'Hoy US$ 0.12'");
+  await js("document.querySelector('#uso summary').click()");
   informe.sincronizacionAvanza = await js("(() => { const c = document.querySelector('#sync'); return !c.hidden && c.querySelector('#sync-titulo').textContent === 'Sincronizando el historial · 64 %' && c.querySelector('#sync-detalle').textContent.startsWith('Faltan unos 3 min') && document.querySelector('#sync-barra').value === 64; })()");
   vistaSync = { estado: 'fallo', progreso: 40, faltanMin: null, guardados: 800, recibidos: 900, hace: 120, error: 'No se pudieron guardar los mensajes de un lote del historial' };
   await ir('', { ...cel, oscuro: false, ancho: 320, alto: 640 });
   await dormir(500);
   informe.sincronizacionFalla = await js("(() => { const c = document.querySelector('#sync'); return !c.hidden && c.classList.contains('error') && c.querySelector('#sync-titulo').textContent === 'La sincronización falló' && c.querySelector('#sync-detalle').textContent.includes('No se pudieron guardar') && document.querySelector('#sync-barra').hidden; })()");
   informe.sincronizacionFallaSinDesborde320 = await js(sinDesborde);
+  vistaSync = { estado: 'terminado', progreso: 100, faltanMin: null, guardados: 800, recibidos: 800, hace: 7200, error: null };
+  await ir('', { ...cel, oscuro: false, ancho: 320, alto: 640 });
+  await dormir(500);
+  informe.terminadaOcultaEnLista = await js("document.querySelector('#sync').hidden");
+  await ir('ajustes', { ...cel, oscuro: false, ancho: 320, alto: 640 });
+  await dormir(500);
+  informe.terminadaSeVeEnAjustes = await js("!document.querySelector('#sync').hidden && document.querySelector('#sync-titulo').textContent === 'Sincronización terminada'");
   vistaSync = { estado: 'sin-datos', progreso: null, faltanMin: null, guardados: 0, recibidos: 0, hace: 0, error: null };
   await ir('', { ...cel, oscuro: false, ancho: 320, alto: 640 });
   await dormir(500);
   informe.sincronizacionOcultaSinDatos = await js("document.querySelector('#sync').hidden");
   // Las claves de IA se ponen en el panel; la clave completa nunca vuelve a la página.
-  await ir('', { ...cel, oscuro: false, ancho: 320, alto: 640 });
+  await ir('ajustes', { ...cel, oscuro: false, ancho: 320, alto: 640 });
   await dormir(500);
-  await js("document.querySelector('#ia summary').click()"); await dormir(100);
   informe.iaFilasConCampo = await js("document.querySelectorAll('#ia li').length === 3 && document.querySelectorAll('#ia input[type=password]').length === 3 && document.querySelector('#ia li').textContent.includes('…9f2a')");
   await js("const f = document.querySelector('#ia li:nth-child(2) form'); f.querySelector('input').value = 'sk-prueba-1234567890wxyz'; f.querySelector('button[type=submit]').click()"); await dormir(500);
   informe.iaGuardaClave = await js("(() => { const li = document.querySelector('#ia li:nth-child(2)'); return li.textContent.includes('…wxyz') && li.querySelector('input').value === '' && !document.documentElement.outerHTML.includes('1234567890wxyz') && document.querySelector('#ia details').open; })()");
@@ -249,7 +259,7 @@ const esperado = vacio
       sinScrollDePaginaEnEscritorio: true, resumenSeAbreALaDerecha: true, listaSigueVisible: true,
       sincronizacionAvanza: true, sincronizacionFalla: true, sincronizacionFallaSinDesborde320: true, sincronizacionOcultaSinDatos: true, usoVisible: true, usoPlegable: true, usoSinDesborde320: true,
       marcaGuardada: true, repregunta: true, formatoRico: true, preguntarSinDesborde320: true,
-      nombreLegibleConMarca: true, iaFilasConCampo: true, iaGuardaClave: true, iaSinDesborde320: true, iaQuitaClave: true, preguntarLlenaLaPantalla: true };
+      listaLimpia: true, terminadaOcultaEnLista: true, terminadaSeVeEnAjustes: true, nombreLegibleConMarca: true, iaFilasConCampo: true, iaGuardaClave: true, iaSinDesborde320: true, iaQuitaClave: true, preguntarLlenaLaPantalla: true };
 const fallos = Object.entries(esperado).filter(([k, v]) => informe[k] !== v);
 console.log(JSON.stringify(informe, null, 1));
 if (fallos.length) {

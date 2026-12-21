@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { crearUso, costoDe } from '../src/uso-gemini.js';
 import { crearPanel } from '../src/panel.js';
-import { pagina } from '../src/panel-pagina.js';
+import { pagina, paginaAjustes } from '../src/panel-pagina.js';
 
 const GEMINI = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent';
 const cuerpo = (mime) => JSON.stringify({ contents: [{ parts: [{ text: 'prompt' }, ...(mime ? [{ inlineData: { mimeType: mime, data: 'AAAA' } }] : [])] }] });
@@ -89,8 +89,9 @@ test('GET /uso del panel devuelve el resumen, y vacío si no hay registro de uso
   assert.equal(v.cuerpo.mes.llamadas, 0);
 });
 
-test('la página trae el bloque de gasto arriba y lo pide a /uso', () => {
-  const html = pagina([], '0.0.0');
-  assert.match(html, /<div id="uso" class="uso" role="status" hidden>/);
+test('Ajustes trae el bloque de gasto y lo pide a /uso; la lista de chats ya no', () => {
+  const html = paginaAjustes([], '0.0.0', false);
+  assert.match(html, /<div id="uso" class="uso" role="status" data-abierto hidden>/);
+  assert.ok(!pagina([], '0.0.0').includes('id="uso"'));
   assert.match(html, /fetch\('\/uso'/);
 });

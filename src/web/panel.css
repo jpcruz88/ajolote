@@ -22,9 +22,6 @@ input, select, button { font: inherit; color: inherit; caret-color: var(--acento
 .lat-cuerpo { padding: 0 12px; }
 .aviso-global { padding: 0 12px 8px; }
 .aviso-global .msg { margin: 0; }
-.lat-video { margin: 0; padding: 0 16px 10px; font-size: .9rem; }
-.lat-video a { color: var(--acento); font-weight: 600; text-decoration: none; }
-.lat-video a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .resumen-video { white-space: pre-wrap; line-height: 1.55; margin: 0; }
 .uso { margin: 0 12px 8px; border-radius: var(--radio-s); background: var(--barra); font-size: .9rem; }
 .uso summary { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 8px; padding: 10px 14px; cursor: pointer; list-style: none; }
@@ -245,4 +242,15 @@ input:focus { border-color: var(--acento); }
 .ia-clave .subir { min-height: 40px; }
 .ia-aviso { margin: 4px 0 0; font-size: .85rem; color: var(--error); }
 .ia-aviso:empty { display: none; }
+.icono-lat { margin-left: auto; flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: var(--suave); }
+.icono-lat svg { width: 22px; height: 22px; }
+.icono-lat:hover, .icono-lat[aria-current="page"] { color: var(--acento); background: var(--barra); }
+.icono-lat:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.ajustes { display: flex; flex-direction: column; gap: 28px; width: 100%; max-width: 40rem; padding: 20px 16px; }
+.ajustes h2 { margin: 0 0 8px; font-size: 1rem; }
+.ajustes section > .suave { margin: 0 0 10px; }
+.ajustes .sync, .ajustes .uso { margin: 0; }
+.ajustes .boton { display: flex; justify-content: center; align-items: center; text-decoration: none; }
+@media (min-width: 900px) { .detalle:has(.ajustes) { overflow-y: auto; } }
 
+.ajustes #ia .uso-hoy { display: none; }

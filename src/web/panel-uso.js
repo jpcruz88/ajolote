@@ -25,7 +25,7 @@
       const nota = document.createElement('p'); nota.className = 'uso-nota';
       nota.textContent = 'Estimado con precios de lista.';
       const det = document.createElement('details');
-      det.open = !!caja.querySelector('details[open]'); // un refresco no cierra lo que el usuario abrió
+      det.open = caja.hasAttribute('data-abierto') || !!caja.querySelector('details[open]'); // un refresco no cierra lo que el usuario abrió
       det.append(resumen, lista, nota);
       caja.replaceChildren(det);
       caja.hidden = false;

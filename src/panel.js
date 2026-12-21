@@ -1,6 +1,6 @@
 // Rutas del panel web: la lista de chats guardados, la página de cada chat y el pedido de resúmenes.
 // Se alcanza por el tunel de Cloudflare protegido con Access; no usa apikey. Las páginas viven en panel-pagina.js.
-import { pagina, paginaChat, paginaVideo, paginaPreguntar } from './panel-pagina.js';
+import { pagina, paginaChat, paginaVideo, paginaPreguntar, paginaAjustes } from './panel-pagina.js';
 import { urlValida } from './video.js';
 import { inicioDelDia, finDelDia, diaLocal, FECHA } from './fechas.js';
 import { escaparHtml } from './reporte.js';
@@ -71,7 +71,7 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, sincro
     const chats = await listaDeChats(mapa);
     // Evolution puede estar arriba con la sesión cerrada: la lista sale de su base y no avisa. Si el estado no se lee, no se avisa.
     const cerrada = (await evolution.estadoConexion?.().catch(() => 'open')) === 'close';
-    return { estado: 200, html: pagina(chats, pkg.version, avisos(cerrada ? AVISO_SESION_CERRADA : ok ? '' : AVISO_DESCONECTADO), ahora(), Boolean(video)) };
+    return { estado: 200, html: pagina(chats, pkg.version, avisos(cerrada ? AVISO_SESION_CERRADA : ok ? '' : AVISO_DESCONECTADO), ahora()) };
   }
 
   async function verSincronizacion() {
@@ -91,7 +91,7 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, sincro
     const { mapa } = await leerNombres();
     const hoy = diaLocal(ahora().toISOString()) === diaLocal(c.ultimo);
     const chats = await listaDeChats(mapa);
-    return { estado: 200, html: paginaChat({ incluido: marcas ? (await marcas.leer()).has(c.chat) : undefined, jid: c.chat, nombre: await nombreDe(c, mapa), esGrupo: c.esGrupo, total: c.total, primero: c.primero, ultimo: c.ultimo, hoy }, pkg.version, ahora(), chats, Boolean(video), avisos()) };
+    return { estado: 200, html: paginaChat({ incluido: marcas ? (await marcas.leer()).has(c.chat) : undefined, jid: c.chat, nombre: await nombreDe(c, mapa), esGrupo: c.esGrupo, total: c.total, primero: c.primero, ultimo: c.ultimo, hoy }, pkg.version, ahora(), chats, avisos()) };
   }
 
   async function verVideo() {
@@ -143,6 +143,11 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, sincro
     return verIA();
   }
 
+  async function verAjustes() {
+    const { mapa } = await leerNombres();
+    return { estado: 200, html: paginaAjustes(await listaDeChats(mapa), pkg.version, Boolean(video), ahora()) };
+  }
+
   async function verPreguntar() {
     const { mapa } = await leerNombres();
     const marcados = await marcas.leer();
@@ -183,6 +188,7 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, sincro
 
   const rutas = {
     ...(claves ? { 'POST /ia/clave': ponerClave } : {}),
+    'GET /ajustes': verAjustes,
     ...(preguntar ? { 'GET /preguntar': verPreguntar, 'POST /preguntar': responder } : {}),
     ...(marcas ? { 'POST /preguntar/marca': marcarChat } : {}),
     'GET /ia': verIA,

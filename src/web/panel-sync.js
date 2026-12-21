@@ -6,7 +6,8 @@
   const num = (n) => n.toLocaleString('es');
   const hace = (s) => (s < 60 ? 'hace un momento' : s < 3600 ? 'hace ' + Math.round(s / 60) + ' min' : 'hace ' + Math.round(s / 3600) + ' h');
   function pintar(v) {
-    caja.hidden = v.estado === 'sin-datos';
+    // Terminada solo se muestra donde se pide (Ajustes): en la lista de chats no estorba.
+    caja.hidden = v.estado === 'sin-datos' || (v.estado === 'terminado' && !('siempre' in caja.dataset));
     if (caja.hidden) return;
     const guardados = num(v.guardados) + (v.guardados === 1 ? ' mensaje guardado' : ' mensajes guardados');
     const conPorcentaje = v.progreso !== null;

@@ -252,14 +252,14 @@ test('GET /video muestra el formulario con la lista de chats y un enlace desde e
   assert.match(r.html, /<form id="form-video"/);
   assert.match(r.html, /type="url"/);
   assert.ok(r.html.includes('Equipo Ventas'));
-  const inicio = await get(panel, '/');
-  assert.match(inicio.html, /href="\/video"/);
+  assert.match((await get(panel, '/ajustes')).html, /href="\/video"/);
+  assert.ok(!(await get(panel, '/')).html.includes('href="/video"'), 'la lista de chats ya no lleva el enlace');
 });
 
-test('sin soporte de video, /video no existe y el inicio no muestra el enlace', async () => {
+test('sin soporte de video, /video no existe y Ajustes no muestra el enlace', async () => {
   const { panel } = montar();
   assert.equal((await get(panel, '/video')).estado, 404);
-  assert.ok(!(await get(panel, '/')).html.includes('href="/video"'));
+  assert.ok(!(await get(panel, '/ajustes')).html.includes('href="/video"'));
 });
 
 test('POST /video/resumen valida el enlace y devuelve el resumen', async () => {
