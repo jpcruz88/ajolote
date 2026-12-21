@@ -3,7 +3,6 @@
   const campo = document.getElementById('pregunta');
   const charla = document.getElementById('charla');
   const boton = form.querySelector('button');
-  const historial = [];
   const nodo = (etiqueta, clase, valor) => {
     const e = document.createElement(etiqueta);
     if (clase) e.className = clase;
@@ -52,6 +51,72 @@
     det.append(ul);
     destino.append(det);
   }
+  const pintarRespuesta = (li, m) => {
+    pintarTexto(li, m.respuesta);
+    if (m.fuentes && m.fuentes.length) pintarFuentes(li, m.fuentes);
+  };
+
+  // La conversación abierta se guarda en el servidor; su id va en la dirección (?c=) para recargar o volver.
+  let id = null;
+  const url = (c) => (c ? '/preguntar?c=' + encodeURIComponent(c) : '/preguntar?nueva');
+  function limpiar() { charla.replaceChildren(); id = null; history.replaceState(null, '', url(null)); }
+  async function abrir(conversacion) {
+    const r = await fetch('/preguntar/conversacion?id=' + encodeURIComponent(conversacion)).catch(() => null);
+    if (!r || !r.ok) return false;
+    const c = await r.json();
+    charla.replaceChildren();
+    c.mensajes.forEach((m) => { burbuja('mia', m.pregunta); pintarRespuesta(burbuja('suya', ''), m); });
+    id = c.id;
+    history.replaceState(null, '', url(id));
+    return true;
+  }
+  async function restaurar() {
+    const buscada = new URLSearchParams(location.search);
+    if (buscada.has('nueva')) return;
+    if (buscada.get('c') && await abrir(buscada.get('c'))) return;
+    const r = await fetch('/preguntar/conversaciones').catch(() => null);
+    const lista = r && r.ok ? (await r.json()).conversaciones : [];
+    if (lista.length) await abrir(lista[0].id);
+  }
+
+  // Lista de conversaciones anteriores: ventana flotante, no empuja nada.
+  const anteriores = document.querySelector('.anteriores');
+  const lista = document.getElementById('anteriores-lista');
+  const cuando = (iso) => new Date(iso).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
+  async function cargarLista() {
+    const r = await fetch('/preguntar/conversaciones').catch(() => null);
+    const conversaciones = r && r.ok ? (await r.json()).conversaciones : [];
+    lista.replaceChildren();
+    if (!conversaciones.length) { lista.append(nodo('li', 'vacia', 'Aún no hay conversaciones.')); return; }
+    conversaciones.forEach((c) => {
+      const li = nodo('li');
+      const abrirBtn = nodo('button', 'abrir', c.titulo);
+      abrirBtn.type = 'button';
+      abrirBtn.append(nodo('span', 'meta', cuando(c.actualizado) + ' · ' + c.total + (c.total === 1 ? ' pregunta' : ' preguntas')));
+      abrirBtn.addEventListener('click', async () => { await abrir(c.id); anteriores.open = false; });
+      const borrar = nodo('button', 'borrar', 'Borrar');
+      borrar.type = 'button';
+      borrar.setAttribute('aria-label', 'Borrar la conversación ' + c.titulo);
+      let espera = null;
+      borrar.addEventListener('click', async () => {
+        if (borrar.textContent === 'Borrar') {
+          borrar.textContent = 'Confirmar';
+          espera = setTimeout(() => { borrar.textContent = 'Borrar'; }, 3000);
+          return;
+        }
+        clearTimeout(espera);
+        await fetch('/preguntar/borrar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: c.id }) });
+        if (c.id === id) limpiar();
+        cargarLista();
+      });
+      li.append(abrirBtn, borrar);
+      lista.append(li);
+    });
+  }
+  anteriores.addEventListener('toggle', () => { if (anteriores.open) cargarLista(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') anteriores.open = false; });
+  document.getElementById('nueva-conversacion').addEventListener('click', () => { limpiar(); campo.focus(); });
+
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const pregunta = campo.value.trim();
@@ -61,12 +126,12 @@
     burbuja('mia', pregunta);
     const espera = burbuja('suya', 'Buscando…');
     try {
-      const r = await fetch('/preguntar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pregunta, historial }) });
+      const r = await fetch('/preguntar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pregunta, id }) });
       const v = await r.json();
       if (!r.ok) throw new Error(v.error || 'No se pudo responder');
-      pintarTexto(espera, v.respuesta);
-      if (v.fuentes.length) pintarFuentes(espera, v.fuentes);
-      historial.push({ pregunta, respuesta: v.respuesta });
+      pintarRespuesta(espera, v);
+      id = v.id;
+      history.replaceState(null, '', url(id));
     } catch (err) {
       espera.className = 'suya error';
       espera.replaceChildren(nodo('p', '', err.message + '. Intenta de nuevo.'));
@@ -75,4 +140,5 @@
       campo.focus();
     }
   });
+  restaurar();
 })();

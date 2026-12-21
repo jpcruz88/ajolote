@@ -136,7 +136,7 @@ test('el prompt incluye los mensajes y pide separar trabajo y personal', () => {
   ]);
   assert.match(p, /ocupo 50 copias para el lunes/);
   assert.match(p, /yo: listo, te las tengo/i);
-  assert.match(p, /temas de trabajo/);
+  assert.match(p, /asuntos de trabajo/);
   assert.match(p, /"personal"/);
   assert.match(p, /"tareas"/);
 });
@@ -406,4 +406,32 @@ test('el prompt pide datos concretos para que otra persona (o una IA) pueda hace
   assert.match(p, /"plazo"/);
   assert.match(p, /"entregable"/);
   assert.match(p, /de tres a cinco frases/);
+});
+
+test('el prompt manda lo que no es trabajo a «personal» y no pide signos de interrogación', () => {
+  const p = construirPrompt([{ fecha: '2026-11-09T15:00:00.000Z', propio: false, tipo: 'texto', texto: 'hola', nombre: 'Ana' }]);
+  assert.doesNotMatch(p, /\(\?\)/);
+  assert.match(p, /No uses signos de interrogación/);
+  assert.match(p, /"temas": SOLO asuntos de trabajo/);
+  assert.match(p, /amigos, familia, pareja/);
+  assert.match(p, /lista vacía/);
+});
+
+test('quien escribe con un nombre sin letras ni números no se cuela como símbolo en el resumen', () => {
+  const p = construirPrompt([
+    { fecha: '2026-11-09T15:00:00.000Z', propio: false, esGrupo: true, tipo: 'texto', texto: 'hola', nombre: '✨' },
+    { fecha: '2026-11-09T15:01:00.000Z', propio: false, esGrupo: true, tipo: 'texto', texto: 'qué tal', nombre: 'Ana' },
+  ]);
+  assert.match(p, /\] alguien sin nombre: hola/);
+  assert.doesNotMatch(p, /✨/);
+  assert.match(p, /\] Ana: qué tal/);
+});
+
+test('resumir quita los (?) que el modelo escriba de todas las secciones', async () => {
+  const salida = { panorama: 'Hablaron (?) de planes.', tareas: [], temas: [], personal: [{ titulo: 'Planes (?)', detalle: 'Quieren salir el viernes (?)', cuando: '' }] };
+  const ia = { generar: async () => ({ texto: JSON.stringify(salida), proveedor: 'gemini', saltados: [] }) };
+  const r = await resumir({ mensajes: [{ fecha: '2026-11-09T15:00:00.000Z', propio: false, tipo: 'texto', texto: 'x' }], ia });
+  assert.equal(r.panorama, 'Hablaron de planes.');
+  assert.equal(r.personal[0].titulo, 'Planes');
+  assert.equal(r.personal[0].detalle, 'Quieren salir el viernes');
 });

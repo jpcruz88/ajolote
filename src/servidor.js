@@ -15,6 +15,7 @@ import { crearClienteEvolution } from './evolution.js';
 import { conCache } from './cache.js';
 import { crearIA, crearOrden } from './ia.js';
 import { crearClaves } from './claves.js';
+import { crearConversaciones } from './conversaciones.js';
 import { crearMarcas, crearPreguntar, crearTranscriptorDeMarcados } from './preguntar.js';
 import { crearMemoriaGrupos } from './nombres-grupos.js';
 import pkg from '../package.json' with { type: 'json' };
@@ -378,6 +379,7 @@ export async function arrancar(env = process.env) {
       ordenIA,
       claves,
       marcas,
+      conversaciones: crearConversaciones({ archivo: join(dir, 'conversaciones-preguntar.json') }),
       alMarcar: transcribirMarcados,
       preguntar: crearPreguntar({ almacen, marcas, ia, dirReportes, nombrePara: async (chat) => await nombrePara(chat) ?? (await nombres().catch(() => new Map())).get(chat) }),
       evolution: { listarChats, estadoConexion: () => evolution.estadoConexion() },

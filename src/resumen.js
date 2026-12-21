@@ -15,9 +15,9 @@ Responde en español, solo con JSON con un texto y tres listas. Escribe para alg
   "mensaje" (el mensaje donde me lo pidieron, copiado tal cual de la conversación, sin corregirlo y de 200 caracteres como máximo; si es más largo copia solo la parte que lo pide),
   "quien" (el nombre de quien la pidió) y
   "cuando" (cuándo me la pidieron: la fecha y hora del mensaje donde se pidió, citada tal cual en la forma [AAAA-MM-DD HH:MM]; no es una fecha límite).
-- "temas": temas de trabajo. Cada uno con "titulo" (de 2 a 5 palabras), "detalle" (de tres a cinco frases: qué pasó, quién dijo o decidió qué, con qué cifras, nombres o enlaces, y cómo quedó) y "cuando" (la fecha y hora del primer mensaje donde se habló del tema, en la forma [AAAA-MM-DD HH:MM]).
-- "personal": temas personales. Cada uno con "titulo", "detalle" (igual de concreto) y "cuando" (igual que en los temas); sin detalles sensibles innecesarios.
-Si un tema es ambiguo, ponlo en "personal" y escribe (?) al final del detalle.
+- "temas": SOLO asuntos de trabajo (proyectos, clientes, tickets, entregas, reuniones de trabajo, dinero del negocio). Cada uno con "titulo" (de 2 a 5 palabras), "detalle" (de tres a cinco frases: qué pasó, quién dijo o decidió qué, con qué cifras, nombres o enlaces, y cómo quedó) y "cuando" (la fecha y hora del primer mensaje donde se habló del tema, en la forma [AAAA-MM-DD HH:MM]).
+- "personal": todo lo que no sea trabajo (amigos, familia, pareja, bromas, planes, salud, gustos). Cada uno con "titulo", "detalle" (igual de concreto) y "cuando" (igual que en los temas); sin detalles sensibles innecesarios.
+Si un tema es ambiguo, ponlo en "personal". No uses signos de interrogación para marcar dudas: si algo no queda claro, dilo con palabras. Si no hay asuntos de trabajo, "temas" es una lista vacía.
 No inventes nada que no esté en los mensajes.`;
 
 const ESQUEMA = (() => {
@@ -41,6 +41,8 @@ const ESQUEMA = (() => {
 
 const normalizar = (t) => String(t ?? '').toLowerCase().replace(/\s+/g, ' ').replace(/^["“”«»' ]+|["“”«»' ]+$/g, '').trim();
 const limpio = (v) => (typeof v === 'string' ? v.trim() : '');
+// El modelo a veces marca dudas con «(?)»: no sirve de nada al lector. Las citas copiadas no se tocan.
+const sinDuda = (v) => limpio(typeof v === 'string' ? v.replace(/\s*\(\?\)/g, '') : v);
 
 // El JSON de Gemini, ya limpio; null si no tiene la forma pedida.
 function leerEstructura(texto, mensajes = []) {
@@ -65,11 +67,11 @@ function leerEstructura(texto, mensajes = []) {
   const tarea = (x) => {
     const mensaje = citaReal(limpio(x?.mensaje));
     const requisitos = Array.isArray(x?.requisitos) ? x.requisitos.map(limpio).filter(Boolean) : [];
-    return { tarea: limpio(x?.tarea), contexto: limpio(x?.contexto), requisitos, plazo: limpio(x?.plazo), entregable: limpio(x?.entregable), mensaje, mensajeId: ubicar({ cita: mensaje, cuando: x?.cuando, preferirAjeno: true }), quien: limpio(x?.quien), cuando: limpio(x?.cuando) };
+    return { tarea: sinDuda(x?.tarea), contexto: sinDuda(x?.contexto), requisitos, plazo: limpio(x?.plazo), entregable: limpio(x?.entregable), mensaje, mensajeId: ubicar({ cita: mensaje, cuando: x?.cuando, preferirAjeno: true }), quien: limpio(x?.quien), cuando: limpio(x?.cuando) };
   };
-  const tema = (x) => ({ titulo: limpio(x?.titulo), detalle: limpio(x?.detalle), cuando: limpio(x?.cuando), mensajeId: ubicar({ cuando: x?.cuando }) });
+  const tema = (x) => ({ titulo: sinDuda(x?.titulo), detalle: sinDuda(x?.detalle), cuando: limpio(x?.cuando), mensajeId: ubicar({ cuando: x?.cuando }) });
   return {
-    panorama: limpio(d.panorama),
+    panorama: sinDuda(d.panorama),
     tareas: d.tareas.map(tarea).filter((x) => x.tarea),
     temas: d.temas.map(tema).filter((x) => x.titulo || x.detalle),
     personal: d.personal.map(tema).filter((x) => x.titulo || x.detalle),
@@ -100,8 +102,12 @@ function textoDe(m) {
 
 function quienEs(m, grupo, contacto) {
   if (m.propio) return 'yo';
-  if (!grupo) return contacto || 'contacto';
-  return String(m.nombre ?? '').trim() || 'alguien del grupo';
+  // Un nombre que es solo un emoji o símbolo (por ejemplo ✨) no dice quién es: el resumen no debe repetirlo.
+  const conLetras = (n) => /[\p{L}\p{N}]/u.test(n);
+  if (!grupo) return conLetras(contacto ?? '') ? contacto : 'contacto';
+  const nombre = String(m.nombre ?? '').trim();
+  if (!nombre) return 'alguien del grupo';
+  return conLetras(nombre) ? nombre : 'alguien sin nombre';
 }
 
 // contacto: nombre de la otra persona en un chat individual; sin él se escribe "contacto".

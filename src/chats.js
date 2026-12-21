@@ -39,3 +39,18 @@ export function unirChats({ chats, contactos, gruposVigentes, recordados }) {
     .filter((x) => !(x.jid.endsWith('@lid') && x.nombre != null && conNumero.has(clave(x.nombre))))
     .sort(porNombre);
 }
+
+// Una misma persona puede estar guardada como número y como @lid. Si comparten nombre (y solo hay un número con ese nombre)
+// devuelve las parejas [lid, número] para unirlas. Los grupos y los nombres vacíos no cuentan.
+export function parejasDelMismoContacto(chats) {
+  const clave = (n) => String(n ?? '').trim().toLowerCase();
+  const porNombre = new Map();
+  for (const c of chats) {
+    const k = clave(c.nombre);
+    if (c.esGrupo || !k || !/@(s\.whatsapp\.net|lid)$/.test(c.jid)) continue;
+    const g = porNombre.get(k) ?? { numeros: [], lids: [] };
+    (c.jid.endsWith('@lid') ? g.lids : g.numeros).push(c.jid);
+    porNombre.set(k, g);
+  }
+  return [...porNombre.values()].filter((g) => g.numeros.length === 1).flatMap((g) => g.lids.map((lid) => [lid, g.numeros[0]]));
+}

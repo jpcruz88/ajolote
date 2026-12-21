@@ -44,6 +44,18 @@ const almacen = { resumenChats: async () => (vacio ? [] : chats), formas: async 
 const vistaUso = { mes: { llamadas: 412, costo: 1.2345, porTipo: { transcripcion: { llamadas: 380, costo: 0.8 }, resumen: { llamadas: 20, costo: 0.3 }, imagen: { llamadas: 12, costo: 0.1345 } } }, hoy: { llamadas: 30, costo: 0.12 } };
 let vistaSync = { estado: 'sincronizando', progreso: 64, faltanMin: 3, guardados: 12340, recibidos: 15000, hace: 4, error: null };
 const marcados = new Set();
+const convs = []; let secuencia = 0;
+const conversaciones = {
+  listar: async () => [...convs].reverse().map((c) => ({ id: c.id, titulo: c.titulo, actualizado: c.actualizado, total: c.mensajes.length })),
+  obtener: async (id) => convs.find((c) => c.id === id) ?? null,
+  agregar: async ({ id, pregunta, respuesta, fuentes }) => {
+    let c = convs.find((x) => x.id === id);
+    if (!c) { c = { id: 'c' + (++secuencia), titulo: pregunta, actualizado: '', mensajes: [] }; convs.push(c); }
+    c.mensajes.push({ pregunta, respuesta, fuentes }); c.actualizado = new Date().toISOString();
+    return c;
+  },
+  borrar: async (id) => { const i = convs.findIndex((c) => c.id === id); if (i >= 0) convs.splice(i, 1); },
+};
 const proveedores = [{ id: 'gemini', nombre: 'Gemini', listo: true, mascara: '…9f2a' }, { id: 'deepseek', nombre: 'DeepSeek', listo: false, mascara: '' }, { id: 'openrouter', nombre: 'OpenRouter', listo: false, mascara: '' }];
 const panel = crearPanel({
   almacen,
@@ -53,6 +65,7 @@ const panel = crearPanel({
     guardar: async (id, clave) => { const p = proveedores.find((x) => x.id === id); p.listo = true; p.mascara = `…${clave.slice(-4)}`; },
     quitar: async (id) => { const p = proveedores.find((x) => x.id === id); p.listo = false; p.mascara = ''; },
   },
+  conversaciones,
   marcas: { leer: async () => marcados, marcar: async (chat, si) => (si ? marcados.add(chat) : marcados.delete(chat)) },
   preguntar: async ({ pregunta, historial }) => ({ respuesta: `Respuesta ${historial.length + 1} a: ${pregunta}.\n\n- **Cotización:** quedó en 500 pesos.\n- **Entrega:** falta confirmar.`, fuentes: [{ nombre: 'Ana Beltrán', fecha: '2026-11-09 09:02', url: '/conversacion?chat=demo' }] }),
   evolution: { listarChats: async () => contactos },
@@ -272,6 +285,25 @@ if (vacio) {
   informe.repregunta = await js("document.querySelectorAll('#charla > li').length === 4 && document.querySelector('#charla > li:last-child p').textContent.startsWith('Respuesta 2') && document.querySelector('#charla details.fuentes a').getAttribute('href').startsWith('/conversacion?')");
   informe.formatoRico = await js("(() => { const r = document.querySelector('#charla > li:last-child'); return r.querySelectorAll('strong').length === 2 && r.querySelectorAll('ul.lista li').length === 2 && !r.textContent.includes('**') && !r.textContent.includes('- ') && r.querySelector('details.fuentes') && !r.querySelector('details.fuentes').open; })()");
   informe.preguntarSinDesborde320 = await js(sinDesborde);
+  // Las conversaciones se guardan: al volver se recupera la última, se puede empezar otra y abrir o borrar las anteriores.
+  const n = (sel) => js(`document.querySelectorAll(${JSON.stringify(sel)}).length`);
+  await ir('preguntar', { ...cel, oscuro: false, ancho: 320, alto: 640 });
+  await dormir(600);
+  informe.conversacionRestaurada = await n('#charla > li') === 4 && await js("document.querySelector('#charla > li:last-child p').textContent.startsWith('Respuesta 2')");
+  await js("document.querySelector('#nueva-conversacion').click()"); await dormir(300);
+  informe.nuevaConversacionLimpia = await n('#charla > li') === 0 && await js("!location.search.includes('c=')");
+  await preguntarUna('otra cosa distinta');
+  await js("document.querySelector('.anteriores summary').click()"); await dormir(500);
+  informe.listaAnteriores = await n('#anteriores-lista li') === 2 && await js("document.querySelector('#anteriores-lista li').textContent.includes('otra cosa distinta')");
+  await foto('17-movil-anteriores');
+  await js("document.querySelectorAll('#anteriores-lista li .abrir')[1].click()"); await dormir(500);
+  informe.abreAnterior = await n('#charla > li') === 4 && await js("location.search.startsWith('?c=')");
+  await js("document.querySelector('.anteriores summary').click()"); await dormir(300);
+  await js("document.querySelectorAll('#anteriores-lista li .borrar')[0].click()"); await dormir(150);
+  informe.borrarPideConfirmar = await js("document.querySelectorAll('#anteriores-lista li .borrar')[0].textContent === 'Confirmar'") && await n('#anteriores-lista li') === 2;
+  await js("document.querySelectorAll('#anteriores-lista li .borrar')[0].click()"); await dormir(500);
+  informe.borrarQuitaLaConversacion = await n('#anteriores-lista li') === 1;
+  informe.anterioresSinDesborde320 = await js(sinDesborde);
   informe.preguntarLlenaLaPantalla = await js("Math.abs(document.querySelector('#form-preguntar').getBoundingClientRect().bottom - innerHeight) < 2");
   await foto('14-movil-preguntar');
   await ir('preguntar', { ancho: 1280, alto: 800, movil: false, oscuro: true });
@@ -289,7 +321,7 @@ const esperado = vacio
       sinScrollDePaginaEnEscritorio: true, resumenSeAbreALaDerecha: true, listaSigueVisible: true,
       sincronizacionAvanza: true, sincronizacionFalla: true, sincronizacionFallaSinDesborde320: true, sincronizacionOcultaSinDatos: true, usoVisible: true, usoPlegable: true, usoSinDesborde320: true,
       marcaGuardada: true, repregunta: true, formatoRico: true, preguntarSinDesborde320: true,
-      desdePreguntarFunciona: true, desdeAjustesFunciona: true, sinBrincos: true, chipsUnaLinea320: true, listaLimpia: true, terminadaOcultaEnLista: true, terminadaSeVeEnAjustes: true, nombreLegibleConMarca: true, iaFilasConCampo: true, iaGuardaClave: true, iaSinDesborde320: true, iaQuitaClave: true, preguntarLlenaLaPantalla: true };
+      desdePreguntarFunciona: true, desdeAjustesFunciona: true, conversacionRestaurada: true, nuevaConversacionLimpia: true, listaAnteriores: true, abreAnterior: true, borrarPideConfirmar: true, borrarQuitaLaConversacion: true, anterioresSinDesborde320: true, sinBrincos: true, chipsUnaLinea320: true, listaLimpia: true, terminadaOcultaEnLista: true, terminadaSeVeEnAjustes: true, nombreLegibleConMarca: true, iaFilasConCampo: true, iaGuardaClave: true, iaSinDesborde320: true, iaQuitaClave: true, preguntarLlenaLaPantalla: true };
 informe.sinBrincos = brincos.length === 0;
 if (brincos.length) console.log(brincos.join('\n'));
 const fallos = Object.entries(esperado).filter(([k, v]) => informe[k] !== v);

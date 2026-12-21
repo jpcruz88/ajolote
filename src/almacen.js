@@ -46,9 +46,14 @@ export class Almacen {
 
   async #aprender(m) {
     if (!m?.chat?.endsWith('@lid') || !m.chatAlt?.endsWith('@s.whatsapp.net')) return;
+    await this.unirAlias(m.chat, m.chatAlt);
+  }
+
+  // Recuerda que este @lid es la misma persona que ese número (alias.json); desde entonces un solo chat.
+  async unirAlias(lid, numero) {
     const alias = await this.#alias();
-    if (alias.get(m.chat) === m.chatAlt) return;
-    alias.set(m.chat, m.chatAlt);
+    if (alias.get(lid) === numero) return;
+    alias.set(lid, numero);
     await mkdir(this.dir, { recursive: true });
     const temporal = join(this.dir, 'alias.json.tmp');
     await writeFile(temporal, JSON.stringify(Object.fromEntries(alias)));

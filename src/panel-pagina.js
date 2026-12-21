@@ -132,7 +132,9 @@ export function paginaPreguntar(chats, marcados, version, ahora = new Date()) {
 ${lateral(chats, version, '', ahora, 'preguntar')}
 <main class="detalle">
 <header class="det-barra"><a class="volver solo-movil" href="/" aria-label="Todos los chats">${ICONO_ATRAS}</a>
-<div class="det-cab"><h1>Preguntar</h1><p class="suave">${alcance}</p></div></header>
+<div class="det-cab"><h1>Preguntar</h1><p class="suave">${alcance}</p></div>
+<div class="pre-acciones"><button type="button" class="boton secundario" id="nueva-conversacion">Nueva</button>
+<details class="anteriores"><summary class="boton secundario">Anteriores</summary><ul id="anteriores-lista"></ul></details></div></header>
 <ol id="charla" aria-live="polite"></ol>
 <form id="form-preguntar" aria-label="Hacer una pregunta">
 <label class="solo-lectores" for="pregunta">Tu pregunta</label>

@@ -89,7 +89,7 @@ test('marcar un chat transcribe en este equipo sus audios guardados, sin Gemini'
 test('el panel marca chats y recibe preguntas', async () => {
   const marcados = new Set();
   let puestas = 0;
-  const panel = crearPanel({ almacen: {}, marcas: { marcar: async (c, si) => (si ? marcados.add(c) : marcados.delete(c)) }, preguntar: async ({ pregunta }) => ({ respuesta: pregunta, fuentes: [] }), alMarcar: () => { puestas += 1; } });
+  const panel = crearPanel({ almacen: {}, marcas: { marcar: async (c, si) => (si ? marcados.add(c) : marcados.delete(c)) }, conversaciones: { obtener: async () => null, agregar: async ({ respuesta }) => ({ id: 'c1', respuesta }) }, preguntar: async ({ pregunta }) => ({ respuesta: pregunta, fuentes: [] }), alMarcar: () => { puestas += 1; } });
   assert.equal((await panel({ metodo: 'POST', ruta: '/preguntar/marca', cuerpo: { chat: MARCADO, incluir: true } })).estado, 200);
   assert.ok(marcados.has(MARCADO) && puestas === 1);
   assert.equal((await panel({ metodo: 'POST', ruta: '/preguntar/marca', cuerpo: {} })).estado, 400);

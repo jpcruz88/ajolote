@@ -7,6 +7,7 @@ import { escaparHtml } from './reporte.js';
 import { TEXTO_AVISO } from './estado-gemini.js';
 import pkg from '../package.json' with { type: 'json' };
 import { esNombre } from './nombres.js';
+import { parejasDelMismoContacto } from './chats.js';
 
 const AVISO_DESCONECTADO = 'WhatsApp está desconectado: no se puede cargar la lista de contactos. Los chats guardados y sus reportes siguen disponibles.';
 export const AVISO_SESION_CERRADA = 'WhatsApp está desconectado: no llegan mensajes nuevos. En la Mac abre http://127.0.0.1:8080/manager y escanea el QR otra vez.';
@@ -15,7 +16,7 @@ const es429 = (e) => /\b429\b/.test(String(e?.message));
 // Respaldo cuando Evolution no nombra el chat: el nombre con que escribe la otra persona (ver almacen.resumenChats).
 const nombreEnMensajes = (c) => (esNombre(c?.nombreEnMensajes) ? c.nombreEnMensajes : undefined);
 
-export function crearPanel({ almacen, evolution, nombres, generar, video, sincronizacion, estadoGemini, uso, ia, ordenIA, preguntar, marcas, claves, alMarcar = () => {}, ahora = () => new Date() }) {
+export function crearPanel({ almacen, evolution, nombres, generar, video, sincronizacion, estadoGemini, uso, ia, ordenIA, preguntar, conversaciones, marcas, claves, alMarcar = () => {}, ahora = () => new Date() }) {
   let videoEnCurso = false;
   // jid -> nombre, de los contactos y grupos de Evolution y del mapa de nombres. Si Evolution no responde, ok=false.
   async function leerNombres() {
@@ -55,12 +56,21 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, sincro
   });
 
   // La lista que se ve a la izquierda, igual en la pantalla inicial y en cada chat.
-  async function listaDeChats(mapa) {
+  async function armarLista(mapa) {
     const chats = [];
     for (const c of await almacen.resumenChats()) {
       chats.push({ jid: c.chat, nombre: await nombreDe(c, mapa), numero: numeroDe(c), esGrupo: c.esGrupo, total: c.total, ultimo: c.ultimo });
     }
     return chats;
+  }
+
+  async function listaDeChats(mapa) {
+    const chats = await armarLista(mapa);
+    // La misma persona como número y como @lid: se une una vez y queda recordado.
+    const parejas = almacen.unirAlias ? parejasDelMismoContacto(chats) : [];
+    if (parejas.length === 0) return chats;
+    for (const [lid, numero] of parejas) await almacen.unirAlias(lid, numero);
+    return armarLista(mapa);
   }
 
   // Los avisos que se ven en todas las pantallas: el de WhatsApp y, si aplica, el de Gemini.
@@ -157,15 +167,34 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, sincro
   async function responder({ cuerpo }) {
     const pregunta = typeof cuerpo?.pregunta === 'string' ? cuerpo.pregunta.trim().slice(0, 1000) : '';
     if (!pregunta) return { estado: 400, cuerpo: { error: 'Escribe una pregunta' } };
-    const historial = (Array.isArray(cuerpo.historial) ? cuerpo.historial : []).slice(-6)
-      .map((h) => ({ pregunta: String(h?.pregunta ?? '').slice(0, 1000), respuesta: String(h?.respuesta ?? '').slice(0, 3000) }));
+    // El historial sale de lo guardado, no de lo que mande la página.
+    const previa = typeof cuerpo.id === 'string' ? await conversaciones.obtener(cuerpo.id) : null;
+    if (cuerpo.id && !previa) return { estado: 404, cuerpo: { error: 'Esa conversación ya no existe' } };
+    const historial = (previa?.mensajes ?? []).slice(-6).map((m) => ({ pregunta: m.pregunta, respuesta: m.respuesta }));
     try {
-      return { estado: 200, cuerpo: await preguntar({ pregunta, historial }) };
+      const r = await preguntar({ pregunta, historial });
+      const guardada = await conversaciones.agregar({ id: previa?.id, pregunta, respuesta: r.respuesta, fuentes: r.fuentes });
+      return { estado: 200, cuerpo: { id: guardada.id, ...r } };
     } catch (e) {
       if (e.sinProveedor) return { estado: 502, cuerpo: { error: e.message } };
       if (es429(e)) return { estado: 502, cuerpo: { error: AVISO_GEMINI } };
       throw e;
     }
+  }
+
+  async function listarConversaciones() {
+    return { estado: 200, cuerpo: { conversaciones: await conversaciones.listar() } };
+  }
+
+  async function verConversacion({ consulta }) {
+    const c = await conversaciones.obtener(new URLSearchParams(consulta).get('id') ?? '');
+    return c ? { estado: 200, cuerpo: c } : { estado: 404, cuerpo: { error: 'no encontrada' } };
+  }
+
+  async function borrarConversacion({ cuerpo }) {
+    if (typeof cuerpo?.id !== 'string') return { estado: 400, cuerpo: { error: 'id requerido' } };
+    await conversaciones.borrar(cuerpo.id);
+    return { estado: 200, cuerpo: { borrada: true } };
   }
 
   async function marcarChat({ cuerpo }) {
@@ -189,7 +218,7 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, sincro
   const rutas = {
     ...(claves ? { 'POST /ia/clave': ponerClave } : {}),
     'GET /ajustes': verAjustes,
-    ...(preguntar ? { 'GET /preguntar': verPreguntar, 'POST /preguntar': responder } : {}),
+    ...(preguntar ? { 'GET /preguntar': verPreguntar, 'POST /preguntar': responder, 'GET /preguntar/conversaciones': listarConversaciones, 'GET /preguntar/conversacion': verConversacion, 'POST /preguntar/borrar': borrarConversacion } : {}),
     ...(marcas ? { 'POST /preguntar/marca': marcarChat } : {}),
     'GET /ia': verIA,
     'POST /ia': ordenarIA,

@@ -81,6 +81,7 @@ Ajolote guarda **todos** tus chats en tu disco, así que trátalo como trataría
 
 - A la IA solo llega el chat y el periodo cuyo resumen pides. Si configuras DeepSeek u OpenRouter, ese texto puede ir a ellos.
 - Al usar «Preguntar» también le llegan resúmenes y fragmentos de los chats que marcaste, y solo de esos.
+- Las conversaciones de «Preguntar» (tus preguntas, las respuestas y las citas) se guardan en `datos/` de tu equipo, hasta 50, y puedes borrarlas desde «Anteriores».
 - El servidor escucha solo en `127.0.0.1`. Si lo publicas, hazlo detrás de un control de acceso ([guía con Cloudflare Access](docs/cloudflare.md)): el panel no tiene contraseña propia.
 - Los datos quedan en `DATOS_DIR`, fuera de git.
 - Usa una API no oficial de WhatsApp (Evolution API). WhatsApp puede restringir cuentas que la usan: úsalo bajo tu responsabilidad.
