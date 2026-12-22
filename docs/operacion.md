@@ -7,7 +7,7 @@ Una tarea de launchd (`scripts/local.resumen-evolution-update.plist`, lunes 9:00
 ## Respaldo y despliegue
 
 - **Respaldo diario:** `scripts/local.resumen-respaldo.plist` (13:00) corre `scripts/respaldar-datos.mjs`: guarda `DATOS_DIR` comprimido en `~/Respaldos/resumen-whatsapp` (o `RESPALDO_DIR`), verifica que se pueda leer, conserva 14 copias y avisa si falla. Está en el mismo disco: para protegerte de un disco dañado, apunta `RESPALDO_DIR` a otro disco. Instalación: `sed "s#/Users/TU-USUARIO#$HOME#g" scripts/local.resumen-respaldo.plist > ~/Library/LaunchAgents/local.resumen-respaldo.plist && launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.resumen-respaldo.plist`.
-- **Desplegar:** el servicio corre desde `~/resumen-whatsapp`, con su propio `.env` (el real). Tras hacer commit y push desde cualquier copia, `npm run desplegar` corre las pruebas, actualiza esa copia y reinicia el servicio.
+- **Desplegar:** el servicio corre desde `~/resumen-whatsapp`, con su propio `.env` (el real). Tras hacer commit y push desde cualquier copia, `npm run desplegar` corre las pruebas, actualiza esa copia y reinicia el servicio. Si el servicio corre en otra máquina, indícala una vez con `git config ajolote.servidor usuario@equipo` (queda solo en tu copia) y el mismo comando lo hace por ssh.
 
 Para abrir el panel desde el celular u otro lugar, con acceso protegido por Cloudflare Access, sigue [docs/cloudflare.md](cloudflare.md).
 
