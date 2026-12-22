@@ -46,7 +46,7 @@ export function crearIA({ proveedores, orden = async () => PROVEEDORES, fetchFn 
   const actuales = () => (typeof proveedores === 'function' ? proveedores() : proveedores);
   async function pedir(id, datos, config) {
     const p = peticion(id, config, datos);
-    const res = await fetchFn(p.url, { method: 'POST', headers: p.headers, body: JSON.stringify(p.body) });
+    const res = await fetchFn(p.url, { method: 'POST', headers: p.headers, body: JSON.stringify(p.body), signal: AbortSignal.timeout(180_000) });
     if (!res.ok) throw Object.assign(new Error(`${NOMBRES[id]} respondió ${res.status}`), { motivo: String(res.status) });
     const texto = p.leer(await res.json())?.trim();
     if (!texto) throw Object.assign(new Error(`${NOMBRES[id]} no devolvió texto`), { motivo: 'sin texto' });

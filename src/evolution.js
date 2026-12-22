@@ -41,6 +41,12 @@ export function crearClienteEvolution({ url, apiKey, instancia, fetchFn = fetch,
     async marcarNoDisponible() {
       await post('/instance/setPresence', { presence: 'unavailable' });
     },
+    // El número de la cuenta vinculada (el chat consigo mismo); null si Evolution aún no lo sabe.
+    async numeroPropio() {
+      const r = await fetchFn(`${url}/instance/fetchInstances`, { method: 'GET', headers: { apikey: apiKey }, signal: AbortSignal.timeout(timeoutMs) });
+      if (!r.ok) throw new Error(`Evolution respondió ${r.status} en fetchInstances`);
+      return (await r.json()).find((i) => i?.name === instancia)?.ownerJid ?? null;
+    },
     // `chat` solo cumple la firma; el endpoint no lo necesita (R4).
     async descargarMedia(mediaId, chat) { // eslint-disable-line no-unused-vars
       const d = await post('/chat/getBase64FromMediaMessage', {

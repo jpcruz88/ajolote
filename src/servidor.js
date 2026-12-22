@@ -36,7 +36,10 @@ import { generarReporte, progresoReporte } from './reportar.js';
 import { leerConfig } from './config.js';
 import { PALETA_CSS, DETECTAR_MARCO } from './estilos.js';
 import { crearClienteInstagram, iniciarInstagram, leerNombresInstagram } from './instagram.js';
-import { descargarVideo, resumirVideo } from './video.js';
+import { descargarVideo, resumirVideo, publicacionInstagram, resumirYoutube } from './video.js';
+import { descargar } from './descarga-segura.js';
+import { crearProcesador } from './procesar-enlace.js';
+import { crearGuardados } from './guardados.js';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { crearSincronizacion } from './sincronizacion.js';
@@ -53,7 +56,7 @@ export function avisarEnMac(texto) {
   execFile('osascript', ['-e', 'on run argv', '-e', 'display notification (item 1 of argv) with title "Ajolote"', '-e', 'end run', texto], () => {});
 }
 
-export function crearManejador({ almacen, secreto, evolution, avisar = () => {}, sincronizacion }) {
+export function crearManejador({ almacen, secreto, evolution, avisar = () => {}, sincronizacion, alGuardarPropio = () => {} }) {
   return async function manejar({ metodo, ruta, cabeceras = {}, cuerpo }) {
     if (!igual(cabeceras.apikey, secreto)) return { estado: 401, cuerpo: { error: 'no autorizado' } };
 
@@ -95,7 +98,9 @@ export function crearManejador({ almacen, secreto, evolution, avisar = () => {},
       const chat = await almacen.resolverChat(m);
       if (!chat) return { estado: 200, cuerpo: { ok: true } };
       m.chat = chat;
-      if ((await almacen.guardar(m)) && (m.tipo === 'audio' || m.tipo === 'imagen')) {
+      const nuevo = await almacen.guardar(m);
+      if (nuevo && m.propio) alGuardarPropio(chat);
+      if (nuevo && (m.tipo === 'audio' || m.tipo === 'imagen')) {
         // Con webhook.base64 el medio viaja en el payload: no se descarga nada de Evolution.
         const embebido = m.base64 ? Buffer.from(m.base64, 'base64') : null;
         try {
@@ -357,13 +362,39 @@ export async function arrancar(env = process.env) {
   nombresWhatsapp.precalentar();
   // Los chats de Instagram ('ig:…') traen su nombre del archivo que guarda la sincronización.
   const apodos = crearApodos({ archivo: join(dir, 'apodos.json') });
-  const nombres = Object.assign(async () => new Map([...(await nombresWhatsapp()), ...(await leerNombresInstagram(dir)), ...apodos.mapa()]), { precalentar: nombresWhatsapp.precalentar });
-  const nombrePara = async (chat) => (await listarChats().catch(() => [])).find((c) => c.jid === chat)?.nombre;
+  // El chat con uno mismo: WhatsApp no le pone nombre. El número no cambia, así que se pregunta hasta saberlo.
+  let numeroPropio = null;
+  const propio = async () => (numeroPropio ??= await evolution.numeroPropio().catch(() => null));
+  const nombreDelPropio = async () => { const n = await propio(); return n ? [[n, 'Tú (mensajes a ti)']] : []; };
+  const nombres = Object.assign(async () => new Map([...(await nombresWhatsapp()), ...(await leerNombresInstagram(dir)), ...(await nombreDelPropio()), ...apodos.mapa()]), { precalentar: nombresWhatsapp.precalentar });
+  const nombrePara = async (chat) => (await listarChats().catch(() => [])).find((c) => c.jid === chat)?.nombre || undefined;
+
+  // «Guardados»: cada enlace que el dueño se manda se abre una vez y queda como ficha.
+  const gemini = () => ({ apiKey: claves.actual('gemini'), model: cfg.geminiModel, fetchFn: medios.fetchFn });
+  const procesarEnlace = crearProcesador({
+    descargar,
+    ia,
+    youtube: (url) => resumirYoutube({ url, ...gemini() }),
+    async video(url) {
+      const temporal = await mkdtemp(join(tmpdir(), 'resumen-enlace-'));
+      try {
+        return await publicacionInstagram({ url, cookie: cfg.instagram?.cookie, dir: temporal, ...gemini() });
+      } finally {
+        await rm(temporal, { recursive: true, force: true });
+      }
+    },
+  });
+  const guardados = crearGuardados({
+    archivo: join(dir, 'guardados.json'),
+    leerPropios: async () => { const n = await propio(); return n ? almacen.leer({ chat: n }) : []; },
+    procesar: procesarEnlace,
+  });
+  const revisarGuardados = () => guardados.actualizar().then(() => guardados.procesarPendientes()).catch((e) => console.error('guardados:', e.message));
   const sincronizacion = crearSincronizacion({ archivo: join(dir, 'sincronizacion.json') });
   const recuperar = crearRecuperacion({ almacen, vigilados, evolution });
   const avatares = crearAvatares({ dir, evolution });
   const manejar = crearRouter({
-    webhook: crearManejador({ almacen, secreto: cfg.secreto, evolution, avisar: avisarEnMac, sincronizacion }),
+    webhook: crearManejador({ almacen, secreto: cfg.secreto, evolution, avisar: avisarEnMac, sincronizacion, alGuardarPropio: async (chat) => { if (chat === await propio()) revisarGuardados(); } }),
     conversacion: crearConversacion({ almacen, vigilados, nombrePara, nombres, version: pkg.version, dirReportes }),
     medios: crearMedios({ almacen, convertir }),
     avatar: (jid) => avatares.obtener(jid),
@@ -382,9 +413,11 @@ export async function arrancar(env = process.env) {
       claves,
       marcas,
       apodos,
+      guardados,
+      propio,
       conversaciones: crearConversaciones({ archivo: join(dir, 'conversaciones-preguntar.json') }),
       alMarcar: transcribirMarcados,
-      preguntar: crearPreguntar({ almacen, marcas, ia, dirReportes, nombrePara: async (chat) => await nombrePara(chat) ?? (await nombres().catch(() => new Map())).get(chat) }),
+      preguntar: crearPreguntar({ almacen, marcas, ia, dirReportes, guardados, nombrePara: async (chat) => await nombrePara(chat) ?? (await nombres().catch(() => new Map())).get(chat) }),
       evolution: { listarChats, estadoConexion: () => evolution.estadoConexion() },
       // Resumen de un video de Instagram: se baja a una carpeta temporal, se resume y se borra.
       video: async (url) => {
@@ -425,6 +458,8 @@ export async function arrancar(env = process.env) {
     // Los audios nuevos de los chats marcados se transcriben solos.
     transcribirMarcados();
     setInterval(transcribirMarcados, 10 * 60 * 1000).unref();
+    revisarGuardados();
+    setInterval(revisarGuardados, 10 * 60 * 1000).unref();
   });
   return servidor;
 }

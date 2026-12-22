@@ -1,6 +1,6 @@
 // Rutas del panel web: la lista de chats guardados, la página de cada chat y el pedido de resúmenes.
 // Se alcanza por el tunel de Cloudflare protegido con Access; no usa apikey. Las páginas viven en panel-pagina.js.
-import { pagina, paginaChat, paginaVideo, paginaPreguntar, paginaAjustes, paginaNombres } from './panel-pagina.js';
+import { pagina, paginaChat, paginaVideo, paginaPreguntar, paginaAjustes, paginaNombres, paginaGuardados } from './panel-pagina.js';
 import { urlValida } from './video.js';
 import { inicioDelDia, finDelDia, diaLocal, FECHA } from './fechas.js';
 import { escaparHtml } from './reporte.js';
@@ -17,7 +17,7 @@ const es429 = (e) => /\b429\b/.test(String(e?.message));
 // Respaldo cuando Evolution no nombra el chat: el nombre con que escribe la otra persona (ver almacen.resumenChats).
 const nombreEnMensajes = (c) => (esNombre(c?.nombreEnMensajes) ? c.nombreEnMensajes : undefined);
 
-export function crearPanel({ almacen, evolution, nombres, generar, video, sincronizacion, estadoGemini, uso, ia, ordenIA, preguntar, conversaciones, marcas, claves, apodos, alMarcar = () => {}, ahora = () => new Date() }) {
+export function crearPanel({ almacen, evolution, nombres, generar, video, sincronizacion, estadoGemini, uso, ia, ordenIA, preguntar, conversaciones, marcas, claves, apodos, guardados, propio, alMarcar = () => {}, ahora = () => new Date() }) {
   let videoEnCurso = false;
   const avances = new Map(); // token de la pregunta -> { etapa, total, texto }
   const FORMA_TOKEN = /^[\w-]{8,40}$/;
@@ -248,7 +248,29 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, sincro
     return { estado: 200, cuerpo: { guardado: true } };
   }
 
+  async function verGuardados() {
+    const { mapa } = await leerNombres();
+    const aviso = propio && !await propio() ? 'No se pudo identificar tu número: revisa que WhatsApp esté conectado.' : '';
+    return { estado: 200, html: paginaGuardados(await armarLista(mapa), await guardados.listar(), await guardados.contar(), pkg.version, ahora(), aviso) };
+  }
+
+  async function accionGuardado({ cuerpo }) {
+    const { id, accion } = cuerpo ?? {};
+    const acciones = {
+      visto: () => guardados.marcarVisto(id, true),
+      'no-visto': () => guardados.marcarVisto(id, false),
+      reintentar: () => guardados.reintentar(id),
+      abrir: () => guardados.abrir(id),
+    };
+    if (!/^[0-9a-f]{12}$/.test(String(id)) || !Object.hasOwn(acciones, accion)) return { estado: 400, cuerpo: { error: 'id y acción requeridos' } };
+    if (!await acciones[accion]()) return { estado: 404, cuerpo: { error: 'no encontrado' } };
+    // Lo que se pide a mano se procesa ya, sin hacer esperar a la página.
+    if (accion === 'reintentar' || accion === 'abrir') guardados.procesarPendientes().catch((e) => console.error('guardados:', e.message));
+    return { estado: 200, cuerpo: { hecho: true } };
+  }
+
   const rutas = {
+    ...(guardados ? { 'GET /guardados': verGuardados, 'POST /guardados/accion': accionGuardado } : {}),
     ...(apodos ? { 'POST /apodos': ponerApodo, 'GET /nombres': verNombres } : {}),
     ...(claves ? { 'POST /ia/clave': ponerClave } : {}),
     'GET /ajustes': verAjustes,

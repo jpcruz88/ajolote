@@ -97,7 +97,7 @@ ${chats.map((c) => fila(c, ahora, c.jid === activo)).join('\n')}
 <button type="button" class="boton secundario" id="mas" hidden>Mostrar más</button></div>`;
   return `<aside class="lateral" aria-label="Chats">
 <div class="lat-cab"><span class="logo">${svg(GLOBO)}</span><p class="marca"><a href="/">Ajolote</a></p><a class="icono-lat" href="/ajustes" aria-label="Ajustes"${activo === 'ajustes' ? ' aria-current="page"' : ''}>${ICONO_AJUSTES}</a></div>
-<p class="lat-preguntar"><a class="boton secundario" href="/preguntar"${activo === 'preguntar' ? ' aria-current="page"' : ''}>Preguntar</a></p>
+<p class="lat-preguntar"><a class="boton secundario" href="/preguntar"${activo === 'preguntar' ? ' aria-current="page"' : ''}>Preguntar</a><a class="boton secundario" href="/guardados"${activo === 'guardados' ? ' aria-current="page"' : ''}>Guardados</a></p>
 <div class="aviso-global"><p id="aviso" class="msg error" role="alert"${aviso ? '' : ' hidden'}>${escaparHtml(aviso)}</p></div>
 ${conSync ? bloqueSync() : ''}
 ${cuerpo}
@@ -154,6 +154,60 @@ ${pie(version)}
 const JS_VIDEO = recurso('panel-video.js');
 const JS_PREGUNTAR = recurso('panel-preguntar.js');
 const JS_NOMBRES = recurso('panel-nombres.js');
+const JS_GUARDADOS = recurso('panel-guardados.js');
+
+const TIPOS_GUARDADO = { repo: 'Repo', noticia: 'Noticia', video: 'Video', otro: 'Enlace' };
+const enlaceWeb = (url, texto) => (/^https?:\/\//.test(url) ? `<a href="${escaparHtml(url)}" target="_blank" rel="noopener noreferrer">${texto}</a>` : escaparHtml(url));
+const comando = (c) => `<div class="g-comando"><code>${escaparHtml(c)}</code><button type="button" class="boton secundario" data-copiar="${escaparHtml(c)}">Copiar</button></div>`;
+const boton = (accion, texto) => `<button type="button" class="boton secundario" data-accion="${accion}">${texto}</button>`;
+
+function tarjeta(i, ahora) {
+  const f = i.estado === 'listo' ? i.ficha : null;
+  const estado = { pendiente: 'En espera', error: 'No se pudo abrir', 'sin-abrir': 'Sin abrir' }[i.estado];
+  const meta = [f ? TIPOS_GUARDADO[f.tipo] : estado, etiquetaReciente(i.enviado, ahora), f?.sinVideo ? 'sin ver el video' : ''].filter(Boolean).join(' · ');
+  const comandos = f ? [...f.repos.map((r) => r.clonar), ...f.comandos] : [];
+  const buscar = [f?.titulo, f?.queEs, f?.paraQue, i.url, i.nota].filter(Boolean).join(' ');
+  const partes = [
+    `<p class="g-meta">${escaparHtml(meta)}</p>`,
+    `<h2>${escaparHtml(f ? f.titulo : i.url)}</h2>`,
+    f ? `<p>${escaparHtml(f.queEs)}</p>${f.paraQue ? `<p><strong>Para qué:</strong> ${escaparHtml(f.paraQue)}</p>` : ''}` : '',
+    i.estado === 'error' ? `<p class="suave">${escaparHtml(i.motivo ?? '')}</p>` : '',
+    i.estado === 'sin-abrir' ? '<p class="suave">Parece un documento o un enlace con acceso: no se abre solo.</p>' : '',
+    i.nota ? `<p class="suave">Tu nota: ${escaparHtml(i.nota)}</p>` : '',
+    comandos.length ? `${comandos.map(comando).join('')}<p class="suave">Copiados de la fuente. Revísalos antes de ejecutarlos.</p>` : '',
+    f?.repos.length ? `<p class="suave">Repositorios: ${f.repos.map((r) => enlaceWeb(r.url, escaparHtml(r.url.replace('https://github.com/', '')))).join(' · ')}</p>` : '',
+    `<p class="g-acciones">${enlaceWeb(i.url, 'Abrir')}${f ? boton(i.visto ? 'no-visto' : 'visto', i.visto ? 'Visto ✓' : 'Ya lo vi') : ''}${i.estado === 'error' ? boton('reintentar', 'Reintentar') : ''}${i.estado === 'sin-abrir' ? boton('abrir', 'Abrir y hacer ficha') : ''}<span role="status"></span></p>`,
+  ];
+  return `<li class="g-tarjeta${i.visto ? ' visto' : ''}" id="g-${escaparHtml(i.id)}" data-id="${escaparHtml(i.id)}" data-tipo="${f ? f.tipo : ''}" data-buscar="${escaparHtml(buscar.toLowerCase())}">
+${partes.filter(Boolean).join('\n')}
+</li>`;
+}
+
+export function paginaGuardados(chats, items, pendientes, version, ahora = new Date(), aviso = '') {
+  const chip = (valor, texto, activo = false) => `<input type="radio" name="g-tipo" value="${valor}" id="g-t-${valor || 'todos'}"${activo ? ' checked' : ''}><label class="chip" for="g-t-${valor || 'todos'}">${texto}</label>`;
+  const contenido = items.length === 0
+    ? '<p class="suave">Todavía no hay nada. Mándate un enlace por WhatsApp y aparecerá aquí.</p>'
+    : `<div class="g-barra"><input type="search" id="g-buscar" placeholder="Buscar" aria-label="Buscar en guardados">
+<fieldset class="filtros"><legend class="solo-lectores">Tipo</legend><div class="chips">${chip('', 'Todos', true)}${chip('repo', 'Repos')}${chip('noticia', 'Noticias')}${chip('video', 'Videos')}</div></fieldset>
+<label class="incluir"><input type="checkbox" id="g-sin-ver"> Solo sin ver</label></div>
+<p class="suave" id="g-vacio" hidden>Nada coincide.</p>
+<ul class="g-lista">
+${items.map((i) => tarjeta(i, ahora)).join('\n')}
+</ul>`;
+  const cuerpo = `<div class="app con-chat">
+${lateral(chats, version, aviso, ahora, 'guardados', false)}
+<main class="detalle">
+<header class="det-barra"><a class="volver solo-movil" href="/" aria-label="Todos los chats">${ICONO_ATRAS}</a>
+<div class="det-cab"><h1>Guardados</h1><p class="suave">${pendientes ? `Faltan ${pendientes} por revisar. Se procesan hasta 40 al día.` : 'Los enlaces que te mandas, explicados.'}</p></div></header>
+<div class="guardados">
+${aviso ? `<p class="msg error">${escaparHtml(aviso)}</p>` : ''}
+${contenido}
+</div>
+${pie(version)}
+</main>
+</div>`;
+  return documento('Guardados', cuerpo, `<script>${JS_LISTA}</script>\n<script>${JS_GUARDADOS}</script>`);
+}
 
 export function paginaPreguntar(chats, marcados, version, ahora = new Date()) {
   const alcance = marcados === 0 ? 'Todavía no marcas ningún chat: abre uno y activa «Incluir en Preguntar».' : `Busca en ${marcados === 1 ? 'el chat que marcaste' : `los ${marcados} chats que marcaste`}: primero en sus resúmenes y luego en los mensajes.`;

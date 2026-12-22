@@ -28,6 +28,7 @@ Corre en tu propio equipo. **Solo lee: nunca responde ni envía nada.**
 - **Listo para tu asistente de IA:** copia el contexto de un resumen o de una sola tarea, o descárgalo en `.zip` con sus imágenes.
 - **Conversación completa** como en el teléfono, con buscador, filtros de imágenes y audios.
 - **Pregúntale a tus chats:** marca los que quieras y pregunta; busca en sus resúmenes y mensajes, y cita de dónde sacó la respuesta.
+- **Guardados:** cada enlace que te mandas a tu propio chat (repositorio, noticia o video) se abre una vez y queda como ficha: qué es, para qué sirve y cómo clonarlo o instalarlo. Procesa hasta 40 al día.
 - **No gasta dos veces:** un resumen ya hecho se reutiliza, y el panel muestra cuánto llevas gastado en Gemini.
 
 <table>
@@ -81,6 +82,7 @@ Ajolote guarda **todos** tus chats en tu disco, así que trátalo como trataría
 
 - A la IA solo llega el chat y el periodo cuyo resumen pides. Si configuras DeepSeek u OpenRouter, ese texto puede ir a ellos.
 - Al usar «Preguntar» también le llegan resúmenes y fragmentos de los chats que marcaste, y solo de esos.
+- «Guardados» abre desde tu equipo los enlaces de tu chat propio y manda su contenido al proveedor de IA (los videos de Instagram y YouTube, a Gemini). No abre direcciones de tu red local ni, sin que lo pidas, documentos compartidos o enlaces con token o de inicio de sesión. Las fichas quedan en `datos/guardados.json`. Los comandos se copian de la fuente: revísalos antes de ejecutarlos.
 - WhatsApp solo entrega el nombre de perfil de cada persona, no el de tu agenda. Los nombres que pongas a mano con «Renombrar» se guardan en `datos/apodos.json`, en tu equipo.
 - Las conversaciones de «Preguntar» (tus preguntas, las respuestas y las citas) se guardan en `datos/` de tu equipo, hasta 50, y puedes borrarlas desde «Anteriores».
 - El servidor escucha solo en `127.0.0.1`. Si lo publicas, hazlo detrás de un control de acceso ([guía con Cloudflare Access](docs/cloudflare.md)): el panel no tiene contraseña propia.
@@ -107,6 +109,7 @@ Los `.plist` de `scripts/` son para macOS (launchd) y usan `/Users/TU-USUARIO`; 
 | `src/almacen.js` | Mensajes y archivos en disco |
 | `src/reportar.js`, `src/resumen.js`, `src/reporte.js` | Generar un resumen, pedirlo a Gemini y pintarlo |
 | `src/panel*.js`, `src/conversacion.js` | Panel web y vista de conversación |
+| `src/enlaces.js`, `src/descarga-segura.js`, `src/fuentes-enlace.js`, `src/fichas.js`, `src/guardados.js` | «Guardados»: enlaces del chat propio convertidos en fichas |
 | `src/web/` | CSS y JavaScript que van al navegador |
 | `tests/`, `e2e/` | Pruebas unitarias y de navegador |
 

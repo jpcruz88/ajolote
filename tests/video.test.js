@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm, writeFile, readFile, access } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { cookieANetscape, urlValida, descargarVideo, resumirVideo } from '../src/video.js';
+import { cookieANetscape, urlValida, descargarVideo, resumirVideo, publicacionInstagram, resumirYoutube } from '../src/video.js';
 
 const COOKIE = 'datr=AAAA; csrftoken=tokenfalso; sessionid=1%3Afalsa%3A1; rur="RMN\\0541\\0541:01ff"';
 
@@ -104,4 +104,38 @@ test('si Gemini falla el error no incluye la clave', async () => {
     assert.match(e.message, /Gemini respondió 429/);
     assert.ok(!e.message.includes('clave-falsa'));
   } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+const yaPuede = (info, conVideo) => async (_c, args) => {
+  const dir = args[args.indexOf('-o') + 1].replace(/\/[^/]+$/, '');
+  if (!conVideo && !args.includes('--skip-download')) throw Object.assign(new Error('x'), { stderr: 'ERROR: There is no video in this post' });
+  await writeFile(join(dir, 'video.info.json'), JSON.stringify(info));
+  if (!args.includes('--skip-download')) await writeFile(join(dir, 'video.mp4'), 'x');
+  return {};
+};
+const gemini = (texto) => async () => ({ ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: texto }] } }] }) });
+
+test('de una publicación de Instagram devuelve el pie y el resumen del video', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'vid-'));
+  try {
+    const r = await publicacionInstagram({ url: 'https://www.instagram.com/reel/a/', dir, ejecutar: yaPuede({ description: 'el pie' }, true), apiKey: 'k', fetchFn: gemini('lo que se ve') });
+    assert.deepEqual(r, { descripcion: 'el pie', resumen: 'lo que se ve', sinVideo: false });
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('si no hay video que ver, entrega solo el pie', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'vid-'));
+  try {
+    const r = await publicacionInstagram({ url: 'https://www.instagram.com/p/a/', dir, ejecutar: yaPuede({ description: 'foto' }, false), apiKey: 'k', fetchFn: gemini('x') });
+    assert.deepEqual(r, { descripcion: 'foto', sinVideo: true });
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('resume un video de YouTube pasando su dirección a Gemini', async () => {
+  let cuerpo;
+  const fetchFn = async (_u, o) => { cuerpo = JSON.parse(o.body); return gemini('de qué trata')(); };
+  assert.equal(await resumirYoutube({ url: 'https://www.youtube.com/watch?v=a', apiKey: 'k', fetchFn }), 'de qué trata');
+  assert.equal(cuerpo.contents[0].parts[0].file_data.file_uri, 'https://www.youtube.com/watch?v=a');
+  await assert.rejects(resumirYoutube({ url: 'u', apiKey: 'k', fetchFn: async () => ({ ok: false, status: 400 }) }), (e) => e.estado === 400);
+  await assert.rejects(resumirYoutube({ url: 'u', apiKey: '', fetchFn }), /clave de Gemini/);
 });

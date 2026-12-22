@@ -59,7 +59,20 @@ const conversaciones = {
   borrar: async (id) => { const i = convs.findIndex((c) => c.id === id); if (i >= 0) convs.splice(i, 1); },
 };
 const proveedores = [{ id: 'gemini', nombre: 'Gemini', listo: true, mascara: '…9f2a' }, { id: 'deepseek', nombre: 'DeepSeek', listo: false, mascara: '' }, { id: 'openrouter', nombre: 'OpenRouter', listo: false, mascara: '' }];
+// Guardados ficticios: una ficha lista con comando, una con error y una sin abrir.
+const enlace = (id, extra) => ({ id, url: 'https://ejemplo.test/' + id + '/una-direccion-muy-larga-sin-espacios-para-probar-el-ancho-de-la-tarjeta', enviado: new Date(ahora - 86400000).toISOString(), nota: '', intentos: 0, visto: false, ...extra });
+const listo = (tipo, titulo, repos = []) => ({ estado: 'listo', ficha: { tipo, titulo, queEs: 'Herramienta ficticia para probar la pantalla.', paraQue: 'Comprobar el diseño.', comandos: ['npm install -g paquete-de-prueba-con-un-nombre-bastante-largo'], repos, sinVideo: false } });
+const fichas = [enlace('aaaaaaaaaaaa', { nota: 'para el bot', ...listo('repo', 'Proyecto de ejemplo', [{ url: 'https://github.com/a/b', clonar: 'git clone https://github.com/a/b.git' }]) }),
+  enlace('bbbbbbbbbbbb', listo('noticia', 'Noticia de ejemplo')), enlace('cccccccccccc', { estado: 'error', motivo: 'La página pide iniciar sesión' }), enlace('dddddddddddd', { estado: 'sin-abrir' })];
+const accionesGuardados = [];
+const guardados = {
+  listar: async () => fichas, contar: async () => 3, procesarPendientes: async () => {},
+  marcarVisto: async (id, v) => { accionesGuardados.push('visto ' + v); return true; },
+  reintentar: async () => { accionesGuardados.push('reintentar'); return true; },
+  abrir: async () => true,
+};
 const panel = crearPanel({
+  guardados,
   almacen,
   ia: { estado: async () => proveedores },
   ordenIA: { guardar: async () => {} },
@@ -235,7 +248,7 @@ if (vacio) {
   informe.sinDesbordeHorizontal320 = await js(sinDesborde);
   await dormir(500);
   // La lista queda limpia: gasto y proveedores viven en Ajustes, y la sincronización terminada no ocupa lugar.
-  informe.listaLimpia = await js("!document.querySelector('#uso') && !document.querySelector('#ia') && !!document.querySelector('a[href=\"/ajustes\"][aria-label=\"Ajustes\"]') && document.querySelectorAll('.lateral a.boton').length === 1 && document.querySelectorAll('.lateral button:not(#mas)').length === 0");
+  informe.listaLimpia = await js("!document.querySelector('#uso') && !document.querySelector('#ia') && !!document.querySelector('a[href=\"/ajustes\"][aria-label=\"Ajustes\"]') && document.querySelectorAll('.lateral a.boton').length === 2 && document.querySelectorAll('.lateral button:not(#mas)').length === 0");
   await ir('ajustes', { ...cel, oscuro: false, ancho: 320, alto: 640 });
   await dormir(500);
   informe.usoVisible = await js("(() => { const c = document.querySelector('#uso'); return !c.hidden && c.querySelector('.uso-titulo').textContent === 'IA este mes · US$ 1.23' && c.querySelectorAll('li').length === 3 && c.querySelector('li').textContent.includes('Transcripciones'); })()");
@@ -328,6 +341,26 @@ if (vacio) {
   await js("const i = document.querySelector('.nombre-fila input'); i.value = 'Nombre de prueba'; i.form.querySelector('button').click()"); await dormir(600);
   informe.nombresGuarda = await js("document.querySelector('.nombre-fila [role=status]').textContent === 'Guardado' && document.querySelector('.nombre-fila strong').textContent === 'Nombre de prueba'") && propios.size === 1;
   informe.nombresSinDesborde320 = await js(sinDesborde);
+
+  const tarjetas = "document.querySelectorAll('.g-tarjeta:not([hidden])').length";
+  await ir('guardados', { ...cel, oscuro: false });
+  await foto('16-movil-guardados');
+  informe.guardadosMuestraFichas = await js(tarjetas) === 4;
+  await js("document.querySelector('label[for=g-t-noticia]').click()"); await dormir(200);
+  informe.guardadosFiltraTipo = await js(tarjetas) === 1;
+  await js("document.querySelector('label[for=g-t-todos]').click(); const b = document.querySelector('#g-buscar'); b.value = 'proyecto'; b.dispatchEvent(new Event('input'))"); await dormir(200);
+  informe.guardadosBusca = await js(tarjetas) === 1;
+  await js("const c = document.querySelector('#g-buscar'); c.value = ''; c.dispatchEvent(new Event('input')); document.querySelector('[data-accion=visto]').click()"); await dormir(400);
+  await js("document.querySelector('#g-sin-ver').click()"); await dormir(200);
+  informe.guardadosYaLoVi = await js(tarjetas) === 3 && accionesGuardados.includes('visto true');
+  await js("document.querySelector('[data-accion=reintentar]').click()"); await dormir(400);
+  informe.guardadosReintenta = await js("document.querySelector('#g-cccccccccccc [role=status]').textContent.startsWith('En cola')");
+  await ir('guardados', { ancho: 320, alto: 700, movil: true, oscuro: true });
+  await foto('17-movil-guardados-oscuro-320');
+  informe.guardadosSinDesborde320 = await js(sinDesborde);
+  await ir('guardados', { ...mac, oscuro: false });
+  await foto('18-escritorio-guardados');
+  informe.guardadosLlegaAlFinal = await js("(() => { const u = document.querySelector('.g-tarjeta:last-child'); u.scrollIntoView(); const r = u.getBoundingClientRect(); return r.bottom <= innerHeight + 1; })()");
   await foto('18-movil-nombres');
 }
 
@@ -341,7 +374,7 @@ const esperado = vacio
       sinScrollDePaginaEnEscritorio: true, resumenSeAbreALaDerecha: true, listaSigueVisible: true,
       sincronizacionAvanza: true, sincronizacionFalla: true, sincronizacionFallaSinDesborde320: true, sincronizacionOcultaSinDatos: true, usoVisible: true, usoPlegable: true, usoSinDesborde320: true,
       marcaGuardada: true, repregunta: true, formatoRico: true, preguntarSinDesborde320: true,
-      desdePreguntarFunciona: true, desdeAjustesFunciona: true, conversacionRestaurada: true, nuevaConversacionLimpia: true, listaAnteriores: true, abreAnterior: true, borrarPideConfirmar: true, borrarQuitaLaConversacion: true, anterioresSinDesborde320: true, nombresListaPersonas: true, nombresGuarda: true, nombresSinDesborde320: true, avanceVisible: true, avanceSeReemplaza: true, sinBrincos: true, chipsUnaLinea320: true, listaLimpia: true, terminadaOcultaEnLista: true, terminadaSeVeEnAjustes: true, nombreLegibleConMarca: true, iaFilasConCampo: true, iaGuardaClave: true, iaSinDesborde320: true, iaQuitaClave: true, preguntarLlenaLaPantalla: true };
+      desdePreguntarFunciona: true, desdeAjustesFunciona: true, conversacionRestaurada: true, nuevaConversacionLimpia: true, listaAnteriores: true, abreAnterior: true, borrarPideConfirmar: true, borrarQuitaLaConversacion: true, anterioresSinDesborde320: true, nombresListaPersonas: true, nombresGuarda: true, nombresSinDesborde320: true, avanceVisible: true, avanceSeReemplaza: true, sinBrincos: true, chipsUnaLinea320: true, listaLimpia: true, terminadaOcultaEnLista: true, terminadaSeVeEnAjustes: true, nombreLegibleConMarca: true, iaFilasConCampo: true, iaGuardaClave: true, iaSinDesborde320: true, iaQuitaClave: true, preguntarLlenaLaPantalla: true, guardadosMuestraFichas: true, guardadosFiltraTipo: true, guardadosBusca: true, guardadosYaLoVi: true, guardadosReintenta: true, guardadosSinDesborde320: true, guardadosLlegaAlFinal: true };
 informe.sinBrincos = brincos.length === 0;
 if (brincos.length) console.log(brincos.join('\n'));
 const fallos = Object.entries(esperado).filter(([k, v]) => informe[k] !== v);
