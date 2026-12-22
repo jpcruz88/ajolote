@@ -28,7 +28,7 @@ Corre en tu propio equipo. **Solo lee: nunca responde ni envía nada.**
 - **Listo para tu asistente de IA:** copia el contexto de un resumen o de una sola tarea, o descárgalo en `.zip` con sus imágenes.
 - **Conversación completa** como en el teléfono, con buscador, filtros de imágenes y audios.
 - **Pregúntale a tus chats:** marca los que quieras y pregunta; busca en sus resúmenes y mensajes, y cita de dónde sacó la respuesta.
-- **Guardados:** cada enlace que te mandas a tu propio chat (repositorio, noticia o video) se abre una vez y queda como ficha: qué es, para qué sirve y cómo clonarlo o instalarlo. Procesa hasta 40 al día.
+- **Guardados:** cada enlace que te mandas a tu propio chat (repositorio, noticia o video) se abre una vez y queda como ficha: qué es, para qué sirve y cómo clonarlo o instalarlo. Procesa hasta 40 al día. El resumen de tu chat propio incluye lo que había en cada enlace.
 - **No gasta dos veces:** un resumen ya hecho se reutiliza, y el panel muestra cuánto llevas gastado en Gemini.
 
 <table>

@@ -4,6 +4,7 @@
 import { readFile } from 'node:fs/promises';
 import { formatoLocal, etiquetaPeriodo } from './fechas.js';
 import { crearZip } from './zip.js';
+import { markdownEnlaces } from './enlaces-reporte.js';
 
 export const ID_MEDIO = /^[A-Za-z0-9_-]{1,100}$/;
 const EXTENSION = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
@@ -59,7 +60,7 @@ function evidencia(hilo, imagenes) {
 }
 
 // Resumen para el agente: solo el trabajo (los temas personales no salen de aquí).
-export function markdownAgente(datos, { imagenes = {}, paquete = false } = {}) {
+export function markdownAgente(datos, { imagenes = {}, paquete = false, enlaces = [] } = {}) {
   const { nombre, desde, hasta, creado, resumen, conversacion } = datos;
   const r = resumen ?? {};
   const l = [];
@@ -94,6 +95,7 @@ export function markdownAgente(datos, { imagenes = {}, paquete = false } = {}) {
       l.push(...evidencia(hilo, imagenes), '');
     }
   }
+  if (enlaces.length) l.push('## Lo que había en mis enlaces', '', ...markdownEnlaces(enlaces));
   return `${l.join('\n').replace(/\n{3,}/g, '\n\n').trim()}\n`;
 }
 
@@ -121,7 +123,7 @@ Cómo trabajar con él:
 `;
 
 // Zip con LEEME, resumen, conversación y las imágenes que existen (primero las citadas en el resumen).
-export async function crearPaquete({ datos, almacen, leerArchivo = readFile, topeImagenes = 40, topeBytes = 30 * 1024 * 1024 }) {
+export async function crearPaquete({ datos, almacen, enlaces = [], leerArchivo = readFile, topeImagenes = 40, topeBytes = 30 * 1024 * 1024 }) {
   const { conversacion, resumen } = datos;
   const citadas = new Set();
   for (const p of [...(resumen?.tareas ?? []), ...(resumen?.temas ?? [])]) {
@@ -147,7 +149,7 @@ export async function crearPaquete({ datos, almacen, leerArchivo = readFile, top
   }
   return crearZip([
     { nombre: 'LEEME.md', datos: Buffer.from(LEEME) },
-    { nombre: 'resumen.md', datos: Buffer.from(markdownAgente(datos, { imagenes, paquete: true })) },
+    { nombre: 'resumen.md', datos: Buffer.from(markdownAgente(datos, { imagenes, paquete: true, enlaces })) },
     { nombre: 'conversacion.md', datos: Buffer.from(markdownConversacion(datos, { imagenes })) },
     ...entradas,
   ]);

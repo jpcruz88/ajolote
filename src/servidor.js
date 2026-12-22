@@ -40,6 +40,7 @@ import { descargarVideo, resumirVideo, publicacionInstagram, resumirYoutube } fr
 import { descargar } from './descarga-segura.js';
 import { crearProcesador } from './procesar-enlace.js';
 import { crearGuardados } from './guardados.js';
+import { fichasDeReporte, seccionEnlaces } from './enlaces-reporte.js';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { crearSincronizacion } from './sincronizacion.js';
@@ -125,12 +126,16 @@ export function crearManejador({ almacen, secreto, evolution, avisar = () => {},
 }
 
 // Sirve un reporte guardado. El id solo admite [a-z0-9-] (base36 + hash hex): sin traversal.
-export async function servirReporte({ dirReportes, id }) {
+export async function servirReporte({ dirReportes, id, enlaces }) {
   if (!/^[a-z0-9-]+$/.test(String(id ?? ''))) return { estado: 404, cuerpo: { error: 'no encontrado' } };
   try {
     const html = await readFile(join(dirReportes, `${id}.html`), 'utf8');
     // Los reportes anteriores a las negritas guardaron los ** tal cual: se corrigen al servirlos.
-    const corregido = html.replace(/\*\*([^*<>\n]+?)\*\*/g, '<strong>$1</strong>');
+    let corregido = html.replace(/\*\*([^*<>\n]+?)\*\*/g, '<strong>$1</strong>');
+    const datos = enlaces ? await leerDatosReporte({ dir: dirReportes, id }) : null;
+    const seccion = datos ? seccionEnlaces(await enlaces(datos).catch(() => [])) : '';
+    // Va tras «De qué trata»; en los reportes sin esa forma, al final.
+    if (seccion) corregido = corregido.replace(corregido.includes('<div class="columnas">') ? '<div class="columnas">' : '</main>', (marca) => seccion + marca);
     // Paleta nueva y modo «dentro del panel» también para los reportes viejos.
     return { estado: 200, html: corregido.includes('</head>') ? corregido.replace('</head>', () => `<style>${PALETA_CSS}</style>\n${DETECTAR_MARCO}\n</head>`) : corregido };
   } catch {
@@ -141,11 +146,12 @@ export async function servirReporte({ dirReportes, id }) {
 // Paquete de contexto de un reporte para una IA: el resumen con su evidencia en texto (.md) o ese texto, la conversación
 // completa y las imágenes en un zip (.zip). Sale de los datos que se guardaron al generar el reporte.
 const sinAcentos = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'chat';
-export async function servirPaquete({ dirReportes, almacen, id, ext, tarea = null }) {
+export async function servirPaquete({ dirReportes, almacen, id, ext, tarea = null, enlaces }) {
   const no = { estado: 404, cuerpo: { error: 'no encontrado' } };
   if (ext !== 'md' && ext !== 'zip') return no;
   const datos = await leerDatosReporte({ dir: dirReportes, id });
   if (!datos) return no;
+  const fichas = enlaces && tarea === null ? await enlaces(datos).catch(() => []) : [];
   const base = `resumen-${sinAcentos(datos.nombre)}-${diaLocal(datos.desde) || 'periodo'}`;
   if (ext === 'md') {
     // ?tarea=N: solo esa tarea (con el panorama), para pasarle a una IA una sola cosa por hacer.
@@ -158,11 +164,11 @@ export async function servirPaquete({ dirReportes, almacen, id, ext, tarea = nul
       aEntregar = { ...datos, resumen: { ...datos.resumen, tareas: [una], temas: [], personal: [] } };
       sufijo = `-tarea-${n}`;
     }
-    return { estado: 200, descarga: { tipo: 'text/markdown; charset=utf-8', nombre: `${base}${sufijo}.md`, datos: Buffer.from(markdownAgente(aEntregar, {})) } };
+    return { estado: 200, descarga: { tipo: 'text/markdown; charset=utf-8', nombre: `${base}${sufijo}.md`, datos: Buffer.from(markdownAgente(aEntregar, { enlaces: fichas })) } };
   }
   if (tarea !== null) return no;
   const nombre = `${base}.zip`;
-  return { estado: 200, descarga: { tipo: 'application/zip', nombre, datos: await crearPaquete({ datos, almacen }) } };
+  return { estado: 200, descarga: { tipo: 'application/zip', nombre, datos: await crearPaquete({ datos, almacen, enlaces: fichas }) } };
 }
 
 // En qué va la generación de ese chat y periodo. Se busca con el mismo inicio y fin de día con que la pide el panel;
@@ -173,7 +179,7 @@ export function consultarProgreso({ chat, desde, hasta }, leer = progresoReporte
 
 // El webhook exige apikey; el panel y los reportes van por el tunel con Access.
 // Defensa contra CSRF y DNS rebinding en las rutas del panel (no aplica al webhook).
-export function crearRouter({ webhook, panel, conversacion, medios, avatar, paquete, progreso, recuperar, transcribir, dirReportes, hosts = [] }) {
+export function crearRouter({ webhook, panel, conversacion, medios, avatar, paquete, progreso, recuperar, transcribir, dirReportes, enlaces, hosts = [] }) {
   const permitidos = new Set(hosts.map((h) => h.toLowerCase()));
   return async function enrutar(peticion) {
     const { metodo, ruta, cabeceras = {} } = peticion;
@@ -197,7 +203,7 @@ export function crearRouter({ webhook, panel, conversacion, medios, avatar, paqu
     if (metodo === 'GET' && camino.startsWith('/reportes/')) {
       const p = /^\/reportes\/([a-z0-9-]{3,60})\.(md|zip)$/.exec(camino);
       if (p && paquete) return paquete({ id: p[1], ext: p[2], tarea: new URLSearchParams(ruta.split('?')[1] ?? '').get('tarea') });
-      return servirReporte({ dirReportes, id: camino.slice('/reportes/'.length) });
+      return servirReporte({ dirReportes, id: camino.slice('/reportes/'.length), enlaces });
     }
     return panel({ ...peticion, ruta: camino, consulta: ruta.split('?')[1] ?? '' });
   };
@@ -393,12 +399,14 @@ export async function arrancar(env = process.env) {
   const sincronizacion = crearSincronizacion({ archivo: join(dir, 'sincronizacion.json') });
   const recuperar = crearRecuperacion({ almacen, vigilados, evolution });
   const avatares = crearAvatares({ dir, evolution });
+  const enlacesDe = async (datos) => { const n = await propio(); return n ? fichasDeReporte(datos, await guardados.listar(), await almacen.formas(n)) : []; };
   const manejar = crearRouter({
+    enlaces: enlacesDe,
     webhook: crearManejador({ almacen, secreto: cfg.secreto, evolution, avisar: avisarEnMac, sincronizacion, alGuardarPropio: async (chat) => { if (chat === await propio()) revisarGuardados(); } }),
     conversacion: crearConversacion({ almacen, vigilados, nombrePara, nombres, version: pkg.version, dirReportes }),
     medios: crearMedios({ almacen, convertir }),
     avatar: (jid) => avatares.obtener(jid),
-    paquete: ({ id, ext, tarea }) => servirPaquete({ dirReportes, almacen, id, ext, tarea }),
+    paquete: ({ id, ext, tarea }) => servirPaquete({ dirReportes, almacen, id, ext, tarea, enlaces: enlacesDe }),
     progreso: (periodo) => ({ estado: 200, cuerpo: consultarProgreso(periodo) }),
     recuperar,
     transcribir: crearTranscripcion({ almacen, vigilados, medios }),
