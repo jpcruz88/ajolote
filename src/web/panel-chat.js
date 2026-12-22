@@ -41,7 +41,10 @@ window.iniciarChat = () => {
   const pad = (n) => String(n).padStart(2, '0');
   const iso = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
   const dia = (mas) => { const d = new Date(); d.setDate(d.getDate() + mas); return d; };
-  form.elements.desde.value = form.elements.hasta.value = iso(dia(0));
+  // El servidor deja puestas las fechas del último resumen; si no hay, hoy.
+  for (const campo of [form.elements.desde, form.elements.hasta]) if (!campo.value) campo.value = iso(dia(0));
+  // Un resumen guardado se abre donde se abren los demás.
+  $$('a[data-reporte]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); abrir(a.getAttribute('href')); }));
   const alternar = () => { rango.hidden = form.elements.periodo.value !== 'rango'; };
   // El rango es una ventana flotante: se cierra al pedir algo y se reabre al tocar «Rango».
   const cerrarRango = () => { rango.hidden = true; };

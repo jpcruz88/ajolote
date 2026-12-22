@@ -356,3 +356,11 @@ input:focus { border-color: var(--acento); }
 .quitar > p { margin: 0 0 10px; max-width: 40rem; }
 .quitar-botones { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .boton.peligro { color: var(--error); border-color: var(--error); }
+
+/* Resúmenes ya generados de este chat. */
+.resumenes { padding: 8px 16px; max-height: 14rem; overflow-y: auto; flex: none; }
+.resumenes h2 { margin: 0 0 4px; font-size: .85rem; color: var(--suave); }
+.resumenes ul { margin: 0; padding: 0; list-style: none; }
+.resumenes a { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 44px; border-bottom: 1px solid var(--borde); color: var(--texto); text-decoration: none; }
+.resumenes a:hover { background: var(--hover); }
+.resumenes .suave { font-size: .85rem; }

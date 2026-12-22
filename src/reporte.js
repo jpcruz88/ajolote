@@ -292,6 +292,20 @@ export async function borrarReportesDe({ dir, chats }) {
   for (const id of ids) for (const ext of ['html', 'json']) await rm(join(dir, `${id}.${ext}`), { force: true });
 }
 
+// Los resúmenes guardados de un chat (en cualquiera de sus formas): de cada periodo el último, del más nuevo al más viejo.
+export async function listarReportes({ dir, chats }) {
+  const lineas = (await readFile(join(dir, INDICE), 'utf8').catch(() => '')).split('\n').reverse();
+  const porPeriodo = new Map();
+  for (const linea of lineas) {
+    let e;
+    try { e = JSON.parse(linea); } catch { continue; }
+    const periodo = `${e?.desde} ${e?.hasta}`;
+    if (!e || !chats.includes(e.chat) || porPeriodo.has(periodo) || !ID_REPORTE.test(String(e.id))) continue;
+    if (await access(join(dir, `${e.id}.html`)).then(() => true, () => false)) porPeriodo.set(periodo, e);
+  }
+  return [...porPeriodo.values()];
+}
+
 // Datos del reporte para armar el paquete del agente (<id>.json junto al html): el resumen y la conversación
 // del periodo ya con nombres, transcripciones y descripciones.
 export async function guardarDatosReporte({ dir, id, datos }) {

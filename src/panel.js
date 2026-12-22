@@ -2,6 +2,7 @@
 // Se alcanza por el tunel de Cloudflare protegido con Access; no usa apikey. Las páginas viven en panel-pagina.js.
 import { pagina, paginaChat, paginaVideo, paginaPreguntar, paginaAjustes, paginaNombres, paginaGuardados, paginaOcultos } from './panel-pagina.js';
 import { urlValida } from './video.js';
+import { periodoRecordado } from './periodo-recordado.js';
 import { inicioDelDia, finDelDia, diaLocal, FECHA } from './fechas.js';
 import { escaparHtml } from './reporte.js';
 import { TEXTO_AVISO } from './estado-gemini.js';
@@ -17,7 +18,7 @@ const es429 = (e) => /\b429\b/.test(String(e?.message));
 // Respaldo cuando Evolution no nombra el chat: el nombre con que escribe la otra persona (ver almacen.resumenChats).
 const nombreEnMensajes = (c) => (esNombre(c?.nombreEnMensajes) ? c.nombreEnMensajes : undefined);
 
-export function crearPanel({ almacen, evolution, nombres, generar, video, sincronizacion, estadoGemini, uso, ia, ordenIA, preguntar, conversaciones, marcas, claves, apodos, guardados, propio, borrarReportes = async () => {}, alMarcar = () => {}, ahora = () => new Date() }) {
+export function crearPanel({ almacen, evolution, nombres, generar, video, sincronizacion, estadoGemini, uso, ia, ordenIA, preguntar, conversaciones, marcas, claves, apodos, guardados, propio, borrarReportes = async () => {}, reportes = async () => [], alMarcar = () => {}, ahora = () => new Date() }) {
   let videoEnCurso = false;
   const avances = new Map(); // token de la pregunta -> { etapa, total, texto }
   const FORMA_TOKEN = /^[\w-]{8,40}$/;
@@ -106,7 +107,11 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, sincro
     const { mapa } = await leerNombres();
     const hoy = diaLocal(ahora().toISOString()) === diaLocal(c.ultimo);
     const chats = await listaDeChats(mapa);
-    return { estado: 200, html: paginaChat({ renombrable: Boolean(apodos), incluido: marcas ? (await marcas.leer()).has(c.chat) : undefined, jid: c.chat, nombre: await nombreDe(c, mapa), esGrupo: c.esGrupo, total: c.total, primero: c.primero, ultimo: c.ultimo, hoy }, pkg.version, ahora(), chats, avisos()) };
+    // Lo ya generado queda a la vista (abrirlo no gasta), con cuántos mensajes llegaron después.
+    const previos = (await reportes(await almacen.formas(c.chat))).slice(0, 10);
+    const fechas = previos.length ? (await almacen.leer({ chat: c.chat })).map((m) => Date.parse(m.fecha)) : [];
+    const resumenes = previos.map((r) => ({ ...r, nuevos: Math.max(0, fechas.filter((t) => t >= Date.parse(r.desde) && t <= Date.parse(r.hasta)).length - r.mensajes) }));
+    return { estado: 200, html: paginaChat({ resumenes, recordado: periodoRecordado(previos[0], ahora()), renombrable: Boolean(apodos), incluido: marcas ? (await marcas.leer()).has(c.chat) : undefined, jid: c.chat, nombre: await nombreDe(c, mapa), esGrupo: c.esGrupo, total: c.total, primero: c.primero, ultimo: c.ultimo, hoy }, pkg.version, ahora(), chats, avisos()) };
   }
 
   async function verVideo() {

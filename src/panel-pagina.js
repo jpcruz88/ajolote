@@ -280,7 +280,13 @@ export function paginaChat(c, version, ahora = new Date(), chats = [], aviso = '
   const nombre = escaparHtml(c.nombre);
   const meta = `${plural(c.total)}, ${escaparHtml(etiquetaRango(c.primero, c.ultimo))}`;
   const dia = diaLocal(c.ultimo);
-  const sugerencia = c.hoy ? '' : `<p class="ultimo">Hoy no hay mensajes. El último fue ${escaparHtml(etiquetaReciente(c.ultimo, ahora))}. <button type="button" class="enlace" data-dia="${escaparHtml(dia)}">Usar ese día</button></p>`;
+  const r = c.recordado;
+  const marcado = (v) => ((r?.periodo ?? 'hoy') === v ? ' checked' : '');
+  const fechas = r ? { desde: ` value="${escaparHtml(r.desde)}"`, hasta: ` value="${escaparHtml(r.hasta)}"` } : { desde: '', hasta: '' };
+  const guardados = c.resumenes?.length ? `<section class="resumenes" aria-labelledby="h-resumenes"><h2 id="h-resumenes">Resúmenes guardados</h2><ul>
+${c.resumenes.map((x) => `<li><a href="/reportes/${escaparHtml(x.id)}" data-reporte><strong>${escaparHtml(etiquetaRango(x.desde, x.hasta))}</strong><span class="suave">${escaparHtml(`${plural(x.mensajes)} · ${etiquetaReciente(x.creado, ahora)}${x.nuevos ? ` · +${x.nuevos} ${x.nuevos === 1 ? 'nuevo' : 'nuevos'}` : ''}`)}</span></a></li>`).join('\n')}
+</ul></section>` : '';
+  const sugerencia = r ? (r.periodo === 'rango' ? `<p class="ultimo">Tu último periodo: ${escaparHtml(etiquetaRango(`${r.desde}T12:00:00.000Z`, `${r.hasta}T12:00:00.000Z`))}.</p>` : '') : c.hoy ? '' : `<p class="ultimo">Hoy no hay mensajes. El último fue ${escaparHtml(etiquetaReciente(c.ultimo, ahora))}. <button type="button" class="enlace" data-dia="${escaparHtml(dia)}">Usar ese día</button></p>`;
   const cuerpo = `<div class="app con-chat">
 ${lateral(chats, version, aviso, ahora, c.jid)}
 <main class="detalle">
@@ -294,10 +300,10 @@ ${avatar(c)}
 <div class="barra-form">
 <fieldset><legend class="solo-lectores">Periodo</legend>
 <div class="chips">
-<input type="radio" name="periodo" value="hoy" id="p-hoy" checked><label class="chip" for="p-hoy">Hoy</label>
-<input type="radio" name="periodo" value="ayer" id="p-ayer"><label class="chip" for="p-ayer">Ayer</label>
-<input type="radio" name="periodo" value="7dias" id="p-7dias"><label class="chip" for="p-7dias">7 días</label>
-<input type="radio" name="periodo" value="rango" id="p-rango"><label class="chip" for="p-rango">Rango</label>
+<input type="radio" name="periodo" value="hoy" id="p-hoy"${marcado('hoy')}><label class="chip" for="p-hoy">Hoy</label>
+<input type="radio" name="periodo" value="ayer" id="p-ayer"${marcado('ayer')}><label class="chip" for="p-ayer">Ayer</label>
+<input type="radio" name="periodo" value="7dias" id="p-7dias"${marcado('7dias')}><label class="chip" for="p-7dias">7 días</label>
+<input type="radio" name="periodo" value="rango" id="p-rango"${marcado('rango')}><label class="chip" for="p-rango">Rango</label>
 </div></fieldset>
 <div class="acciones-form">
 <button type="submit" class="boton primario" id="generar">Generar resumen</button>
@@ -306,10 +312,11 @@ ${avatar(c)}
 </div>
 ${sugerencia}
 <div id="rango" hidden>
-<div class="campo"><label for="desde">Desde</label><input type="date" id="desde" name="desde"></div>
-<div class="campo"><label for="hasta">Hasta</label><input type="date" id="hasta" name="hasta"></div>
+<div class="campo"><label for="desde">Desde</label><input type="date" id="desde" name="desde"${fechas.desde}></div>
+<div class="campo"><label for="hasta">Hasta</label><input type="date" id="hasta" name="hasta"${fechas.hasta}></div>
 </div>
 </form>
+${guardados}
 <div class="resultado">
 <div id="estado" aria-live="polite"></div>
 <p id="vista-ayuda">Elige el periodo y pide el resumen, o abre la conversación. Aparecerá aquí.</p>
