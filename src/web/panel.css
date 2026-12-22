@@ -348,3 +348,4 @@ input:focus { border-color: var(--acento); }
 .g-tarjeta a { color: var(--acento); }
 .g-tarjeta .g-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 10px 0 0; }
 .g-acciones a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
+@media (max-width: 599px) { .g-comando { flex-direction: column; align-items: stretch; } }
