@@ -1,6 +1,6 @@
 // Rutas del panel web: la lista de chats guardados, la página de cada chat y el pedido de resúmenes.
 // Se alcanza por el tunel de Cloudflare protegido con Access; no usa apikey. Las páginas viven en panel-pagina.js.
-import { pagina, paginaChat, paginaVideo, paginaPreguntar, paginaAjustes, paginaNombres, paginaGuardados } from './panel-pagina.js';
+import { pagina, paginaChat, paginaVideo, paginaPreguntar, paginaAjustes, paginaNombres, paginaGuardados, paginaOcultos } from './panel-pagina.js';
 import { urlValida } from './video.js';
 import { inicioDelDia, finDelDia, diaLocal, FECHA } from './fechas.js';
 import { escaparHtml } from './reporte.js';
@@ -17,7 +17,7 @@ const es429 = (e) => /\b429\b/.test(String(e?.message));
 // Respaldo cuando Evolution no nombra el chat: el nombre con que escribe la otra persona (ver almacen.resumenChats).
 const nombreEnMensajes = (c) => (esNombre(c?.nombreEnMensajes) ? c.nombreEnMensajes : undefined);
 
-export function crearPanel({ almacen, evolution, nombres, generar, video, sincronizacion, estadoGemini, uso, ia, ordenIA, preguntar, conversaciones, marcas, claves, apodos, guardados, propio, alMarcar = () => {}, ahora = () => new Date() }) {
+export function crearPanel({ almacen, evolution, nombres, generar, video, sincronizacion, estadoGemini, uso, ia, ordenIA, preguntar, conversaciones, marcas, claves, apodos, guardados, propio, borrarReportes = async () => {}, alMarcar = () => {}, ahora = () => new Date() }) {
   let videoEnCurso = false;
   const avances = new Map(); // token de la pregunta -> { etapa, total, texto }
   const FORMA_TOKEN = /^[\w-]{8,40}$/;
@@ -227,6 +227,32 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, sincro
     return { estado: 200, cuerpo: { incluido: cuerpo.incluir } };
   }
 
+  // Ocultar, eliminar o volver a mostrar un chat. Al quitarlo deja de contar para «Preguntar».
+  async function quitarChat({ cuerpo }) {
+    const { chat, accion } = cuerpo ?? {};
+    if (typeof chat !== 'string' || !chat || !['ocultar', 'eliminar', 'volver'].includes(accion)) return { estado: 400, cuerpo: { error: 'chat y acción requeridos' } };
+    if (accion === 'volver') {
+      await almacen.restaurar(chat);
+      return { estado: 200, cuerpo: { hecho: true } };
+    }
+    const c = await encontrar(chat);
+    if (!c) return { estado: 404, cuerpo: { error: 'no encontrado' } };
+    const formas = await almacen.formas(c.chat);
+    const nombre = await nombreDe(c, (await leerNombres()).mapa);
+    if (marcas) for (const forma of formas) await marcas.marcar(forma, false);
+    if (accion === 'ocultar') await almacen.ocultar(c.chat, nombre);
+    else {
+      await almacen.eliminar(c.chat, nombre);
+      await borrarReportes(formas);
+    }
+    return { estado: 200, cuerpo: { hecho: true } };
+  }
+
+  async function verOcultos() {
+    const { mapa } = await leerNombres();
+    return { estado: 200, html: paginaOcultos(await armarLista(mapa), await almacen.fuera(), pkg.version, ahora()) };
+  }
+
   async function ponerClave({ cuerpo }) {
     try {
       if (cuerpo?.clave === '') await claves.quitar(cuerpo.id);
@@ -274,6 +300,8 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, sincro
     ...(apodos ? { 'POST /apodos': ponerApodo, 'GET /nombres': verNombres } : {}),
     ...(claves ? { 'POST /ia/clave': ponerClave } : {}),
     'GET /ajustes': verAjustes,
+    'GET /ocultos': verOcultos,
+    'POST /chat/fuera': quitarChat,
     ...(preguntar ? { 'GET /preguntar': verPreguntar, 'POST /preguntar': responder, 'GET /preguntar/conversaciones': listarConversaciones, 'GET /preguntar/progreso': verProgreso, 'GET /preguntar/conversacion': verConversacion, 'POST /preguntar/borrar': borrarConversacion } : {}),
     ...(marcas ? { 'POST /preguntar/marca': marcarChat } : {}),
     'GET /ia': verIA,

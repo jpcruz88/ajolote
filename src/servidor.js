@@ -23,7 +23,7 @@ import pkg from '../package.json' with { type: 'json' };
 import { crearConversacion } from './conversacion.js';
 import { crearMedios } from './medios-http.js';
 import { crearAvatares } from './avatares.js';
-import { leerDatosReporte } from './reporte.js';
+import { leerDatosReporte, borrarReportesDe } from './reporte.js';
 import { markdownAgente, crearPaquete } from './agente.js';
 import { diaLocal, inicioDelDia, finDelDia } from './fechas.js';
 import { crearRecuperacion } from './recuperar.js';
@@ -423,6 +423,7 @@ export async function arrancar(env = process.env) {
       apodos,
       guardados,
       propio,
+      borrarReportes: (chats) => borrarReportesDe({ dir: dirReportes, chats }),
       conversaciones: crearConversaciones({ archivo: join(dir, 'conversaciones-preguntar.json') }),
       alMarcar: transcribirMarcados,
       preguntar: crearPreguntar({ almacen, marcas, ia, dirReportes, guardados, nombrePara: async (chat) => await nombrePara(chat) ?? (await nombres().catch(() => new Map())).get(chat) }),

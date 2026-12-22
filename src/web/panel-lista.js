@@ -5,6 +5,24 @@
   const quitarFoto = (i) => i.parentNode && i.parentNode.removeChild(i);
   addEventListener('error', (e) => { if (e.target && e.target.matches && e.target.matches('img.foto-perfil')) quitarFoto(e.target); }, true);
   $$('img.foto-perfil').forEach((i) => { if (i.complete && i.naturalWidth === 0) quitarFoto(i); });
+  // Ocultar, eliminar o volver a mostrar un chat. Delegado: el detalle del chat se reemplaza sin recargar.
+  if (!window.__quitar) {
+    window.__quitar = true;
+    document.addEventListener('click', async (e) => {
+      const b = e.target.closest && e.target.closest('button[data-fuera]');
+      if (!b) return;
+      const estado = b.parentNode.querySelector('[role=status]');
+      b.disabled = true;
+      try {
+        const r = await fetch('/chat/fuera', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat: b.dataset.chat, accion: b.dataset.fuera }) });
+        if (!r.ok) throw new Error('No se pudo. Vuelve a intentarlo.');
+        location.href = b.dataset.fuera === 'volver' ? '/ocultos' : '/';
+      } catch (err) {
+        estado.textContent = err.message;
+        b.disabled = false;
+      }
+    });
+  }
   // Filtro local: sin red. Ignora mayúsculas y acentos.
   const sinAcentos = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const LIMITE = 40;

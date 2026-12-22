@@ -132,6 +132,23 @@ ${pie(version)}
   return documento('Nombres', cuerpo, `<script>${JS_LISTA}</script>\n<script>${JS_NOMBRES}</script>`);
 }
 
+export function paginaOcultos(chats, quitados, version, ahora = new Date()) {
+  const fila = (q) => `<li class="nombre-fila"><div class="nombre-info"><strong>${escaparHtml(q.nombre)}</strong><span class="suave">${q.estado === 'oculto' ? 'Oculto: se sigue guardando' : 'Eliminado: no se guarda nada'}</span></div>
+<p class="quitar-botones"><button type="button" class="boton secundario" data-fuera="volver" data-chat="${escaparHtml(q.chat)}">${q.estado === 'oculto' ? 'Volver a mostrar' : 'Volver a permitir'}</button><span role="status"></span></p></li>`;
+  const cuerpo = `<div class="app con-chat">
+${lateral(chats, version, '', ahora, 'ajustes', false)}
+<main class="detalle">
+<header class="det-barra"><a class="volver solo-movil" href="/ajustes" aria-label="Ajustes">${ICONO_ATRAS}</a>
+<div class="det-cab"><h1>Ocultos y eliminados</h1><p class="suave">Lo eliminado empieza de cero si lo vuelves a permitir.</p></div></header>
+<div class="ajustes">
+${quitados.length ? `<ul class="nombres-lista">${quitados.map(fila).join('\n')}</ul>` : '<p class="suave">No has ocultado ni eliminado ningún chat.</p>'}
+</div>
+${pie(version)}
+</main>
+</div>`;
+  return documento('Ocultos y eliminados', cuerpo, `<script>${JS_LISTA}</script>`);
+}
+
 export function paginaAjustes(chats, version, conVideo, ahora = new Date()) {
   const cuerpo = `<div class="app con-chat">
 ${lateral(chats, version, '', ahora, 'ajustes', false)}
@@ -143,6 +160,7 @@ ${lateral(chats, version, '', ahora, 'ajustes', false)}
 <section aria-labelledby="h-gasto"><h2 id="h-gasto">Gasto de IA</h2><div id="uso" class="uso" role="status" data-abierto hidden></div></section>
 <section aria-labelledby="h-ia"><h2 id="h-ia">Proveedores de IA</h2><p class="suave">Se usa el primero; si no tiene saldo o no responde, pasa al siguiente.</p><div id="ia" class="uso" data-abierto hidden></div></section>
 <section aria-labelledby="h-nombres"><h2 id="h-nombres">Nombres</h2><p class="suave">Pon a cada contacto el nombre con el que lo tienes en tu teléfono.</p><a class="boton secundario" href="/nombres">Poner nombres a mis contactos</a></section>
+<section aria-labelledby="h-fuera"><h2 id="h-fuera">Chats ocultos y eliminados</h2><a class="boton secundario" href="/ocultos">Ver ocultos y eliminados</a></section>
 ${conVideo ? '<section aria-labelledby="h-herr"><h2 id="h-herr">Herramientas</h2><a class="boton secundario" href="/video">Resumir un video de Instagram</a></section>' : ''}
 </div>
 ${pie(version)}
@@ -269,6 +287,9 @@ ${lateral(chats, version, aviso, ahora, c.jid)}
 <header class="det-barra"><a class="volver solo-movil" href="/" aria-label="Todos los chats">${ICONO_ATRAS}</a>
 ${avatar(c)}
 <div class="det-cab"><h1>${nombre}</h1><p class="suave">${meta}</p></div>${c.renombrable ? `<button type="button" class="renombrar-chat" data-jid="${escaparHtml(c.jid)}" data-nombre="${nombre}">Renombrar</button>` : ''}${c.incluido === undefined ? '' : `<label class="incluir"><input type="checkbox" data-incluir="${escaparHtml(c.jid)}"${c.incluido ? ' checked' : ''}> Incluir en Preguntar</label>`}</header>
+<details class="quitar"><summary>Ocultar o eliminar</summary>
+<p class="suave">Ocultar: sale de la lista y de «Preguntar»; lo recuperas en Ajustes. Eliminar: borra de Ajolote sus mensajes, fotos, audios y resúmenes, y no se guardan los nuevos. Lo borrado no se recupera. Tu WhatsApp no cambia.</p>
+<p class="quitar-botones"><button type="button" class="boton secundario" data-fuera="ocultar" data-chat="${escaparHtml(c.jid)}">Ocultar</button><button type="button" class="boton secundario peligro" data-fuera="eliminar" data-chat="${escaparHtml(c.jid)}">Eliminar para siempre</button><span role="status"></span></p></details>
 <form id="form-resumen" data-chat="${escaparHtml(c.jid)}" data-nombre="${nombre}" novalidate aria-label="Pedir un resumen">
 <div class="barra-form">
 <fieldset><legend class="solo-lectores">Periodo</legend>

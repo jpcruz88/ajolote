@@ -38,7 +38,10 @@ const chats = contactos.map((c, i) => ({
   ultimo: new Date(ahora - (i === 0 ? 3600000 : (i + 1) * 3 * 3600000 * 4)).toISOString(),
 }));
 const llamadasGenerar = []; let reutilizar = false;
-const almacen = { resumenChats: async () => (vacio ? [] : chats), formas: async (c) => [c] };
+const quitados = new Map();
+const almacen = { resumenChats: async () => (vacio ? [] : chats.filter((c) => !quitados.has(c.chat))), formas: async (c) => [c],
+  ocultar: async (c, nombre) => quitados.set(c, { estado: 'oculto', nombre }), eliminar: async (c, nombre) => quitados.set(c, { estado: 'eliminado', nombre }),
+  restaurar: async (c) => quitados.delete(c), fuera: async () => [...quitados].map(([chat, q]) => ({ chat, ...q })) };
 
 // Estado de la sincronización que ve el panel; la prueba lo cambia para revisar cada caso.
 const vistaUso = { mes: { llamadas: 412, costo: 1.2345, porTipo: { transcripcion: { llamadas: 380, costo: 0.8 }, resumen: { llamadas: 20, costo: 0.3 }, imagen: { llamadas: 12, costo: 0.1345 } } }, hoy: { llamadas: 30, costo: 0.12 } };
@@ -362,6 +365,26 @@ if (vacio) {
   await foto('18-escritorio-guardados');
   informe.guardadosLlegaAlFinal = await js("(() => { const u = document.querySelector('.g-tarjeta:last-child'); u.scrollIntoView(); const r = u.getBoundingClientRect(); return r.bottom <= innerHeight + 1; })()");
   await foto('18-movil-nombres');
+
+  // Ocultar y eliminar un chat desde su pantalla, y recuperarlo.
+  const aQuitar = contactos[2].jid;
+  const enLista = () => js(`[...document.querySelectorAll('#lista a')].some((a) => a.getAttribute('href') === '/chat?chat=' + encodeURIComponent(${JSON.stringify(aQuitar)}))`);
+  const pulsarQuitar = async (accion) => {
+    await ir(`chat?chat=${encodeURIComponent(aQuitar)}`, { ...cel, oscuro: false, ancho: 320, alto: 640 });
+    await js("document.querySelector('.quitar summary').click()"); await dormir(200);
+    await foto('20-movil-quitar');
+    informe.quitarSinDesborde320 = await js(sinDesborde);
+    await js(`document.querySelector('[data-fuera=${accion}]').click()`); await dormir(900);
+  };
+  await pulsarQuitar('ocultar');
+  informe.ocultarLoSaca = quitados.get(aQuitar)?.estado === 'oculto' && !(await enLista());
+  await ir('ocultos', { ...cel, oscuro: false, ancho: 320, alto: 640 });
+  await foto('21-movil-ocultos');
+  informe.ocultosSinDesborde320 = await js(sinDesborde);
+  await js("document.querySelector('[data-fuera=volver]').click()"); await dormir(900);
+  informe.volverLoDevuelve = !quitados.has(aQuitar) && await enLista();
+  await pulsarQuitar('eliminar');
+  informe.eliminarLoSaca = quitados.get(aQuitar)?.estado === 'eliminado' && !(await enLista());
 }
 
 chrome.kill(); srv.close();
@@ -374,7 +397,7 @@ const esperado = vacio
       sinScrollDePaginaEnEscritorio: true, resumenSeAbreALaDerecha: true, listaSigueVisible: true,
       sincronizacionAvanza: true, sincronizacionFalla: true, sincronizacionFallaSinDesborde320: true, sincronizacionOcultaSinDatos: true, usoVisible: true, usoPlegable: true, usoSinDesborde320: true,
       marcaGuardada: true, repregunta: true, formatoRico: true, preguntarSinDesborde320: true,
-      desdePreguntarFunciona: true, desdeAjustesFunciona: true, conversacionRestaurada: true, nuevaConversacionLimpia: true, listaAnteriores: true, abreAnterior: true, borrarPideConfirmar: true, borrarQuitaLaConversacion: true, anterioresSinDesborde320: true, nombresListaPersonas: true, nombresGuarda: true, nombresSinDesborde320: true, avanceVisible: true, avanceSeReemplaza: true, sinBrincos: true, chipsUnaLinea320: true, listaLimpia: true, terminadaOcultaEnLista: true, terminadaSeVeEnAjustes: true, nombreLegibleConMarca: true, iaFilasConCampo: true, iaGuardaClave: true, iaSinDesborde320: true, iaQuitaClave: true, preguntarLlenaLaPantalla: true, guardadosMuestraFichas: true, guardadosFiltraTipo: true, guardadosBusca: true, guardadosYaLoVi: true, guardadosReintenta: true, guardadosSinDesborde320: true, guardadosLlegaAlFinal: true };
+      desdePreguntarFunciona: true, desdeAjustesFunciona: true, conversacionRestaurada: true, nuevaConversacionLimpia: true, listaAnteriores: true, abreAnterior: true, borrarPideConfirmar: true, borrarQuitaLaConversacion: true, anterioresSinDesborde320: true, nombresListaPersonas: true, nombresGuarda: true, nombresSinDesborde320: true, avanceVisible: true, avanceSeReemplaza: true, sinBrincos: true, chipsUnaLinea320: true, listaLimpia: true, terminadaOcultaEnLista: true, terminadaSeVeEnAjustes: true, nombreLegibleConMarca: true, iaFilasConCampo: true, iaGuardaClave: true, iaSinDesborde320: true, iaQuitaClave: true, preguntarLlenaLaPantalla: true, guardadosMuestraFichas: true, guardadosFiltraTipo: true, guardadosBusca: true, guardadosYaLoVi: true, guardadosReintenta: true, guardadosSinDesborde320: true, guardadosLlegaAlFinal: true, quitarSinDesborde320: true, ocultarLoSaca: true, ocultosSinDesborde320: true, volverLoDevuelve: true, eliminarLoSaca: true };
 informe.sinBrincos = brincos.length === 0;
 if (brincos.length) console.log(brincos.join('\n'));
 const fallos = Object.entries(esperado).filter(([k, v]) => informe[k] !== v);

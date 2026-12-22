@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { access, appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { access, appendFile, mkdir, readFile, writeFile, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { etiquetaPeriodo, etiquetaRango } from './fechas.js';
 import { hiloDe } from './agente.js';
@@ -270,6 +270,26 @@ export async function buscarReporte({ dir, chat, desde, hasta }) {
     if (await access(join(dir, `${e.id}.html`)).then(() => true, () => false)) return e;
   }
   return null;
+}
+
+// Borra los reportes de un chat (al eliminarlo): los que dicen de quién son sus datos y los del índice.
+export async function borrarReportesDe({ dir, chats }) {
+  const archivos = await readdir(dir).catch(() => []);
+  const ids = new Set();
+  for (const f of archivos.filter((n) => n.endsWith('.json'))) {
+    const datos = await leerDatosReporte({ dir, id: f.slice(0, -5) });
+    if (chats.includes(datos?.chat)) ids.add(f.slice(0, -5));
+  }
+  const lineas = (await readFile(join(dir, INDICE), 'utf8').catch(() => '')).split('\n').filter(Boolean);
+  const quedan = lineas.filter((l) => {
+    let e;
+    try { e = JSON.parse(l); } catch { return true; }
+    if (!chats.includes(e?.chat)) return true;
+    if (ID_REPORTE.test(String(e.id))) ids.add(e.id);
+    return false;
+  });
+  if (quedan.length !== lineas.length) await writeFile(join(dir, INDICE), quedan.map((l) => `${l}\n`).join(''), 'utf8');
+  for (const id of ids) for (const ext of ['html', 'json']) await rm(join(dir, `${id}.${ext}`), { force: true });
 }
 
 // Datos del reporte para armar el paquete del agente (<id>.json junto al html): el resumen y la conversación

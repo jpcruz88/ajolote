@@ -349,3 +349,10 @@ input:focus { border-color: var(--acento); }
 .g-tarjeta .g-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 10px 0 0; }
 .g-acciones a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
 @media (max-width: 599px) { .g-comando { flex-direction: column; align-items: stretch; } }
+
+/* Ocultar o eliminar un chat: acción terciaria, plegada. */
+.quitar { padding: 0 16px; }
+.quitar > summary { min-height: 44px; display: flex; align-items: center; color: var(--suave); font-size: .9rem; cursor: pointer; }
+.quitar > p { margin: 0 0 10px; max-width: 40rem; }
+.quitar-botones { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.boton.peligro { color: var(--error); border-color: var(--error); }

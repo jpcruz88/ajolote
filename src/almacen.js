@@ -1,6 +1,6 @@
 // Guarda mensajes en un JSONL por chat. Con TodosLosChats (el modo real) se guarda todo; con una lista de
 // Vigilados (modo anterior) solo los chats de la lista.
-import { appendFile, rename, readFile, writeFile, mkdir, access, readdir, unlink } from 'node:fs/promises';
+import { appendFile, rename, readFile, writeFile, mkdir, access, readdir, unlink, rm } from 'node:fs/promises';
 import { join, basename } from 'node:path';
 
 const EXTENSIONES = {
@@ -89,6 +89,72 @@ export class Almacen {
     return todos;
   }
 
+  // Chats quitados del panel (fuera.json): «oculto» se sigue guardando sin mostrarse; «eliminado» se borra y
+  // no vuelve a entrar. El nombre se anota porque tras eliminar ya no quedan mensajes de donde sacarlo.
+  async #quitados() {
+    if (!this._quitados) {
+      try {
+        this._quitados = new Map(Object.entries(JSON.parse(await readFile(join(this.dir, 'fuera.json'), 'utf8'))));
+      } catch (e) {
+        // Sin archivo no hay nada quitado; si está dañado no se sigue, para no volver a guardar lo eliminado.
+        if (e.code !== 'ENOENT') throw e;
+        this._quitados = new Map();
+      }
+    }
+    return this._quitados;
+  }
+
+  async #estado(chat) {
+    const quitados = await this.#quitados();
+    if (quitados.size === 0) return null;
+    for (const forma of await this.#claves(chat)) if (quitados.has(forma)) return quitados.get(forma).estado;
+    return null;
+  }
+
+  async #eliminado(chat) {
+    return (await this.#estado(chat)) === 'eliminado';
+  }
+
+  async #anotarQuitados() {
+    await mkdir(this.dir, { recursive: true });
+    const temporal = join(this.dir, 'fuera.json.tmp');
+    await writeFile(temporal, JSON.stringify(Object.fromEntries(await this.#quitados())), { mode: 0o600 });
+    await rename(temporal, join(this.dir, 'fuera.json'));
+  }
+
+  async #quitar(chat, estado, nombre) {
+    (await this.#quitados()).set(await this.canonico(chat), { estado, nombre });
+    await this.#anotarQuitados();
+  }
+
+  async ocultar(chat, nombre) {
+    await this.#quitar(chat, 'oculto', nombre);
+  }
+
+  // Primero se cierra la entrada y después se borra: un mensaje que llegue a la vez no queda guardado.
+  async eliminar(chat, nombre) {
+    await this.#quitar(chat, 'eliminado', nombre);
+    for (const clave of await this.#claves(chat)) {
+      const ruta = this.archivo(clave);
+      for (const r of await this.#registros(ruta)) {
+        if (!r.mediaId) continue;
+        const medio = await this.localizarMedio(r);
+        if (medio) for (const f of [medio.ruta, `${medio.ruta}.txt`]) await rm(f, { force: true });
+      }
+      await rm(ruta, { force: true });
+    }
+  }
+
+  async restaurar(chat) {
+    const quitados = await this.#quitados();
+    for (const forma of await this.#claves(chat)) quitados.delete(forma);
+    await this.#anotarQuitados();
+  }
+
+  async fuera() {
+    return [...await this.#quitados()].map(([chat, q]) => ({ chat, ...q }));
+  }
+
   // El chat vigilado al que pertenece un mensaje: el directo, o el alterno (la otra forma del id
   // de la misma persona). null si ninguno está vigilado.
   async resolverChat(m) {
@@ -96,7 +162,8 @@ export class Almacen {
     if (this.#todos) {
       if (!this.#esConversacion(m.chat)) return null;
       await this.#aprender(m);
-      return this.canonico(m.chat);
+      const chat = await this.canonico(m.chat);
+      return (await this.#eliminado(chat)) ? null : chat;
     }
     if (m.chat && (await this.vigilados.esVigilado(m.chat))) return m.chat;
     if (m.chatAlt && (await this.vigilados.esVigilado(m.chatAlt))) return m.chatAlt;
@@ -127,7 +194,7 @@ export class Almacen {
       } else {
         chat = vigilados.has(m.chat) ? m.chat : m.chatAlt && vigilados.has(m.chatAlt) ? m.chatAlt : null;
       }
-      if (!chat) continue;
+      if (!chat || await this.#eliminado(chat)) continue;
       if (!porChat.has(chat)) porChat.set(chat, []);
       porChat.get(chat).push({ ...m, chat });
     }
@@ -169,7 +236,7 @@ export class Almacen {
   }
 
   async guardar(m) {
-    if (!m || !(await this.vigilados.esVigilado(m.chat))) return false;
+    if (!m || !(await this.vigilados.esVigilado(m.chat)) || await this.#eliminado(m.chat)) return false;
     await mkdir(this.dir, { recursive: true });
     const ruta = this.archivo(m.chat);
     const existentes = await this.#ids(ruta);
@@ -218,7 +285,7 @@ export class Almacen {
 
   // Guarda el archivo de un mensaje en rutaMedio().
   async guardarMedio({ chat, mediaId, mimetype, buffer }) {
-    if (!(await this.vigilados.esVigilado(chat))) return null;
+    if (!(await this.vigilados.esVigilado(chat)) || await this.#eliminado(chat)) return null;
     const ruta = this.rutaMedio({ mediaId, mimetype });
     await mkdir(join(this.dir, 'media'), { recursive: true });
     await writeFile(ruta, buffer);
@@ -247,6 +314,7 @@ export class Almacen {
       return [];
     }
     const porChat = new Map();
+    const quitados = await this.#quitados();
     for (const f of archivos) {
       for (const r of await this.#registros(join(this.dir, f))) {
         if (!r.chat) continue;
@@ -267,6 +335,7 @@ export class Almacen {
       }
     }
     return [...porChat.values()]
+      .filter((c) => !quitados.has(c.chat))
       .map(({ ids: _ids, nombreFecha: _f, nombreEnMensajes, ...c }) => {
         const esGrupo = c.chat.endsWith('@g.us');
         // En un grupo, quien escribe no es el nombre del chat.
