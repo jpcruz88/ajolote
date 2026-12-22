@@ -30,11 +30,11 @@ const execFileP = promisify(execFile);
 const YT_DLP = process.env.YT_DLP || ['/opt/homebrew/bin/yt-dlp', '/usr/local/bin/yt-dlp'].find((r) => existsSync(r)) || 'yt-dlp';
 const ejecutarPorDefecto = (_cmd, args) => execFileP(YT_DLP, args, { timeout: 180_000 });
 
-export async function descargarVideo({ url, cookie, dir, ejecutar = ejecutarPorDefecto }) {
+export async function descargarVideo({ url, cookie, dir, ejecutar = ejecutarPorDefecto, extra = [], exigirVideo = true }) {
   if (!urlValida(url)) throw new Error('Pasa un enlace de Instagram (https://www.instagram.com/...)');
   const archivoCookie = cookie ? join(dir, 'cookies.txt') : null;
   try {
-    const args = ['--no-playlist', '--max-filesize', '100M', '-o', join(dir, 'video.%(ext)s')];
+    const args = ['--no-playlist', '--max-filesize', '100M', '-o', join(dir, 'video.%(ext)s'), ...extra];
     if (archivoCookie) {
       await writeFile(archivoCookie, cookieANetscape(cookie), { mode: 0o600 });
       args.push('--cookies', archivoCookie);
@@ -47,6 +47,7 @@ export async function descargarVideo({ url, cookie, dir, ejecutar = ejecutarPorD
         : String(e.stderr ?? '').split('\n').find((l) => l.startsWith('ERROR')) ?? 'yt-dlp falló';
       throw new Error(`No se pudo bajar el video: ${motivo.replace(/sessionid=\S+/g, 'sessionid=…')}`);
     }
+    if (!exigirVideo) return null;
     const archivo = (await readdir(dir)).find((f) => f.startsWith('video.') && MIMES[extname(f)]);
     if (!archivo) throw new Error('No se pudo bajar el video: yt-dlp no dejó ningún archivo de video');
     return join(dir, archivo);
@@ -56,7 +57,8 @@ export async function descargarVideo({ url, cookie, dir, ejecutar = ejecutarPorD
 }
 
 // Gemini acepta el video dentro de la petición hasta ~20 MB.
-export async function resumirVideo({ ruta, apiKey, model = 'gemini-3.1-flash-lite', maxBytes = 18 * 1024 * 1024, fetchFn = fetch }) {
+const MAX_VIDEO = 18 * 1024 * 1024;
+export async function resumirVideo({ ruta, apiKey, model = 'gemini-3.1-flash-lite', maxBytes = MAX_VIDEO, fetchFn = fetch }) {
   const mimeType = MIMES[extname(ruta)] ?? 'video/mp4';
   if ((await stat(ruta)).size > maxBytes) throw new Error('El video es demasiado grande para resumirlo directo (máximo ~18 MB)');
   const datos = (await readFile(ruta)).toString('base64');
@@ -68,6 +70,35 @@ export async function resumirVideo({ ruta, apiKey, model = 'gemini-3.1-flash-lit
   if (!res.ok) throw new Error(`Gemini respondió ${res.status}`);
   const json = await res.json();
   const texto = json?.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('').trim();
+  if (!texto) throw new Error('Gemini no devolvió texto');
+  return texto;
+}
+
+const pieDe = async (dir) => String(await readFile(join(dir, 'video.info.json'), 'utf8').then((t) => JSON.parse(t).description, () => '') ?? '').trim();
+
+// Una publicación que llegó como enlace: su pie (lo que escribió el autor) y, si se puede ver, el resumen del video.
+// Las fotos, los carruseles y los videos demasiado grandes se quedan en el pie.
+export async function publicacionInstagram({ url, cookie, dir, ejecutar, apiKey, model, fetchFn }) {
+  try {
+    const ruta = await descargarVideo({ url, cookie, dir, ejecutar, extra: ['--write-info-json'] });
+    if ((await stat(ruta)).size <= MAX_VIDEO) return { descripcion: await pieDe(dir), resumen: await resumirVideo({ ruta, apiKey, model, fetchFn }), sinVideo: false };
+  } catch (e) {
+    if (!/No se pudo bajar el video/.test(e.message)) throw e;
+    await descargarVideo({ url, cookie, dir, ejecutar, extra: ['--write-info-json', '--skip-download', '--ignore-no-formats-error'], exigirVideo: false });
+  }
+  return { descripcion: await pieDe(dir), sinVideo: true };
+}
+
+// Gemini ve un video público de YouTube a partir de su dirección (función en vista previa).
+export async function resumirYoutube({ url, apiKey, model = 'gemini-3.1-flash-lite', fetchFn = fetch }) {
+  if (!apiKey) throw new Error('Para ver videos hace falta la clave de Gemini');
+  const res = await fetchFn(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
+    body: JSON.stringify({ contents: [{ parts: [{ file_data: { file_uri: url } }, { text: PROMPT }] }] }),
+  });
+  if (!res.ok) throw Object.assign(new Error(`Gemini respondió ${res.status}`), { estado: res.status });
+  const texto = (await res.json())?.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('').trim();
   if (!texto) throw new Error('Gemini no devolvió texto');
   return texto;
 }
