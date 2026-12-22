@@ -122,3 +122,16 @@ test('el panel informa del avance de una pregunta con su token y lo olvida al te
   assert.equal((await panel({ metodo: 'GET', ruta: '/preguntar/progreso', consulta: `token=${token}` })).cuerpo.etapa, 0);
   assert.equal((await panel({ metodo: 'GET', ruta: '/preguntar/progreso', consulta: 'token=../x' })).estado, 400);
 });
+
+const FICHA = { id: 'abc123abc123', enviado: '2026-11-08T12:00:00.000Z', url: 'https://ejemplo.test/a', nota: '', ficha: { tipo: 'repo', titulo: 'Proyecto de cotizaciones', queEs: 'Arma cotizaciones', paraQue: 'Ahorrar tiempo', comandos: [], repos: [{ url: 'https://github.com/a/b', clonar: 'git clone https://github.com/a/b.git' }] } };
+
+test('lo guardado entra en la respuesta aunque no haya chats marcados, y enlaza a su ficha', () => conCarpeta(async ({ dir, almacen, marcas }) => {
+  const guardados = { buscar: async (t) => (t.includes('cotizaciones') ? [FICHA] : []), contar: async () => 0, listar: async () => [{ ...FICHA, estado: 'listo' }] };
+  const ia = iaFalsa({ buscar: ['cotizaciones'] }, { respuesta: 'Guardaste un proyecto.', fuentes: ['m1'] });
+  const r = await crearPreguntar({ almacen, marcas, ia, dirReportes: join(dir, 'reportes'), guardados })({ pregunta: '¿qué guardé de cotizaciones?' });
+  assert.equal(r.respuesta, 'Guardaste un proyecto.');
+  assert.match(ia.prompts[1], /Arma cotizaciones/);
+  assert.match(ia.prompts[1], /git clone https:\/\/github\.com\/a\/b\.git/);
+  assert.equal(r.fuentes[0].url, '/guardados#g-abc123abc123');
+  assert.equal(r.fuentes[0].nombre, 'Guardados');
+}));

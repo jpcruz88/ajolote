@@ -9,6 +9,7 @@ const MAX_RESUMENES = 40;
 const MAX_HALLAZGOS = 25;
 const VECINOS = 3;
 const RECIENTES = 30;
+const MAX_GUARDADOS = 15;
 const LARGO_LINEA = 500;
 
 export function crearMarcas({ archivo }) {
@@ -71,7 +72,7 @@ const textoDe = (m) => [m.texto, m.textoMedia].filter(Boolean).join(' | ') || `[
 // Pasos que avisa alAvanzar al responder (para la barra de avance).
 export const PASOS_PREGUNTAR = 4;
 
-export function crearPreguntar({ almacen, marcas, ia, dirReportes, nombrePara = async () => undefined }) {
+export function crearPreguntar({ almacen, marcas, ia, dirReportes, nombrePara = async () => undefined, guardados }) {
   async function resumenesDe(marcados) {
     const archivos = await readdir(dirReportes).catch(() => []);
     const datos = [];
@@ -87,10 +88,10 @@ export function crearPreguntar({ almacen, marcas, ia, dirReportes, nombrePara = 
     const citas = new Map();
     return {
       citas,
-      etiqueta(chat, id, fecha, texto = '') {
+      etiqueta(chat, id, fecha, texto = '', url = '') {
         for (const [clave, c] of citas) if (c.chat === chat && c.id === id) return `[${clave}]`;
         const clave = `m${citas.size + 1}`;
-        citas.set(clave, { chat, id, fecha, texto: texto.slice(0, 160) });
+        citas.set(clave, { chat, id, fecha, texto: texto.slice(0, 160), url });
         return `[${clave}]`;
       },
     };
@@ -153,14 +154,21 @@ export function crearPreguntar({ almacen, marcas, ia, dirReportes, nombrePara = 
       const c = citas.get(String(e).replace(/[[\]]/g, ''));
       if (!c) continue;
       const dia = diaLocal(c.fecha);
-      vistas.push({ nombre: await nombrePara(c.chat) || 'Chat', fecha: formatoLocal(c.fecha), texto: c.texto, url: `/conversacion?${new URLSearchParams({ chat: c.chat, desde: dia, hasta: dia, msg: c.id })}` });
+      vistas.push({ nombre: c.url ? 'Guardados' : await nombrePara(c.chat) || 'Chat', fecha: formatoLocal(c.fecha), texto: c.texto, url: c.url || `/conversacion?${new URLSearchParams({ chat: c.chat, desde: dia, hasta: dia, msg: c.id })}` });
     }
     return vistas.slice(0, 6);
   }
 
+  // Fichas de «Guardados» que coinciden; no dependen de los chats marcados.
+  async function textoGuardados(palabras, citas) {
+    const hallados = (await guardados?.buscar(palabras) ?? []).slice(0, MAX_GUARDADOS);
+    return hallados.map(({ id, url, enviado, nota, ficha: f }) => recortar(`${citas.etiqueta('guardados', id, enviado, f.titulo, `/guardados#g-${id}`)} ${formatoLocal(enviado)} ${f.titulo}: ${f.queEs} ${f.paraQue} ${[...f.repos.map((r) => r.clonar), ...f.comandos].join(' ; ')} ${nota} ${url}`)).join('\n');
+  }
+
   return async function preguntar({ pregunta, historial = [], alAvanzar = () => {} }) {
     const marcados = await marcas.leer();
-    if (marcados.size === 0) return { respuesta: 'Marca al menos un chat con «Incluir en Preguntar», arriba de la conversación.', fuentes: [] };
+    const hayGuardados = (await guardados?.listar() ?? []).some((i) => i.estado === 'listo');
+    if (marcados.size === 0 && !hayGuardados) return { respuesta: 'Marca al menos un chat con «Incluir en Preguntar», arriba de la conversación.', fuentes: [] };
     const previas = historial.slice(-6).map((h) => `Pregunté: ${h.pregunta}\nRespondiste: ${h.respuesta}`).join('\n');
     const encabezado = `${REGLAS}\n${previas ? `\nConversación previa:\n${previas}\n` : ''}\nPregunta: ${pregunta}\n`;
     const { citas, etiqueta } = crearCitas();
@@ -176,10 +184,11 @@ export function crearPreguntar({ almacen, marcas, ia, dirReportes, nombrePara = 
     const palabras = Array.isArray(pedido.buscar) && pedido.buscar.length > 0 ? pedido.buscar.map(String) : String(pregunta).split(/\s+/).filter((p) => p.length >= 4);
     alAvanzar(3, 'Buscando en los mensajes');
     const mensajes = await mensajesRelevantes(marcados, palabras, { etiqueta });
-    const nada = { respuesta: 'No lo encontré en los chats marcados.', fuentes: [] };
-    if (!resumido && !mensajes) return nada;
+    const enlaces = await textoGuardados(palabras, { etiqueta });
+    const nada = { respuesta: 'No lo encontré en los chats marcados ni en Guardados.', fuentes: [] };
+    if (!resumido && !mensajes && !enlaces) return nada;
     alAvanzar(4, 'Redactando la respuesta');
-    const final = leerJson((await ia.generar({ prompt: `${encabezado}\n${marcadosTexto}\n\nDevuelve JSON {"respuesta": "", "fuentes": []}.\n\nResúmenes:\n${resumido || '(no hay)'}\n\nMensajes (coincidencias y los más recientes):\n${mensajes || '(no hay)'}` })).texto);
+    const final = leerJson((await ia.generar({ prompt: `${encabezado}\n${marcadosTexto}\n\nDevuelve JSON {"respuesta": "", "fuentes": []}.\n\nResúmenes:\n${resumido || '(no hay)'}\n\nMensajes (coincidencias y los más recientes):\n${mensajes || '(no hay)'}\n\nEnlaces que guardé en «Guardados»:\n${enlaces || '(no hay)'}` })).texto);
     return final.respuesta ? { respuesta: final.respuesta, fuentes: await fuentes(final.fuentes, citas) } : nada;
   };
 }
