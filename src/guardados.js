@@ -9,6 +9,7 @@ import { diaLocal } from './fechas.js';
 const MAX_INTENTOS = 3;
 const MAX_FALLOS_SEGUIDOS = 3;
 const PAUSA_INSTAGRAM_MS = 60_000;
+const ESPERA_PROVEEDOR_MS = 60 * 60 * 1000;
 const sinAcentos = (t) => String(t ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 function cargar(archivo) {
@@ -26,6 +27,7 @@ export function crearGuardados({ archivo, leerPropios, procesar, ahora = () => n
   const items = new Map(cargar(archivo).map((i) => [i.id, i]));
   let cola = Promise.resolve();
   let ronda = null;
+  let quietaHasta = 0;
 
   function persistir() {
     cola = cola.catch(() => {}).then(async () => {
@@ -60,6 +62,7 @@ export function crearGuardados({ archivo, leerPropios, procesar, ahora = () => n
     const candidatos = [...items.values()].filter((i) => porHacer(i) && !hechos.has(i.id)).sort(porFecha);
     const pedido = candidatos.find((i) => i.pedido);
     if (pedido) return pedido;
+    if (ahora().getTime() < quietaHasta) return undefined;
     if ([...items.values()].filter((i) => i.intentado === hoy && !i.pedido).length >= porDia) return undefined;
     return candidatos.find((i) => i.intentado !== hoy);
   }
@@ -69,18 +72,30 @@ export function crearGuardados({ archivo, leerPropios, procesar, ahora = () => n
     let seguidos = 0;
     for (let item = siguiente(hechos); item && seguidos < MAX_FALLOS_SEGUIDOS; item = siguiente(hechos)) {
       hechos.add(item.id);
+      // El intento se anota antes: si algo tumba el proceso, no se repite en cada arranque.
+      item.intentado = diaLocal(ahora().toISOString());
+      await persistir();
+      let sinProveedor = false;
       try {
         const ficha = await procesar(item);
-        Object.assign(item, { estado: 'listo', ficha, motivo: undefined, definitivo: undefined });
+        Object.assign(item, { estado: 'listo', ficha, motivo: undefined, definitivo: undefined, publicacion: undefined, resumenVideo: undefined });
         seguidos = 0;
       } catch (e) {
-        Object.assign(item, { estado: 'error', definitivo: e.definitivo === true, intentos: item.intentos + 1, motivo: String(e.message).slice(0, 200) });
-        seguidos = e.definitivo ? 0 : seguidos + 1;
+        const motivo = String(e.message).slice(0, 200);
+        // Sin saldo o sin clave no es culpa del enlace: no gasta intentos y la cola descansa.
+        sinProveedor = e.proveedor === true;
+        if (sinProveedor) {
+          Object.assign(item, { estado: 'pendiente', motivo });
+          quietaHasta = ahora().getTime() + ESPERA_PROVEEDOR_MS;
+        } else {
+          Object.assign(item, { estado: 'error', definitivo: e.definitivo === true, intentos: item.intentos + 1, motivo });
+          seguidos = e.definitivo ? 0 : seguidos + 1;
+        }
       }
-      item.intentado = diaLocal(ahora().toISOString());
       await persistir();
       delete item.pedido;
       if (origenDe(item.url) === 'instagram') await esperar(pausaMs);
+      if (sinProveedor) break;
     }
   }
 

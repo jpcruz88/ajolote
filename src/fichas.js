@@ -24,10 +24,14 @@ const reposEn = (texto) => {
   return [...vistos.values()].slice(0, MAX_REPOS);
 };
 
+// Tras el comando solo puede venir un cierre (comillas, puntuación, un emoji o un comentario): si la línea sigue,
+// lo propuesto está cortado y podría instalar otra cosa.
+const CIERRE = /^([`'"].*|[\s),.;:!\p{Extended_Pictographic}\uFE0F]*(#.*)?)$/u;
 function comandosReales(propuestos, textoAutor) {
-  const fuente = una(textoAutor);
+  const lineas = String(textoAutor ?? '').split('\n').map(una);
+  const estaEntero = (c) => lineas.some((l) => { const i = l.indexOf(c); return i >= 0 && CIERRE.test(l.slice(i + c.length)); });
   const lista = (Array.isArray(propuestos) ? propuestos : []).map((c) => una(c).replace(/^\$ /, ''));
-  return [...new Set(lista.filter((c) => c.length <= 300 && HERRAMIENTA.test(c) && fuente.includes(c)))];
+  return [...new Set(lista.filter((c) => c.length <= 300 && HERRAMIENTA.test(c) && estaEntero(c)))];
 }
 
 async function verVideo(contenido, youtube) {
@@ -35,8 +39,8 @@ async function verVideo(contenido, youtube) {
   try {
     return { visto: await youtube(contenido.videoYoutube), sinVideo: false };
   } catch (e) {
-    // Un video privado o no disponible no se puede ver nunca; lo demás (saldo, red) se reintenta.
-    if (e.estado !== 400 && e.estado !== 403) throw e;
+    // Un video que Gemini no puede abrir no se verá nunca; lo demás (saldo, clave, red) se reintenta.
+    if (e.estado !== 400 || e.proveedor) throw e;
     return { visto: '', sinVideo: true };
   }
 }
@@ -64,7 +68,7 @@ ${contenido.texto ?? ''}
 ${visto ? `\nLo que se ve y se oye en el video:\n${visto}` : ''}
 ${seguidos.map((s) => `\nRepositorio mencionado ${s.titulo}:\n${String(s.texto).slice(0, 4000)}`).join('\n')}`;
 
-  const { texto } = await ia.generar({ prompt, esquema: ESQUEMA });
+  const { texto } = await ia.generar({ prompt, esquema: ESQUEMA }).catch((e) => { throw Object.assign(e, { proveedor: true }); });
   let d;
   try { d = JSON.parse(texto); } catch { d = null; }
   if (!limpio(d?.titulo) || !limpio(d?.queEs)) throw new Error('La IA no devolvió una ficha legible');

@@ -1,18 +1,22 @@
 // Enlaces de un mensaje: sacarlos, dejarlos en una sola forma y saber de qué tipo son.
 const PATRON = /https?:\/\/[^\s<>"'«»“”]+/g;
 
-// Quita la puntuación final; un paréntesis o corchete solo sobra si no se abrió dentro del enlace.
-function recortar(u) {
+// Quita la puntuación final; un paréntesis o corchete solo sobra si no se abrió dentro del enlace, y «_» o «*»
+// solo si son el formato de WhatsApp que también lo abre (muchos identificadores terminan en ellos).
+function recortar(u, antes) {
   let t = u;
   for (;;) {
     const c = t.at(-1);
-    if ('.,;:!?*_'.includes(c)) t = t.slice(0, -1);
+    if ('.,;:!?'.includes(c) || ((c === '_' || c === '*') && c === antes)) t = t.slice(0, -1);
     else if (c === ')' && t.split(')').length > t.split('(').length) t = t.slice(0, -1);
     else if (c === ']' && t.split(']').length > t.split('[').length) t = t.slice(0, -1);
     else return t;
   }
 }
 
+const MAX_ENLACE = 2000;
+// Sitios conocidos: todas sus variantes (http, www, m, twitter) quedan en una sola.
+const SITIOS = { 'instagram.com': 'www.instagram.com', 'x.com': 'x.com', 'twitter.com': 'x.com', 'github.com': 'github.com', 'facebook.com': 'www.facebook.com' };
 const RASTREO = /^(utm_.*|igsh|igshid|si|fbclid|gclid|mibextid)$/;
 const sinWww = (host) => host.replace(/^(www|m)\./, '');
 
@@ -27,12 +31,19 @@ export function normalizarEnlace(texto) {
   for (const clave of [...u.searchParams.keys()]) if (RASTREO.test(clave) || (deX && (clave === 's' || clave === 't'))) u.searchParams.delete(clave);
   u.searchParams.sort();
   u.hash = '';
+  if (Object.hasOwn(SITIOS, host)) {
+    u.protocol = 'https:';
+    u.hostname = SITIOS[host];
+    const camino = u.pathname.replace(/\/+$/, '');
+    u.pathname = host === 'instagram.com' ? `${camino}/` : camino || '/';
+  }
   return u.href;
 }
 
 export function extraerEnlaces(texto) {
-  const hallados = String(texto ?? '').match(PATRON) ?? [];
-  return [...new Set(hallados.map((u) => normalizarEnlace(recortar(u))).filter(Boolean))];
+  const fuente = String(texto ?? '');
+  const hallados = [...fuente.matchAll(PATRON)].filter((m) => m[0].length <= MAX_ENLACE);
+  return [...new Set(hallados.map((m) => normalizarEnlace(recortar(m[0], fuente[m.index - 1]))).filter(Boolean))];
 }
 
 const ORIGENES = { 'github.com': 'github', 'youtube.com': 'youtube', 'youtu.be': 'youtube', 'instagram.com': 'instagram', 'x.com': 'x', 'twitter.com': 'x', 'facebook.com': 'facebook', 'fb.watch': 'facebook' };

@@ -64,6 +64,7 @@ export async function resumirVideo({ ruta, apiKey, model = 'gemini-3.1-flash-lit
   const datos = (await readFile(ruta)).toString('base64');
   const res = await fetchFn(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: 'POST',
+    signal: AbortSignal.timeout(180_000),
     headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
     body: JSON.stringify({ contents: [{ parts: [{ text: PROMPT }, { inlineData: { mimeType, data: datos } }] }] }),
   });
@@ -83,7 +84,8 @@ export async function publicacionInstagram({ url, cookie, dir, ejecutar, apiKey,
     const ruta = await descargarVideo({ url, cookie, dir, ejecutar, extra: ['--write-info-json'] });
     if ((await stat(ruta)).size <= MAX_VIDEO) return { descripcion: await pieDe(dir), resumen: await resumirVideo({ ruta, apiKey, model, fetchFn }), sinVideo: false };
   } catch (e) {
-    if (!/No se pudo bajar el video/.test(e.message)) throw e;
+    // Solo cuando no hay video que ver se queda con el pie; una sesión caducada o un límite se reintentan.
+    if (!/no video|no video formats|no dejó ningún archivo/i.test(e.message)) throw /respondió/.test(e.message) ? Object.assign(e, { proveedor: true }) : e;
     await descargarVideo({ url, cookie, dir, ejecutar, extra: ['--write-info-json', '--skip-download', '--ignore-no-formats-error'], exigirVideo: false });
   }
   return { descripcion: await pieDe(dir), sinVideo: true };
@@ -94,10 +96,15 @@ export async function resumirYoutube({ url, apiKey, model = 'gemini-3.1-flash-li
   if (!apiKey) throw new Error('Para ver videos hace falta la clave de Gemini');
   const res = await fetchFn(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: 'POST',
+    signal: AbortSignal.timeout(180_000),
     headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
     body: JSON.stringify({ contents: [{ parts: [{ file_data: { file_uri: url } }, { text: PROMPT }] }] }),
   });
-  if (!res.ok) throw Object.assign(new Error(`Gemini respondió ${res.status}`), { estado: res.status });
+  if (!res.ok) {
+    const detalle = String(await Promise.resolve(res.text?.()).catch(() => '') ?? '');
+    const proveedor = res.status !== 400 || /api.?key/i.test(detalle);
+    throw Object.assign(new Error(`Gemini respondió ${res.status}`), { estado: res.status, proveedor });
+  }
   const texto = (await res.json())?.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('').trim();
   if (!texto) throw new Error('Gemini no devolvió texto');
   return texto;

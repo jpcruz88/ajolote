@@ -38,8 +38,7 @@ import { PALETA_CSS, DETECTAR_MARCO } from './estilos.js';
 import { crearClienteInstagram, iniciarInstagram, leerNombresInstagram } from './instagram.js';
 import { descargarVideo, resumirVideo, publicacionInstagram, resumirYoutube } from './video.js';
 import { descargar } from './descarga-segura.js';
-import { obtenerContenido } from './fuentes-enlace.js';
-import { crearFicha } from './fichas.js';
+import { crearProcesador } from './procesar-enlace.js';
 import { crearGuardados } from './guardados.js';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
@@ -372,16 +371,19 @@ export async function arrancar(env = process.env) {
 
   // «Guardados»: cada enlace que el dueño se manda se abre una vez y queda como ficha.
   const gemini = () => ({ apiKey: claves.actual('gemini'), model: cfg.geminiModel, fetchFn: medios.fetchFn });
-  async function procesarEnlace({ url, nota }) {
-    const temporal = await mkdtemp(join(tmpdir(), 'resumen-enlace-'));
-    try {
-      const video = (u) => publicacionInstagram({ url: u, cookie: cfg.instagram?.cookie, dir: temporal, ...gemini() });
-      const contenido = await obtenerContenido(url, { descargar, video });
-      return await crearFicha({ url, nota, contenido, ia, youtube: (u) => resumirYoutube({ url: u, ...gemini() }), seguir: (u) => obtenerContenido(u, { descargar }) });
-    } finally {
-      await rm(temporal, { recursive: true, force: true });
-    }
-  }
+  const procesarEnlace = crearProcesador({
+    descargar,
+    ia,
+    youtube: (url) => resumirYoutube({ url, ...gemini() }),
+    async video(url) {
+      const temporal = await mkdtemp(join(tmpdir(), 'resumen-enlace-'));
+      try {
+        return await publicacionInstagram({ url, cookie: cfg.instagram?.cookie, dir: temporal, ...gemini() });
+      } finally {
+        await rm(temporal, { recursive: true, force: true });
+      }
+    },
+  });
   const guardados = crearGuardados({
     archivo: join(dir, 'guardados.json'),
     leerPropios: async () => { const n = await propio(); return n ? almacen.leer({ chat: n }) : []; },
