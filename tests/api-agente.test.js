@@ -1,4 +1,4 @@
-// La puerta del agente: solo ve los chats marcados y no puede enviar. Datos ficticios.
+// La puerta del agente: solo ve los chats marcados. Datos ficticios.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm, stat } from 'node:fs/promises';
@@ -52,7 +52,7 @@ test('un chat sin marcar, oculto o eliminado no existe para el agente', () => co
 test('lee la conversación sin datos internos y busca solo en los marcados', () => con(async ({ pedir }) => {
   const r = await pedir('GET', '/agente/chat', { consulta: q(A, { n: '2' }) });
   assert.deepEqual(r.cuerpo.mensajes.map((m) => [m.quien, m.texto]), [['Yo', 'el viernes, va'], ['Ana', 'Perfecto, mándame el reporte']]);
-  assert.deepEqual(Object.keys(r.cuerpo.mensajes[0]).sort(), ['fecha', 'quien', 'texto', 'tipo']);
+  assert.deepEqual(Object.keys(r.cuerpo.mensajes[0]).sort(), ['fecha', 'id', 'quien', 'texto', 'tipo']);
   const b = await pedir('GET', '/agente/buscar', { consulta: 'q=REPORTE' });
   assert.deepEqual(b.cuerpo.resultados.map((x) => x.chat), [A]);
 }));
@@ -66,12 +66,12 @@ test('el estilo trae lo que el dueño contestó y lo que corrigió', () => con(a
   assert.deepEqual(r.cuerpo.correcciones, [{ original: 'Claro, con gusto', texto: 'va' }]);
 }));
 
-test('deja un borrador; no existe ninguna ruta para enviar', () => con(async ({ borradores, pedir }) => {
+test('deja un borrador; fuera de la puerta del agente no hay ruta para enviar', () => con(async ({ borradores, pedir }) => {
   const r = await pedir('POST', '/agente/borrador', { cuerpo: { chat: A, texto: 'hoy te lo mando', motivo: 'pide reporte' } });
   assert.equal(r.estado, 200);
   assert.equal((await borradores.pendientes())[0].texto, 'hoy te lo mando');
   assert.equal((await pedir('POST', '/agente/borrador', { cuerpo: { chat: A, texto: '' } })).estado, 400);
-  for (const ruta of ['/agente/enviar', '/enviar']) assert.equal((await pedir('POST', ruta, { cuerpo: { chat: A, texto: 'x' } })).estado, 404);
+  for (const ruta of ['/enviar']) assert.equal((await pedir('POST', ruta, { cuerpo: { chat: A, texto: 'x' } })).estado, 404);
 }));
 
 test('la clave se crea sola, 0600, y no cambia', () => con(async ({ dir }) => {

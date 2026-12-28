@@ -287,12 +287,13 @@ export function paginaBorradores(chats, items, version, ahora = new Date()) {
   const tarjeta = (b) => `<li class="borrador"><h2><a href="/chat?chat=${encodeURIComponent(b.chat)}">${escaparHtml(b.nombre)}</a></h2>
 <ul class="borrador-contexto">${b.recientes.map((m) => `<li><strong>${escaparHtml(m.quien)}:</strong> ${escaparHtml(m.texto)}</li>`).join('')}</ul>
 ${b.motivo ? `<p class="suave">${escaparHtml(b.motivo)}</p>` : ''}
+${b.citado ? `<p class="suave">Responde a ${escaparHtml(b.citado.quien)}: «${escaparHtml(b.citado.texto)}»</p>` : ''}
 ${formResponder(b.chat, b)}</li>`;
   const cuerpo = `<div class="app con-chat">
 ${lateral(chats, version, '', ahora, 'borradores', false)}
 <main class="detalle">
 <header class="det-barra"><a class="volver solo-movil" href="/" aria-label="Todos los chats">${ICONO_ATRAS}</a>
-<div class="det-cab"><h1>Borradores</h1><p class="suave">Nada se envía sin tu toque.</p></div></header>
+<div class="det-cab"><h1>Borradores</h1><p class="suave">Un borrador sale solo cuando tú lo envías.</p></div></header>
 <div class="ajustes">
 ${items.length ? `<ul class="borradores">${items.map(tarjeta).join('\n')}</ul>` : '<p class="suave">No hay borradores pendientes. Pídele a tu agente que revise los chats visibles.</p>'}
 </div>

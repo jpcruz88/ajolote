@@ -1,9 +1,10 @@
-// La puerta del agente de IA: lee los chats que el dueño marcó «Visible para el agente» y deja borradores.
-// A propósito no tiene acceso al envío.
+// La puerta del agente de IA: en los chats que el dueño marcó «Visible para el agente» lee, deja borradores
+// y envía. Todo envío pasa por envio.js.
 import { readFile, writeFile, mkdir, rename } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { formatoLocal } from './fechas.js';
+import { conNombres, participantes } from './nombres.js';
 
 const MAX_RESULTADOS = 40;
 const MAX_EJEMPLOS = 30;
@@ -27,7 +28,7 @@ function igual(a, b) {
 
 const sinAcentos = (t) => String(t ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-export function crearApiAgente({ almacen, marcas, borradores, nombreDe, clave }) {
+export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = async () => new Map(), nombreDe, clave }) {
   // Visible = marcado y todavía en la lista (ni oculto ni eliminado).
   async function visibles() {
     const marcados = await marcas.leer();
@@ -44,10 +45,13 @@ export function crearApiAgente({ almacen, marcas, borradores, nombreDe, clave })
     return (await visibles()).find((c) => formas.includes(c.chat)) ?? null;
   }
 
-  // Lo que el agente necesita de un mensaje y nada más: sin ids de WhatsApp ni datos para descargar medios.
+  // Lo que el agente necesita de un mensaje y nada más (el id sirve para responder citándolo).
+  const mapaNombres = () => nombres().catch(() => new Map());
+  const leer = async (chat, mapa) => conNombres(await almacen.leer({ chat }), mapa);
   async function compacto(m) {
     const dicho = m.tipo === 'texto' ? null : await almacen.leerTranscripcion({ mediaId: m.mediaId, mimetype: m.mimetype });
     return {
+      id: m.id,
       fecha: formatoLocal(m.fecha),
       quien: m.propio ? 'Yo' : (String(m.nombre ?? '').trim() || 'Alguien'),
       tipo: m.tipo,
@@ -70,17 +74,21 @@ export function crearApiAgente({ almacen, marcas, borradores, nombreDe, clave })
     const c = await visible(q.get('chat'));
     if (!c) return noVisible;
     const n = Math.min(Math.max(Number(q.get('n')) || 50, 1), 300);
-    const mensajes = await Promise.all((await almacen.leer({ chat: c.chat })).slice(-n).map(compacto));
-    return { estado: 200, cuerpo: { chat: c.chat, nombre: await nombreDe(c), mensajes } };
+    const mapa = await mapaNombres();
+    const todos = await almacen.leer({ chat: c.chat });
+    const mensajes = await Promise.all(conNombres(todos.slice(-n), mapa).map(compacto));
+    const grupo = c.esGrupo ? { participantes: participantes(todos, mapa).map((p) => p.nombre) } : {};
+    return { estado: 200, cuerpo: { chat: c.chat, nombre: await nombreDe(c), ...grupo, mensajes } };
   }
 
   async function buscar({ q }) {
     const buscado = sinAcentos(q.get('q')).trim();
     if (!buscado) return { estado: 400, cuerpo: { error: 'q requerido' } };
     const resultados = [];
+    const mapa = await mapaNombres();
     for (const c of await visibles()) {
       const nombre = await nombreDe(c);
-      for (const m of await almacen.leer({ chat: c.chat })) {
+      for (const m of await leer(c.chat, mapa)) {
         const corto = await compacto(m);
         if (sinAcentos(corto.texto).includes(buscado)) resultados.push({ chat: c.chat, nombre, iso: m.fecha, ...corto });
       }
@@ -92,7 +100,7 @@ export function crearApiAgente({ almacen, marcas, borradores, nombreDe, clave })
   async function estilo({ q }) {
     const c = await visible(q.get('chat'));
     if (!c) return noVisible;
-    const mensajes = await almacen.leer({ chat: c.chat });
+    const mensajes = await leer(c.chat, await mapaNombres());
     const ejemplos = [];
     for (let i = mensajes.length - 1; i >= 0 && ejemplos.length < MAX_EJEMPLOS; i--) {
       if (!mensajes[i].propio || !mensajes[i].texto) continue;
@@ -106,7 +114,7 @@ export function crearApiAgente({ almacen, marcas, borradores, nombreDe, clave })
     const c = await visible(typeof cuerpo?.chat === 'string' ? cuerpo.chat : '');
     if (!c) return noVisible;
     try {
-      const b = await borradores.proponer({ chat: c.chat, formas: await almacen.formas(c.chat), texto: cuerpo.texto, motivo: cuerpo.motivo });
+      const b = await borradores.proponer({ chat: c.chat, formas: await almacen.formas(c.chat), texto: cuerpo.texto, motivo: cuerpo.motivo, responde: cuerpo.responde });
       return { estado: 200, cuerpo: { id: b.id, nota: 'Queda en el panel, en «Borradores», hasta que el dueño lo apruebe.' } };
     } catch (e) {
       if (e.entrada) return { estado: 400, cuerpo: { error: e.message } };
@@ -114,7 +122,20 @@ export function crearApiAgente({ almacen, marcas, borradores, nombreDe, clave })
     }
   }
 
-  const rutas = { 'GET /agente/chats': chats, 'GET /agente/chat': chat, 'GET /agente/buscar': buscar, 'GET /agente/estilo': estilo, 'POST /agente/borrador': borrador };
+  async function enviar({ cuerpo }) {
+    const c = await visible(typeof cuerpo?.chat === 'string' ? cuerpo.chat : '');
+    if (!c) return noVisible;
+    try {
+      await envio.enviar({ chat: c.chat, texto: cuerpo.texto, responde: cuerpo.responde, estricto: true });
+      return { estado: 200, cuerpo: { enviado: true } };
+    } catch (e) {
+      const estado = e.entrada ? 400 : e.conflicto ? 409 : e.envio ? 502 : null;
+      if (!estado) throw e;
+      return { estado, cuerpo: { error: e.message } };
+    }
+  }
+
+  const rutas = { 'POST /agente/enviar': enviar, 'GET /agente/chats': chats, 'GET /agente/chat': chat, 'GET /agente/buscar': buscar, 'GET /agente/estilo': estilo, 'POST /agente/borrador': borrador };
 
   return async function manejar({ metodo, ruta, consulta = '', cuerpo, cabeceras = {} }) {
     const esperada = await clave();

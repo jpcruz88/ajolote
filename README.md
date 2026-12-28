@@ -28,7 +28,7 @@ Corre en tu propio equipo. **Solo envía lo que tú apruebas en el panel.**
 - **Listo para tu asistente de IA:** copia el contexto de un resumen o de una sola tarea, o descárgalo en `.zip` con sus imágenes.
 - **Conversación completa** como en el teléfono, con buscador, filtros de imágenes y audios.
 - **Pregúntale a tus chats:** marca los que quieras y pregunta; busca en sus resúmenes y mensajes, y cita de dónde sacó la respuesta.
-- **Responde desde el panel** y deja que tu agente de IA redacte: con la skill de `skill/whatsapp/`, un agente como Claude Code lee solo los chats que marques como «Visible para el agente» y deja borradores; tú los editas y los envías. Nada sale sin tu toque.
+- **Responde desde el panel** y deja que tu agente de IA redacte: con la skill de `skill/whatsapp/`, un agente como Claude Code lee solo los chats que marques como «Visible para el agente», deja borradores y, cuando se lo pides, envía, etiqueta personas y responde citando el mensaje.
 - **Guardados:** cada enlace que te mandas a tu propio chat (repositorio, noticia o video) se abre una vez y queda como ficha: qué es, para qué sirve y cómo clonarlo o instalarlo. Procesa hasta 40 al día. El resumen de tu chat propio incluye lo que había en cada enlace. Cada chat lista sus resúmenes ya generados (abrirlos no gasta) y recuerda el último periodo. Cada chat se puede ocultar (se sigue guardando) o eliminar (se borra de Ajolote y no vuelve a entrar).
 - **No gasta dos veces:** un resumen ya hecho se reutiliza, y el panel muestra cuánto llevas gastado en Gemini.
 
@@ -87,7 +87,7 @@ ln -s "$PWD/skill/whatsapp" ~/.claude/skills/whatsapp   # la skill se actualiza 
 
 En el panel, enciende «Visible para el agente» en los chats de trabajo y pídele al agente que revise tus pendientes. Si el servicio corre en otra máquina, `git config ajolote.servidor usuario@equipo` y el comando va por ssh (la carpeta allí debe ser `~/resumen-whatsapp`).
 
-La API del agente (`/agente/…`) pide la clave de `datos/clave-agente` y no tiene envío. No es un candado contra un agente que ya puede entrar a la máquina del servicio: esos permisos se limitan en el propio agente.
+La API del agente (`/agente/…`) pide la clave de `datos/clave-agente` y solo alcanza los chats marcados; en ellos puede enviar. Los mensajes que lee los escribe otra gente y podrían intentar engañarlo para que mande algo: marca solo chats en los que aceptes ese riesgo. No es un candado contra un agente que ya puede entrar a la máquina del servicio: esos permisos se limitan en el propio agente.
 
 ## Privacidad
 
@@ -124,7 +124,7 @@ Los `.plist` de `scripts/` son para macOS (launchd) y usan `/Users/TU-USUARIO`; 
 | `src/reportar.js`, `src/resumen.js`, `src/reporte.js` | Generar un resumen, pedirlo a Gemini y pintarlo |
 | `src/panel*.js`, `src/conversacion.js` | Panel web y vista de conversación |
 | `src/enlaces.js`, `src/descarga-segura.js`, `src/fuentes-enlace.js`, `src/fichas.js`, `src/guardados.js` | «Guardados»: enlaces del chat propio convertidos en fichas |
-| `src/borradores.js`, `src/envio.js`, `src/api-agente.js`, `skill/whatsapp/` | Borradores, el único envío y la puerta del agente |
+| `src/borradores.js`, `src/envio.js`, `src/api-agente.js`, `skill/whatsapp/` | Borradores, envío y puerta del agente |
 | `src/web/` | CSS y JavaScript que van al navegador |
 | `tests/`, `e2e/` | Pruebas unitarias y de navegador |
 

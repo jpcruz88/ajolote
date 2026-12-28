@@ -53,11 +53,16 @@ test('cada orden llama a su ruta con la clave; el borrador lee su texto por la e
   assert.deepEqual(pedidos[4].cuerpo, { chat: CHAT, texto: PELIGROSO, motivo: 'm' });
 }));
 
-test('un error del servicio y una orden desconocida salen con código 1; no hay orden de envío', () => conServidor(async ({ env, pedidos }) => {
+test('un error del servicio y una orden desconocida salen con código 1', () => conServidor(async ({ env, pedidos }) => {
   const r = await correr(['chat', 'otro'], { env });
   assert.deepEqual([r.codigo, r.error.trim()], [1, 'Ese chat no está visible para el agente']);
-  assert.equal((await correr(['enviar', CHAT], { env })).codigo, 1);
+  assert.equal((await correr(['borrar', CHAT], { env })).codigo, 1);
   assert.equal(pedidos.length, 1);
+}));
+
+test('enviar lee su texto por la entrada y llama a la ruta de envío', () => conServidor(async ({ env, pedidos }) => {
+  await correr(['enviar', CHAT], { env, entrada: JSON.stringify({ texto: PELIGROSO, responde: 'm1' }) });
+  assert.deepEqual([pedidos[0].ruta, pedidos[0].cuerpo], ['/agente/enviar', { chat: CHAT, texto: PELIGROSO, responde: 'm1' }]);
 }));
 
 test('con el servicio en otro equipo el texto viaja por la entrada, nunca en la orden de ssh', () => conServidor(async ({ dir, env }) => {

@@ -1,5 +1,5 @@
 // Cliente mínimo de Evolution API: descarga medios, lista contactos y grupos y envía texto.
-// enviarTexto solo se usa desde envio.js, cuando el dueño toca «Enviar» en el panel.
+// enviarTexto solo se usa desde envio.js.
 import { unirChats } from './chats.js';
 
 export function crearClienteEvolution({ url, apiKey, instancia, fetchFn = fetch, timeoutMs = 30000, timeoutRecuperarMs = 90000, memoriaGrupos, ahora = Date.now }) {
@@ -54,8 +54,8 @@ export function crearClienteEvolution({ url, apiKey, instancia, fetchFn = fetch,
       if (!r.ok) throw new Error(`Evolution respondió ${r.status} en connectionState`);
       return (await r.json())?.instance?.state;
     },
-    async enviarTexto(chat, texto) {
-      return post('/message/sendText', { number: chat, text: texto });
+    async enviarTexto(chat, texto, { menciones = [], cita } = {}) {
+      return post('/message/sendText', { number: chat, text: texto, ...(menciones.length ? { mentioned: menciones } : {}), ...(cita ? { quoted: cita } : {}) });
     },
     // Una sesión conectada se anuncia como activa y WhatsApp deja de mandar notificaciones al celular
     // y a la Mac. Marcarla "no disponible" las devuelve. Se pierde en cada reconexión: hay que repetirlo.

@@ -1,4 +1,4 @@
-// Comando del agente: lee los chats visibles y deja borradores. No puede enviar.
+// Comando del agente: lee los chats visibles, deja borradores y envía.
 // Si el servicio corre en otro equipo (`git config ajolote.servidor` o AJOLOTE_SERVIDOR), se reenvía por ssh;
 // las órdenes y los textos viajan por la entrada estándar, nunca en la línea de comandos remota.
 import { readFile } from 'node:fs/promises';
@@ -11,7 +11,8 @@ const USO = `Uso: node wa.mjs <orden>
   chat <id> [n]         últimos n mensajes (50)
   buscar <texto>        buscar en los chats visibles
   estilo <id>           cómo contesta el dueño en ese chat
-  borrador <id>         deja un borrador; lee {"texto":"…","motivo":"…"} por la entrada`;
+  borrador <id>         deja un borrador; lee {"texto":"…","motivo":"…","responde":"…"} por la entrada
+  enviar <id>           envía ya; lee {"texto":"…","responde":"…"} por la entrada`;
 
 const aqui = dirname(fileURLToPath(import.meta.url));
 const raiz = join(aqui, '..', '..');
@@ -22,9 +23,9 @@ function pedido([orden, ...resto], entrada) {
   if (orden === 'chat' && resto[0]) return ['GET', `/agente/chat${q({ chat: resto[0], n: resto[1] ?? 50 })}`];
   if (orden === 'buscar' && resto[0]) return ['GET', `/agente/buscar${q({ q: resto.join(' ') })}`];
   if (orden === 'estilo' && resto[0]) return ['GET', `/agente/estilo${q({ chat: resto[0] })}`];
-  if (orden === 'borrador' && resto[0]) {
-    const { texto, motivo } = JSON.parse(entrada);
-    return ['POST', '/agente/borrador', { chat: resto[0], texto, motivo }];
+  if ((orden === 'borrador' || orden === 'enviar') && resto[0]) {
+    const { texto, motivo, responde } = JSON.parse(entrada);
+    return ['POST', `/agente/${orden}`, { chat: resto[0], texto, motivo, responde }];
   }
   throw new Error(USO);
 }
@@ -53,7 +54,7 @@ async function main() {
   let entrada;
   const reenviado = args[0] === '--entrada';
   if (reenviado) ({ args, entrada } = JSON.parse(await leerEntrada()));
-  else entrada = args[0] === 'borrador' ? await leerEntrada() : '';
+  else entrada = ['borrador', 'enviar'].includes(args[0]) ? await leerEntrada() : '';
   const [metodo, ruta, cuerpo] = pedido(args, entrada);
   const servidor = reenviado ? '' : servidorRemoto();
   if (servidor) return porSsh(servidor, { args, entrada });

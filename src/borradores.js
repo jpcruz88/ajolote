@@ -37,8 +37,8 @@ export function crearBorradores({ archivo, ahora = () => new Date() }) {
   return {
     pendientes,
     porChat: async (chats) => (await pendientes()).find(es(chats)) ?? null,
-    async proponer({ chat, formas = chat, texto, motivo, autor = 'agente' }) {
-      const borrador = { id: randomUUID(), chat, texto: textoValido(texto), motivo: String(motivo ?? '').trim().slice(0, 500), autor, estado: 'pendiente', creado: ahora().toISOString() };
+    async proponer({ chat, formas = chat, texto, motivo, responde, autor = 'agente' }) {
+      const borrador = { id: randomUUID(), chat, texto: textoValido(texto), motivo: String(motivo ?? '').trim().slice(0, 500), autor, estado: 'pendiente', creado: ahora().toISOString(), ...(responde ? { responde: String(responde) } : {}) };
       return cambiar((lista) => ({ nueva: [...sinPendientes(lista, formas), borrador], resultado: borrador }));
     },
     // Aparta un pendiente para enviarlo; null si ya no está (enviado, descartado o reemplazado).

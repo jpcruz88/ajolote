@@ -370,7 +370,7 @@ export async function arrancar(env = process.env) {
   // Lo que el agente puede ver. Sus audios también se transcriben, igual que los de «Preguntar».
   const marcasAgente = crearMarcas({ archivo: join(dir, 'agente-chats.json') });
   const borradores = crearBorradores({ archivo: join(dir, 'borradores.json') });
-  const envio = crearEnvio({ almacen, evolution, borradores });
+  const envio = crearEnvio({ almacen, evolution, borradores, nombres: () => nombres() });
   borradores.recuperar().catch((e) => console.error('borradores:', e.message));
   const paraTranscribir = { leer: async () => new Set([...await marcas.leer(), ...await marcasAgente.leer()]) };
   const ponerAlDia = crearTranscriptorDeMarcados({ almacen, marcas: paraTranscribir, transcribirLocal });
@@ -420,7 +420,7 @@ export async function arrancar(env = process.env) {
   const claveAgente = join(dir, 'clave-agente');
   const manejar = crearRouter({
     enlaces: enlacesDe,
-    agente: crearApiAgente({ almacen, marcas: marcasAgente, borradores, nombreDe: nombreDeChat, clave: () => leerClaveAgente(claveAgente) }),
+    agente: crearApiAgente({ almacen, marcas: marcasAgente, borradores, envio, nombres, nombreDe: nombreDeChat, clave: () => leerClaveAgente(claveAgente) }),
     webhook: crearManejador({ almacen, secreto: cfg.secreto, evolution, avisar: avisarEnMac, sincronizacion, alGuardarPropio: async (chat) => { if (chat === await propio()) revisarGuardados(); } }),
     conversacion: crearConversacion({ almacen, vigilados, nombrePara, nombres, version: pkg.version, dirReportes }),
     medios: crearMedios({ almacen, convertir }),

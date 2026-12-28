@@ -297,9 +297,12 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, sincro
     const chats = await listaDeChats(mapa);
     const items = [];
     for (const b of await borradores.pendientes()) {
-      const recientes = (await almacen.leer({ chat: b.chat })).slice(-3).map((m) => ({ quien: m.propio ? 'Tú' : m.nombre || 'Alguien', texto: m.texto || `[${m.tipo}]` }));
+      const mensajes = await almacen.leer({ chat: b.chat });
+      const corto = (m) => ({ quien: m.propio ? 'Tú' : m.nombre || 'Alguien', texto: m.texto || `[${m.tipo}]` });
+      const recientes = mensajes.slice(-3).map(corto);
+      const original = b.responde && mensajes.find((m) => m.id === b.responde);
       const formas = await almacen.formas(b.chat);
-      items.push({ ...b, nombre: chats.find((c) => formas.includes(c.jid))?.nombre ?? 'Chat', recientes });
+      items.push({ ...b, nombre: chats.find((c) => formas.includes(c.jid))?.nombre ?? 'Chat', recientes, citado: original ? corto(original) : null });
     }
     return { estado: 200, html: paginaBorradores(chats, items, pkg.version, ahora()) };
   }

@@ -1,9 +1,10 @@
-// El único camino por el que Ajolote envía mensajes. Solo lo llaman las rutas del panel, con un toque del dueño.
+// El único camino por el que Ajolote envía mensajes. Lo llaman el panel y el agente del dueño (chats visibles).
 import { textoValido, errorDeEntrada } from './borradores.js';
+import { participantes, etiquetar } from './nombres.js';
 
 const DE_WHATSAPP = /@(s\.whatsapp\.net|g\.us|lid)$/;
 
-export function crearEnvio({ almacen, evolution, borradores, ahora = () => new Date() }) {
+export function crearEnvio({ almacen, evolution, borradores, nombres = async () => new Map(), ahora = () => new Date() }) {
   // Solo a conversaciones que ya existen y no están ocultas ni eliminadas: nunca a un número cualquiera.
   async function chatExistente(chat) {
     if (typeof chat !== 'string' || !DE_WHATSAPP.test(chat)) throw errorDeEntrada('Ese chat no se puede responder');
@@ -14,10 +15,32 @@ export function crearEnvio({ almacen, evolution, borradores, ahora = () => new D
     return hallado.chat;
   }
 
-  async function mandar(chat, texto) {
+  // Traduce las etiquetas «@Nombre» y arma la cita del mensaje al que se responde.
+  async function preparar(chat, texto, responde, estricto) {
+    const grupo = chat.endsWith('@g.us');
+    const mensajes = grupo || responde ? await almacen.leer({ chat }) : [];
+    const extra = {};
+    if (responde) {
+      const m = mensajes.find((x) => x.id === responde);
+      if (!m) throw errorDeEntrada('El mensaje al que respondes no está en este chat');
+      extra.cita = {
+        key: { id: m.id, remoteJid: chat, fromMe: m.propio === true, ...(grupo && !m.propio && m.autor ? { participant: m.autor } : {}) },
+        message: { conversation: m.texto || (m.tipo === 'audio' ? 'Audio' : 'Imagen') },
+      };
+    }
+    if (!grupo) return { texto, extra };
+    const personas = participantes(mensajes, await nombres().catch(() => new Map()));
+    const e = etiquetar(texto, personas);
+    if (estricto && e.desconocidas.length) throw errorDeEntrada(`No sé a quién etiquetar con ${e.desconocidas.join(', ')}. Del grupo puedes etiquetar a: ${personas.map((p) => p.nombre).join(', ') || 'nadie todavía'}`);
+    if (e.menciones.length) extra.menciones = e.menciones;
+    return { texto: e.texto, extra };
+  }
+
+  async function mandar(chat, original, responde, estricto) {
+    const { texto, extra } = await preparar(chat, original, responde, estricto);
     let r;
     try {
-      r = await evolution.enviarTexto(chat, texto);
+      r = await evolution.enviarTexto(chat, texto, extra);
     } catch (e) {
       throw Object.assign(new Error(`No se pudo confirmar el envío: ${e.message}. Revisa en WhatsApp antes de reintentar.`), { envio: true });
     }
@@ -42,7 +65,7 @@ export function crearEnvio({ almacen, evolution, borradores, ahora = () => new D
   const intentos = new Set();
 
   return {
-    async enviar({ id, chat, texto, intento }) {
+    async enviar({ id, chat, texto, intento, responde, estricto = false }) {
       const limpio = textoValido(texto);
       if (!id) {
         if (intento && intentos.has(intento)) throw Object.assign(new Error('Ese mensaje ya se mandó. Revisa la conversación.'), { conflicto: true });
@@ -50,7 +73,7 @@ export function crearEnvio({ almacen, evolution, borradores, ahora = () => new D
         let destino;
         try {
           destino = await chatExistente(chat);
-          await mandar(destino, limpio);
+          await mandar(destino, limpio, responde, estricto);
         } catch (e) {
           intentos.delete(intento);
           throw e;
@@ -61,7 +84,7 @@ export function crearEnvio({ almacen, evolution, borradores, ahora = () => new D
       const b = await borradores.tomar(id);
       if (!b) throw Object.assign(new Error('Ese borrador ya se envió, se descartó o cambió. Recarga la página.'), { conflicto: true });
       try {
-        await mandar(await chatExistente(b.chat), limpio);
+        await mandar(await chatExistente(b.chat), limpio, b.responde);
       } catch (e) {
         await borradores.devolver(id);
         throw e;
