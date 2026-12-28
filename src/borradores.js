@@ -29,16 +29,17 @@ export function crearBorradores({ archivo, ahora = () => new Date() }) {
     cola = hecho;
     return hecho;
   }
-  const marcar = (id, cambios) => cambiar((lista) => ({ nueva: lista.map((b) => (b.id === id ? { ...b, ...cambios } : b)) }));
-  const sinPendientes = (lista, chat) => lista.filter((b) => !(b.chat === chat && b.estado === 'pendiente'));
+  // `chats` puede ser un id o todas las formas de un mismo chat (número y @lid).
+  const es = (chats) => { const s = new Set([chats].flat()); return (b) => s.has(b.chat); };
+  const sinPendientes = (lista, chats) => lista.filter((b) => !(b.estado === 'pendiente' && es(chats)(b)));
   const pendientes = async () => (await leer()).filter((b) => b.estado === 'pendiente');
 
   return {
     pendientes,
-    porChat: async (chat) => (await pendientes()).find((b) => b.chat === chat) ?? null,
-    async proponer({ chat, texto, motivo, autor = 'agente' }) {
+    porChat: async (chats) => (await pendientes()).find(es(chats)) ?? null,
+    async proponer({ chat, formas = chat, texto, motivo, autor = 'agente' }) {
       const borrador = { id: randomUUID(), chat, texto: textoValido(texto), motivo: String(motivo ?? '').trim().slice(0, 500), autor, estado: 'pendiente', creado: ahora().toISOString() };
-      return cambiar((lista) => ({ nueva: [...sinPendientes(lista, chat), borrador], resultado: borrador }));
+      return cambiar((lista) => ({ nueva: [...sinPendientes(lista, formas), borrador], resultado: borrador }));
     },
     // Aparta un pendiente para enviarlo; null si ya no está (enviado, descartado o reemplazado).
     tomar: (id) => cambiar((lista) => {
@@ -46,11 +47,21 @@ export function crearBorradores({ archivo, ahora = () => new Date() }) {
       if (!b) return { resultado: null };
       return { nueva: lista.map((x) => (x === b ? { ...x, estado: 'enviando' } : x)), resultado: b };
     }),
-    devolver: (id) => marcar(id, { estado: 'pendiente' }),
+    // Si mientras salía llegó otro borrador del mismo chat, el nuevo manda.
+    devolver: (id) => cambiar((lista) => {
+      const b = lista.find((x) => x.id === id);
+      const estado = lista.some((x) => x.estado === 'pendiente' && x.chat === b?.chat) ? 'descartado' : 'pendiente';
+      return { nueva: lista.map((x) => (x === b ? { ...x, estado } : x)) };
+    }),
+    // Al arrancar: lo que quedó a medio enviar vuelve a la vista, con el aviso.
+    recuperar: () => cambiar((lista) => ({ nueva: lista.map((b) => (b.estado === 'enviando' ? { ...b, estado: 'pendiente', motivo: `No se sabe si salió: revisa WhatsApp antes de enviar. ${b.motivo}`.trim() } : b)) })),
     enviado: (id, texto) => cambiar((lista) => ({ nueva: lista.map((b) => (b.id === id ? { ...b, estado: 'enviado', original: b.texto, texto, enviado: ahora().toISOString() } : b)) })),
-    descartar: (id) => marcar(id, { estado: 'descartado' }),
-    descartarDe: (chat) => cambiar((lista) => ({ nueva: sinPendientes(lista, chat) })),
+    descartar: (id) => cambiar((lista) => {
+      const b = lista.find((x) => x.id === id && x.estado === 'pendiente');
+      return { nueva: lista.map((x) => (x === b ? { ...x, estado: 'descartado' } : x)), resultado: Boolean(b) };
+    }),
+    descartarDe: (chats) => cambiar((lista) => ({ nueva: sinPendientes(lista, chats) })),
     // Lo que el dueño cambió antes de enviar: sirve al agente para escribir más como él.
-    correcciones: async (chat) => (await leer()).filter((b) => b.chat === chat && b.estado === 'enviado' && b.original !== b.texto).slice(-20).map(({ original, texto }) => ({ original, texto })),
+    correcciones: async (chats) => (await leer()).filter((b) => es(chats)(b) && b.estado === 'enviado' && b.original !== b.texto).slice(-20).map(({ original, texto }) => ({ original, texto })),
   };
 }

@@ -422,6 +422,16 @@ if (vacio) {
   await js("document.querySelector('.responder summary').click(); document.querySelector('.form-responder textarea').value = 'contesto yo'; document.querySelector('.form-responder [type=submit]').click()"); await dormir(600);
   informe.respuestaAMano = enviados.length === 2 && enviados[1].chat === conBorrador && enviados[1].texto === 'contesto yo';
   await foto('25-escritorio-responder');
+  // Desde la portada el chat se abre sin recargar: enviar tiene que seguir funcionando y lo escrito no se pierde.
+  await ir('', { ...mac, oscuro: false });
+  const abrir = async (jid) => { await js(`document.querySelector('a.fila[href="/chat?chat=' + encodeURIComponent(${JSON.stringify(jid)}) + '"]').click()`); await dormir(700); };
+  await abrir(conBorrador);
+  await js("document.querySelector('.responder summary').click(); const t = document.querySelector('.form-responder textarea'); t.value = 'a medias'; t.dispatchEvent(new Event('input', { bubbles: true }))");
+  await abrir(contactos[5].jid);
+  await abrir(conBorrador);
+  informe.loEscritoNoSePierde = await js("document.querySelector('.form-responder textarea').value === 'a medias'");
+  await js("document.querySelector('.form-responder [type=submit]').click()"); await dormir(600);
+  informe.enviaDesdeLaPortada = enviados.length === 3 && enviados[2].texto === 'a medias' && await js("!location.search.includes('texto=')");
 }
 
 chrome.kill(); srv.close();
@@ -434,7 +444,7 @@ const esperado = vacio
       sinScrollDePaginaEnEscritorio: true, resumenSeAbreALaDerecha: true, listaSigueVisible: true,
       sincronizacionAvanza: true, sincronizacionFalla: true, sincronizacionFallaSinDesborde320: true, sincronizacionOcultaSinDatos: true, usoVisible: true, usoPlegable: true, usoSinDesborde320: true,
       marcaGuardada: true, repregunta: true, formatoRico: true, preguntarSinDesborde320: true,
-      desdePreguntarFunciona: true, desdeAjustesFunciona: true, conversacionRestaurada: true, nuevaConversacionLimpia: true, listaAnteriores: true, abreAnterior: true, borrarPideConfirmar: true, borrarQuitaLaConversacion: true, anterioresSinDesborde320: true, nombresListaPersonas: true, nombresGuarda: true, nombresSinDesborde320: true, avanceVisible: true, avanceSeReemplaza: true, sinBrincos: true, chipsUnaLinea320: true, listaLimpia: true, terminadaOcultaEnLista: true, terminadaSeVeEnAjustes: true, nombreLegibleConMarca: true, iaFilasConCampo: true, iaGuardaClave: true, iaSinDesborde320: true, iaQuitaClave: true, preguntarLlenaLaPantalla: true, guardadosMuestraFichas: true, guardadosFiltraTipo: true, guardadosBusca: true, guardadosYaLoVi: true, guardadosReintenta: true, guardadosSinDesborde320: true, guardadosLlegaAlFinal: true, quitarSinDesborde320: true, ocultarLoSaca: true, ocultosSinDesborde320: true, volverLoDevuelve: true, eliminarLoSaca: true, periodoRecordado: true, resumenesSinDesborde320: true, resumenGuardadoAbre: true, borradoresSinDesborde320: true, borradorSeEnviaEditado: true, agenteSeMarca: true, respuestaAMano: true };
+      desdePreguntarFunciona: true, desdeAjustesFunciona: true, conversacionRestaurada: true, nuevaConversacionLimpia: true, listaAnteriores: true, abreAnterior: true, borrarPideConfirmar: true, borrarQuitaLaConversacion: true, anterioresSinDesborde320: true, nombresListaPersonas: true, nombresGuarda: true, nombresSinDesborde320: true, avanceVisible: true, avanceSeReemplaza: true, sinBrincos: true, chipsUnaLinea320: true, listaLimpia: true, terminadaOcultaEnLista: true, terminadaSeVeEnAjustes: true, nombreLegibleConMarca: true, iaFilasConCampo: true, iaGuardaClave: true, iaSinDesborde320: true, iaQuitaClave: true, preguntarLlenaLaPantalla: true, guardadosMuestraFichas: true, guardadosFiltraTipo: true, guardadosBusca: true, guardadosYaLoVi: true, guardadosReintenta: true, guardadosSinDesborde320: true, guardadosLlegaAlFinal: true, quitarSinDesborde320: true, ocultarLoSaca: true, ocultosSinDesborde320: true, volverLoDevuelve: true, eliminarLoSaca: true, periodoRecordado: true, resumenesSinDesborde320: true, resumenGuardadoAbre: true, borradoresSinDesborde320: true, borradorSeEnviaEditado: true, agenteSeMarca: true, respuestaAMano: true, loEscritoNoSePierde: true, enviaDesdeLaPortada: true };
 informe.sinBrincos = brincos.length === 0;
 if (brincos.length) console.log(brincos.join('\n'));
 const fallos = Object.entries(esperado).filter(([k, v]) => informe[k] !== v);

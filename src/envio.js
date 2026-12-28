@@ -10,6 +10,7 @@ export function crearEnvio({ almacen, evolution, borradores, ahora = () => new D
     const formas = await almacen.formas(chat);
     const hallado = (await almacen.resumenChats()).find((c) => formas.includes(c.chat));
     if (!hallado) throw errorDeEntrada('Ese chat no está en la lista');
+    if (!await almacen.confirmado(hallado.chat)) throw errorDeEntrada('Este chat se unió solo por el nombre: podrás responder cuando WhatsApp confirme que es la misma persona (con su siguiente mensaje).');
     return hallado.chat;
   }
 
@@ -35,13 +36,26 @@ export function crearEnvio({ almacen, evolution, borradores, ahora = () => new D
     }
   }
 
+  // Lo que ya salió no se deshace: si anotarlo falla, no se informa como envío fallido.
+  const anotar = (hecho) => hecho.catch((e) => console.error('envío hecho, pero no se pudo anotar el borrador:', e.message));
+  // Respuestas a mano ya mandadas: si la página repite una (se cortó la red), no vuelve a salir.
+  const intentos = new Set();
+
   return {
-    async enviar({ id, chat, texto }) {
+    async enviar({ id, chat, texto, intento }) {
       const limpio = textoValido(texto);
       if (!id) {
-        const destino = await chatExistente(chat);
-        await mandar(destino, limpio);
-        await borradores.descartarDe(destino);
+        if (intento && intentos.has(intento)) throw Object.assign(new Error('Ese mensaje ya se mandó. Revisa la conversación.'), { conflicto: true });
+        if (intento) intentos.add(intento);
+        let destino;
+        try {
+          destino = await chatExistente(chat);
+          await mandar(destino, limpio);
+        } catch (e) {
+          intentos.delete(intento);
+          throw e;
+        }
+        await anotar(borradores.descartarDe(await almacen.formas(destino)));
         return { chat: destino };
       }
       const b = await borradores.tomar(id);
@@ -52,7 +66,7 @@ export function crearEnvio({ almacen, evolution, borradores, ahora = () => new D
         await borradores.devolver(id);
         throw e;
       }
-      await borradores.enviado(id, limpio);
+      await anotar(borradores.enviado(id, limpio));
       return { chat: b.chat };
     },
   };

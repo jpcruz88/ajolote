@@ -15,6 +15,8 @@ const JS_LISTA = recurso('panel-lista.js');
 // Se puede iniciar más de una vez: al cambiar de chat en escritorio solo se reemplaza el detalle y se vuelve a llamar.
 const JS_CHAT = recurso('panel-chat.js');
 const JS_RESPONDER = recurso('panel-responder.js');
+// En cada pantalla que cambia de chat sin recargar van juntos: el detalle nuevo puede traer la caja de respuesta.
+const JS_PANTALLA_CHAT = `${JS_CHAT}</script>\n<script>${JS_RESPONDER}`;
 
 const GLOBO = '<path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4.5 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="M8 9h8M8 12h5"/>';
 const svg = (interior) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${interior}</svg>`;
@@ -272,11 +274,11 @@ export function pagina(chats, version, aviso = '', ahora = new Date()) {
 ${lateral(chats, version, aviso, ahora, null)}
 <main class="detalle detalle-vacio solo-escritorio"><div><span class="vacio-logo">${svg(GLOBO)}</span><h2>Elige un chat</h2><p>Su resumen o su conversación aparecen aquí.</p></div></main>
 </div>`;
-  return documento('Ajolote', cuerpo, `<script>${JS_LISTA}</script>\n<script>${JS_CHAT}</script>`);
+  return documento('Ajolote', cuerpo, `<script>${JS_LISTA}</script>\n<script>${JS_PANTALLA_CHAT}</script>`);
 }
 
 // La caja para contestar; con borrador del agente se abre ya llena.
-const formResponder = (jid, b) => `<form class="form-responder" data-chat="${escaparHtml(jid)}"${b ? ` data-borrador="${escaparHtml(b.id)}"` : ''}>
+const formResponder = (jid, b) => `<form class="form-responder" method="post" data-chat="${escaparHtml(jid)}"${b ? ` data-borrador="${escaparHtml(b.id)}"` : ''}>
 <label class="solo-lectores" for="r-${escaparHtml(b?.id ?? 'nuevo')}">Mensaje</label>
 <textarea id="r-${escaparHtml(b?.id ?? 'nuevo')}" name="texto" rows="3" maxlength="4000" required placeholder="Escribe tu respuesta">${b ? escaparHtml(b.texto) : ''}</textarea>
 <p class="responder-botones"><button type="submit" class="boton ${b ? 'primario' : 'secundario'}">Enviar</button>${b ? `<button type="button" class="boton secundario" data-descartar="${escaparHtml(b.id)}">Descartar</button>` : ''}<span role="status"></span></p></form>`;
@@ -318,7 +320,7 @@ ${lateral(chats, version, aviso, ahora, c.jid)}
 <main class="detalle">
 <header class="det-barra"><a class="volver solo-movil" href="/" aria-label="Todos los chats">${ICONO_ATRAS}</a>
 ${avatar(c)}
-<div class="det-cab"><h1>${nombre}</h1><p class="suave">${meta}</p></div>${c.renombrable ? `<button type="button" class="renombrar-chat" data-jid="${escaparHtml(c.jid)}" data-nombre="${nombre}">Renombrar</button>` : ''}${c.incluido === undefined ? '' : `<label class="incluir"><input type="checkbox" data-incluir="${escaparHtml(c.jid)}"${c.incluido ? ' checked' : ''}> Incluir en Preguntar</label>`}${c.responde ? `<label class="incluir agente"><input type="checkbox" data-agente="${escaparHtml(c.jid)}"${c.responde.agente ? ' checked' : ''}> Visible para el agente</label>` : ''}</header>
+<div class="det-cab"><h1>${nombre}</h1><p class="suave">${meta}</p></div>${c.renombrable ? `<button type="button" class="renombrar-chat" data-jid="${escaparHtml(c.jid)}" data-nombre="${nombre}">Renombrar</button>` : ''}${c.incluido === undefined ? '' : `<label class="incluir"><input type="checkbox" data-incluir="${escaparHtml(c.jid)}"${c.incluido ? ' checked' : ''}> Incluir en Preguntar</label>`}${c.responde && !c.responde.sinConfirmar ? `<label class="incluir agente"><input type="checkbox" data-agente="${escaparHtml(c.jid)}"${c.responde.agente ? ' checked' : ''}> Visible para el agente</label>` : ''}</header>
 <details class="quitar"><summary>Ocultar o eliminar</summary>
 <p class="suave">Ocultar: sale de la lista y de «Preguntar»; lo recuperas en Ajustes. Eliminar: borra de Ajolote sus mensajes, fotos, audios y resúmenes, y no se guardan los nuevos. Lo borrado no se recupera. Tu WhatsApp no cambia.</p>
 <p class="quitar-botones"><button type="button" class="boton secundario" data-fuera="ocultar" data-chat="${escaparHtml(c.jid)}">Ocultar</button><button type="button" class="boton secundario peligro" data-fuera="eliminar" data-chat="${escaparHtml(c.jid)}">Eliminar para siempre</button><span role="status"></span></p></details>
@@ -342,7 +344,8 @@ ${sugerencia}
 <div class="campo"><label for="hasta">Hasta</label><input type="date" id="hasta" name="hasta"${fechas.hasta}></div>
 </div>
 </form>
-${c.responde ? `<details class="responder"${c.responde.borrador ? ' open' : ''}><summary>Responder</summary>
+${c.responde?.sinConfirmar ? '<p class="responder suave">Este chat se unió solo por el nombre: podrás responder y mostrarlo al agente cuando WhatsApp confirme que es la misma persona (con su siguiente mensaje).</p>' : ''}
+${c.responde && !c.responde.sinConfirmar ? `<details class="responder"${c.responde.borrador ? ' open' : ''}><summary>Responder</summary>
 ${c.responde.borrador ? `<p class="suave">Borrador del agente${c.responde.borrador.motivo ? `: ${escaparHtml(c.responde.borrador.motivo)}` : ''}</p>` : ''}
 ${formResponder(c.jid, c.responde.borrador)}</details>` : ''}
 ${guardados}
@@ -353,5 +356,5 @@ ${guardados}
 </div>
 </main>
 </div>`;
-  return documento(c.nombre, cuerpo, `<script>${JS_LISTA}</script>\n<script>${JS_CHAT}</script>\n<script>${JS_RESPONDER}</script>`);
+  return documento(c.nombre, cuerpo, `<script>${JS_LISTA}</script>\n<script>${JS_PANTALLA_CHAT}</script>`);
 }

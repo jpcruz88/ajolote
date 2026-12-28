@@ -3,7 +3,7 @@
 // las órdenes y los textos viajan por la entrada estándar, nunca en la línea de comandos remota.
 import { readFile } from 'node:fs/promises';
 import { execFileSync, spawn } from 'node:child_process';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const USO = `Uso: node wa.mjs <orden>
@@ -57,8 +57,12 @@ async function main() {
   const [metodo, ruta, cuerpo] = pedido(args, entrada);
   const servidor = reenviado ? '' : servidorRemoto();
   if (servidor) return porSsh(servidor, { args, entrada });
-  const clave = (await readFile(process.env.AJOLOTE_CLAVE_ARCHIVO ?? join(raiz, 'datos', 'clave-agente'), 'utf8')).trim();
-  const r = await fetch(`${process.env.AJOLOTE_URL ?? 'http://127.0.0.1:3100'}${ruta}`, {
+  // Del .env del servicio solo se miran el puerto y la carpeta de datos.
+  const env = await readFile(join(raiz, '.env'), 'utf8').catch(() => '');
+  const deEnv = (nombre) => env.match(new RegExp(`^${nombre}=(.+)$`, 'm'))?.[1].trim();
+  const carpeta = resolve(raiz, deEnv('DATOS_DIR') ?? 'datos');
+  const clave = (await readFile(process.env.AJOLOTE_CLAVE_ARCHIVO ?? join(carpeta, 'clave-agente'), 'utf8')).trim();
+  const r = await fetch(`${process.env.AJOLOTE_URL ?? `http://127.0.0.1:${deEnv('PUERTO') ?? 3100}`}${ruta}`, {
     method: metodo,
     headers: { 'x-clave-agente': clave, ...(cuerpo ? { 'content-type': 'application/json' } : {}) },
     body: cuerpo ? JSON.stringify(cuerpo) : undefined,

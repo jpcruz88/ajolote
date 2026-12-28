@@ -64,7 +64,8 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, sincro
   // La lista que se ve a la izquierda, igual en la pantalla inicial y en cada chat.
   async function armarLista(mapa) {
     const chats = [];
-    const conBorrador = new Set((await borradores?.pendientes() ?? []).map((b) => b.chat));
+    const conBorrador = new Set();
+    for (const b of await borradores?.pendientes() ?? []) for (const f of await almacen.formas(b.chat)) conBorrador.add(f);
     for (const c of await almacen.resumenChats()) {
       chats.push({ borrador: conBorrador.has(c.chat), jid: c.chat, nombre: await nombreDe(c, mapa), numero: numeroDe(c), esGrupo: c.esGrupo, total: c.total, ultimo: c.ultimo });
     }
@@ -115,7 +116,9 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, sincro
     let responde;
     if (envio && /@(s\.whatsapp\.net|g\.us|lid)$/.test(c.chat)) {
       const visibles = await marcasAgente.leer();
-      responde = { borrador: await borradores.porChat(c.chat), agente: (await almacen.formas(c.chat)).some((f) => visibles.has(f)) };
+      const formas = await almacen.formas(c.chat);
+      responde = await almacen.confirmado?.(c.chat) === false ? { sinConfirmar: true }
+        : { borrador: await borradores.porChat(formas), agente: formas.some((f) => visibles.has(f)) };
     }
     return { estado: 200, html: paginaChat({ responde, resumenes, recordado: periodoRecordado(previos[0], ahora()), renombrable: Boolean(apodos), incluido: marcas ? (await marcas.leer()).has(c.chat) : undefined, jid: c.chat, nombre: await nombreDe(c, mapa), esGrupo: c.esGrupo, total: c.total, primero: c.primero, ultimo: c.ultimo, hoy }, pkg.version, ahora(), chats, avisos()) };
   }
@@ -251,7 +254,7 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, sincro
     const formas = await almacen.formas(c.chat);
     const nombre = await nombreDe(c, (await leerNombres()).mapa);
     if (marcasAgente) for (const forma of formas) await marcasAgente.marcar(forma, false);
-    await borradores?.descartarDe(c.chat);
+    await borradores?.descartarDe(formas);
     if (marcas) for (const forma of formas) await marcas.marcar(forma, false);
     if (accion === 'ocultar') await almacen.ocultar(c.chat, nombre);
     else {
@@ -263,6 +266,8 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, sincro
 
   async function marcarAgente({ cuerpo }) {
     if (typeof cuerpo?.chat !== 'string' || !cuerpo.chat || typeof cuerpo.visible !== 'boolean') return { estado: 400, cuerpo: { error: 'chat y visible requeridos' } };
+    // Un chat oculto o eliminado no se puede abrir al agente.
+    if (cuerpo.visible && !await encontrar(cuerpo.chat)) return { estado: 404, cuerpo: { error: 'no encontrado' } };
     for (const forma of await almacen.formas(cuerpo.chat)) await marcasAgente.marcar(forma, cuerpo.visible);
     if (cuerpo.visible) alMarcar();
     return { estado: 200, cuerpo: { visible: cuerpo.visible } };
@@ -270,9 +275,9 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, sincro
 
   // El único envío: con un toque en el panel, sobre el texto que se está viendo.
   async function enviar({ cuerpo }) {
-    const { id, chat, texto } = cuerpo ?? {};
+    const { id, chat, texto, intento } = cuerpo ?? {};
     try {
-      await envio.enviar({ id, chat, texto });
+      await envio.enviar({ id, chat, texto, intento });
     } catch (e) {
       const estado = e.entrada ? 400 : e.conflicto ? 409 : e.envio ? 502 : null;
       if (!estado) throw e;
@@ -283,7 +288,7 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, sincro
 
   async function descartarBorrador({ cuerpo }) {
     if (typeof cuerpo?.id !== 'string') return { estado: 400, cuerpo: { error: 'id requerido' } };
-    await borradores.descartar(cuerpo.id);
+    if (!await borradores.descartar(cuerpo.id)) return { estado: 409, cuerpo: { error: 'Ese borrador ya se envió o cambió. Recarga la página.' } };
     return { estado: 200, cuerpo: { descartado: true } };
   }
 
@@ -293,7 +298,8 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, sincro
     const items = [];
     for (const b of await borradores.pendientes()) {
       const recientes = (await almacen.leer({ chat: b.chat })).slice(-3).map((m) => ({ quien: m.propio ? 'Tú' : m.nombre || 'Alguien', texto: m.texto || `[${m.tipo}]` }));
-      items.push({ ...b, nombre: chats.find((c) => c.jid === b.chat)?.nombre ?? 'Chat', recientes });
+      const formas = await almacen.formas(b.chat);
+      items.push({ ...b, nombre: chats.find((c) => formas.includes(c.jid))?.nombre ?? 'Chat', recientes });
     }
     return { estado: 200, html: paginaBorradores(chats, items, pkg.version, ahora()) };
   }

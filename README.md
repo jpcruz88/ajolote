@@ -7,7 +7,7 @@
 **Tus chats, convertidos en pendientes.**
 
 Resume tus conversaciones de WhatsApp y te dice qué te pidieron, quién y para cuándo.<br>
-Corre en tu propio equipo. **Solo lee: nunca responde ni envía nada.**
+Corre en tu propio equipo. **Solo envía lo que tú apruebas en el panel.**
 
 [![pruebas](https://github.com/jpcruz88/ajolote/actions/workflows/pruebas.yml/badge.svg)](https://github.com/jpcruz88/ajolote/actions/workflows/pruebas.yml)
 [![licencia MIT](https://img.shields.io/badge/licencia-MIT-008069)](LICENSE)

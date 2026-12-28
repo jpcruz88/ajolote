@@ -17,7 +17,7 @@ function montar({ pendientes = [BORRADOR], falla } = {}) {
     almacen: { resumenChats: async () => CHATS, formas: async (c) => [c], leer: async () => [{ fecha: '2026-11-11T12:00:00.000Z', nombre: 'Ana', propio: false, tipo: 'texto', texto: '¿cuándo <sale>?' }], ocultar: async () => {} },
     evolution: { listarChats: async () => [{ jid: A, nombre: 'Ana' }] },
     ahora: () => AHORA,
-    borradores: { pendientes: async () => pendientes, porChat: async (c) => pendientes.find((b) => b.chat === c) ?? null, descartar: async (id) => hechos.push(['descartar', id]), descartarDe: async (c) => hechos.push(['descartarDe', c]) },
+    borradores: { pendientes: async () => pendientes, porChat: async (c) => pendientes.find((b) => [c].flat().includes(b.chat)) ?? null, descartar: async (id) => hechos.push(['descartar', id]), descartarDe: async (c) => hechos.push(['descartarDe', c]) },
     envio: { enviar: async (x) => { if (falla) throw falla; hechos.push(['enviar', x]); return { chat: A }; } },
     marcasAgente: { leer: async () => marcados, marcar: async (c, v) => { hechos.push(['marca', c, v]); if (v) marcados.add(c); else marcados.delete(c); } },
   });
@@ -30,7 +30,7 @@ test('la pantalla del chat trae la caja para responder, el borrador escapado y e
   const { pedir } = montar();
   const { html } = await pedir('GET', '/chat', chat(A));
   assert.match(html, /<details class="responder" open>/);
-  assert.match(html, /<form class="form-responder" data-chat="55000001@s\.whatsapp\.net" data-borrador="b-1">/);
+  assert.match(html, /<form class="form-responder" method="post" data-chat="55000001@s\.whatsapp\.net" data-borrador="b-1">/);
   assert.match(html, />va &lt;mañana&gt;<\/textarea>/);
   assert.match(html, /Borrador del agente/);
   assert.match(html, /data-agente="55000001@s\.whatsapp\.net">\s*Visible para el agente/);
@@ -41,7 +41,7 @@ test('sin borrador la caja queda cerrada y vacía; en Instagram no hay caja', as
   const { pedir } = montar({ pendientes: [] });
   const { html } = await pedir('GET', '/chat', chat(A));
   assert.match(html, /<details class="responder">/);
-  assert.match(html, /<form class="form-responder" data-chat="55000001@s\.whatsapp\.net">/);
+  assert.match(html, /<form class="form-responder" method="post" data-chat="55000001@s\.whatsapp\.net">/);
   const ig = (await pedir('GET', '/chat', chat(IG))).html;
   assert.doesNotMatch(ig, /<form class="form-responder"|data-agente="/);
 });
@@ -62,7 +62,7 @@ test('enviar, descartar y marcar; los errores llegan con su código', async () =
   assert.equal((await pedir('POST', '/borradores/descartar', { cuerpo: { id: 'b-1' } })).estado, 200);
   assert.equal((await pedir('POST', '/agente/marca', { cuerpo: { chat: A, visible: true } })).estado, 200);
   assert.equal((await pedir('POST', '/agente/marca', { cuerpo: { chat: A } })).estado, 400);
-  assert.deepEqual(hechos, [['enviar', { id: 'b-1', chat: undefined, texto: 'va' }], ['descartar', 'b-1'], ['marca', A, true]]);
+  assert.deepEqual(hechos, [['enviar', { id: 'b-1', chat: undefined, texto: 'va', intento: undefined }], ['descartar', 'b-1'], ['marca', A, true]]);
   for (const [marca, codigo] of [['entrada', 400], ['conflicto', 409], ['envio', 502]]) {
     const r = await montar({ falla: Object.assign(new Error('x'), { [marca]: true }) }).pedir('POST', '/enviar', { cuerpo: { id: 'b-1', texto: 'va' } });
     assert.deepEqual([r.estado, r.cuerpo.error], [codigo, 'x']);
@@ -72,7 +72,7 @@ test('enviar, descartar y marcar; los errores llegan con su código', async () =
 test('ocultar un chat le quita la vista al agente y descarta su borrador', async () => {
   const { pedir, hechos } = montar();
   await pedir('POST', '/chat/fuera', { cuerpo: { chat: A, accion: 'ocultar' } });
-  assert.deepEqual(hechos, [['marca', A, false], ['descartarDe', A]]);
+  assert.deepEqual(hechos, [['marca', A, false], ['descartarDe', [A]]]);
 });
 
 test('las páginas no se pueden meter en un marco de otro sitio', async () => {

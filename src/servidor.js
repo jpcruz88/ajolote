@@ -370,6 +370,7 @@ export async function arrancar(env = process.env) {
   const marcasAgente = crearMarcas({ archivo: join(dir, 'agente-chats.json') });
   const borradores = crearBorradores({ archivo: join(dir, 'borradores.json') });
   const envio = crearEnvio({ almacen, evolution, borradores });
+  borradores.recuperar().catch((e) => console.error('borradores:', e.message));
   const paraTranscribir = { leer: async () => new Set([...await marcas.leer(), ...await marcasAgente.leer()]) };
   const ponerAlDia = crearTranscriptorDeMarcados({ almacen, marcas: paraTranscribir, transcribirLocal });
   const transcribirMarcados = () => ponerAlDia().catch((e) => console.error('transcripción de chats marcados:', e.message));

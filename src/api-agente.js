@@ -1,6 +1,6 @@
 // La puerta del agente de IA: lee los chats que el dueño marcó «Visible para el agente» y deja borradores.
 // A propósito no tiene acceso al envío.
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, rename } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { formatoLocal } from './fechas.js';
@@ -10,8 +10,13 @@ const MAX_EJEMPLOS = 30;
 
 export async function leerClaveAgente(archivo) {
   await mkdir(dirname(archivo), { recursive: true });
-  await writeFile(archivo, randomBytes(32).toString('hex'), { mode: 0o600, flag: 'wx' }).catch((e) => { if (e.code !== 'EEXIST') throw e; });
-  return (await readFile(archivo, 'utf8')).trim();
+  const actual = (await readFile(archivo, 'utf8').catch((e) => { if (e.code !== 'ENOENT') throw e; return ''; })).trim();
+  if (/^[0-9a-f]{64}$/.test(actual)) return actual;
+  // No existe o quedó a medias: se escribe aparte y se pone de una vez.
+  const nueva = randomBytes(32).toString('hex');
+  await writeFile(`${archivo}.tmp`, nueva, { mode: 0o600 });
+  await rename(`${archivo}.tmp`, archivo);
+  return nueva;
 }
 
 function igual(a, b) {
@@ -28,7 +33,7 @@ export function crearApiAgente({ almacen, marcas, borradores, nombreDe, clave })
     const marcados = await marcas.leer();
     const salida = [];
     for (const c of await almacen.resumenChats()) {
-      if ((await almacen.formas(c.chat)).some((f) => marcados.has(f))) salida.push(c);
+      if ((await almacen.formas(c.chat)).some((f) => marcados.has(f)) && await almacen.confirmado(c.chat)) salida.push(c);
     }
     return salida;
   }
@@ -56,7 +61,7 @@ export function crearApiAgente({ almacen, marcas, borradores, nombreDe, clave })
     const salida = [];
     for (const c of await visibles()) {
       const ultimo = (await almacen.leer({ chat: c.chat })).at(-1);
-      salida.push({ chat: c.chat, nombre: await nombreDe(c), grupo: c.esGrupo, total: c.total, ultimo: formatoLocal(c.ultimo), pendiente: ultimo?.propio !== true, borrador: Boolean(await borradores.porChat(c.chat)) });
+      salida.push({ chat: c.chat, nombre: await nombreDe(c), grupo: c.esGrupo, total: c.total, ultimo: formatoLocal(c.ultimo), pendiente: ultimo?.propio !== true, borrador: Boolean(await borradores.porChat(await almacen.formas(c.chat))) });
     }
     return { estado: 200, cuerpo: { chats: salida } };
   }
@@ -94,14 +99,14 @@ export function crearApiAgente({ almacen, marcas, borradores, nombreDe, clave })
       const antes = mensajes.slice(0, i).findLast((m) => !m.propio);
       ejemplos.unshift({ antes: antes ? (await compacto(antes)).texto : '', respuesta: mensajes[i].texto });
     }
-    return { estado: 200, cuerpo: { ejemplos, correcciones: await borradores.correcciones(c.chat) } };
+    return { estado: 200, cuerpo: { ejemplos, correcciones: await borradores.correcciones(await almacen.formas(c.chat)) } };
   }
 
   async function borrador({ cuerpo }) {
     const c = await visible(typeof cuerpo?.chat === 'string' ? cuerpo.chat : '');
     if (!c) return noVisible;
     try {
-      const b = await borradores.proponer({ chat: c.chat, texto: cuerpo.texto, motivo: cuerpo.motivo });
+      const b = await borradores.proponer({ chat: c.chat, formas: await almacen.formas(c.chat), texto: cuerpo.texto, motivo: cuerpo.motivo });
       return { estado: 200, cuerpo: { id: b.id, nota: 'Queda en el panel, en «Borradores», hasta que el dueño lo apruebe.' } };
     } catch (e) {
       if (e.entrada) return { estado: 400, cuerpo: { error: e.message } };
@@ -112,7 +117,8 @@ export function crearApiAgente({ almacen, marcas, borradores, nombreDe, clave })
   const rutas = { 'GET /agente/chats': chats, 'GET /agente/chat': chat, 'GET /agente/buscar': buscar, 'GET /agente/estilo': estilo, 'POST /agente/borrador': borrador };
 
   return async function manejar({ metodo, ruta, consulta = '', cuerpo, cabeceras = {} }) {
-    if (!igual(cabeceras['x-clave-agente'], await clave())) return { estado: 401, cuerpo: { error: 'no autorizado' } };
+    const esperada = await clave();
+    if (!esperada || !igual(cabeceras['x-clave-agente'], esperada)) return { estado: 401, cuerpo: { error: 'no autorizado' } };
     const atender = rutas[`${metodo} ${ruta.split('?')[0]}`];
     return atender ? atender({ q: new URLSearchParams(consulta || ruta.split('?')[1] || ''), cuerpo }) : { estado: 404, cuerpo: { error: 'no encontrado' } };
   };

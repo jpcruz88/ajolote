@@ -213,6 +213,8 @@ window.iniciarChat = () => {
     }
   }
   form.addEventListener('submit', (e) => { e.preventDefault(); generar(false); });
+  // Recupera lo que se estaba escribiendo en este chat.
+  if (window.restaurarRespuesta) window.restaurarRespuesta();
 };
 if (document.getElementById('form-resumen')) window.iniciarChat();
 // Marcar o desmarcar el chat abierto para «Preguntar». Delegado: sigue valiendo al cambiar de chat sin recargar.
