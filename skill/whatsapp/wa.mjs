@@ -12,7 +12,8 @@ const USO = `Uso: node wa.mjs <orden>
   buscar <texto>        buscar en los chats visibles
   estilo <id>           cómo contesta el dueño en ese chat
   borrador <id>         deja un borrador; lee {"texto":"…","motivo":"…","responde":"…"} por la entrada
-  enviar <id>           envía ya; lee {"texto":"…","responde":"…"} por la entrada`;
+  enviar <id>           envía ya; lee {"texto":"…","responde":"…"} por la entrada
+  borrar <id> <mensaje> borra para todos un mensaje tuyo (id de mensaje de «chat»)`;
 
 const aqui = dirname(fileURLToPath(import.meta.url));
 const raiz = join(aqui, '..', '..');
@@ -23,6 +24,7 @@ function pedido([orden, ...resto], entrada) {
   if (orden === 'chat' && resto[0]) return ['GET', `/agente/chat${q({ chat: resto[0], n: resto[1] ?? 50 })}`];
   if (orden === 'buscar' && resto[0]) return ['GET', `/agente/buscar${q({ q: resto.join(' ') })}`];
   if (orden === 'estilo' && resto[0]) return ['GET', `/agente/estilo${q({ chat: resto[0] })}`];
+  if (orden === 'borrar' && resto[1]) return ['POST', '/agente/borrar', { chat: resto[0], mensaje: resto[1] }];
   if ((orden === 'borrador' || orden === 'enviar') && resto[0]) {
     const { texto, motivo, responde } = JSON.parse(entrada);
     return ['POST', `/agente/${orden}`, { chat: resto[0], texto, motivo, responde }];

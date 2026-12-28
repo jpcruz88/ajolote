@@ -65,6 +65,18 @@ export function crearEnvio({ almacen, evolution, borradores, nombres = async () 
   const intentos = new Set();
 
   return {
+    // Borra para todos un mensaje propio. Si WhatsApp no lo acepta, se conserva.
+    async borrar({ chat, id }) {
+      const destino = await chatExistente(chat);
+      const m = (await almacen.leer({ chat: destino })).find((x) => x.id === id);
+      if (!m?.propio) throw errorDeEntrada('Solo se puede borrar un mensaje tuyo de este chat');
+      try {
+        await evolution.borrarMensaje({ id: m.id, remoteJid: destino, fromMe: true });
+      } catch (e) {
+        throw Object.assign(new Error(`No se pudo borrar: ${e.message}`), { envio: true });
+      }
+      await almacen.quitarMensaje({ chat: destino, id: m.id });
+    },
     async enviar({ id, chat, texto, intento, responde, estricto = false }) {
       const limpio = textoValido(texto);
       if (!id) {

@@ -263,6 +263,19 @@ export class Almacen {
     return (await this.#registrosDe(chat)).find((r) => r.id === id) ?? null;
   }
 
+  // Quita un mensaje que el dueño borró para todos.
+  async quitarMensaje({ chat, id }) {
+    for (const clave of await this.#claves(chat)) {
+      const ruta = this.archivo(clave);
+      const registros = await this.#registros(ruta);
+      const quedan = registros.filter((r) => r.id !== id);
+      if (quedan.length === registros.length) continue;
+      const temporal = `${ruta}.tmp`;
+      await writeFile(temporal, quedan.map((r) => `${JSON.stringify(r)}\n`).join(''));
+      await rename(temporal, ruta);
+    }
+  }
+
   async guardar(m) {
     if (!m || !(await this.vigilados.esVigilado(m.chat)) || await this.#eliminado(m.chat)) return false;
     await mkdir(this.dir, { recursive: true });

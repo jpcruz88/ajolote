@@ -57,6 +57,15 @@ export function crearClienteEvolution({ url, apiKey, instancia, fetchFn = fetch,
     async enviarTexto(chat, texto, { menciones = [], cita } = {}) {
       return post('/message/sendText', { number: chat, text: texto, ...(menciones.length ? { mentioned: menciones } : {}), ...(cita ? { quoted: cita } : {}) });
     },
+    async borrarMensaje(clave) {
+      const r = await fetchFn(`${url}/chat/deleteMessageForEveryone/${instancia}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json', apikey: apiKey },
+        body: JSON.stringify(clave),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      if (!r.ok) throw new Error(`Evolution respondió ${r.status} en deleteMessageForEveryone`);
+    },
     // Una sesión conectada se anuncia como activa y WhatsApp deja de mandar notificaciones al celular
     // y a la Mac. Marcarla "no disponible" las devuelve. Se pierde en cada reconexión: hay que repetirlo.
     async marcarNoDisponible() {

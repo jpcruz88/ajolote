@@ -122,20 +122,23 @@ export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = a
     }
   }
 
-  async function enviar({ cuerpo }) {
+  // Enviar y borrar: solo en chats visibles, con los errores de envio.js como respuesta.
+  const enWhatsapp = (hacer, hecho) => async ({ cuerpo }) => {
     const c = await visible(typeof cuerpo?.chat === 'string' ? cuerpo.chat : '');
     if (!c) return noVisible;
     try {
-      await envio.enviar({ chat: c.chat, texto: cuerpo.texto, responde: cuerpo.responde, estricto: true });
-      return { estado: 200, cuerpo: { enviado: true } };
+      await hacer(c.chat, cuerpo);
+      return { estado: 200, cuerpo: hecho };
     } catch (e) {
       const estado = e.entrada ? 400 : e.conflicto ? 409 : e.envio ? 502 : null;
       if (!estado) throw e;
       return { estado, cuerpo: { error: e.message } };
     }
-  }
+  };
+  const enviar = enWhatsapp((chat, { texto, responde }) => envio.enviar({ chat, texto, responde, estricto: true }), { enviado: true });
+  const borrar = enWhatsapp((chat, { mensaje }) => envio.borrar({ chat, id: mensaje }), { borrado: true });
 
-  const rutas = { 'POST /agente/enviar': enviar, 'GET /agente/chats': chats, 'GET /agente/chat': chat, 'GET /agente/buscar': buscar, 'GET /agente/estilo': estilo, 'POST /agente/borrador': borrador };
+  const rutas = { 'POST /agente/enviar': enviar, 'POST /agente/borrar': borrar, 'GET /agente/chats': chats, 'GET /agente/chat': chat, 'GET /agente/buscar': buscar, 'GET /agente/estilo': estilo, 'POST /agente/borrador': borrador };
 
   return async function manejar({ metodo, ruta, consulta = '', cuerpo, cabeceras = {} }) {
     const esperada = await clave();

@@ -32,11 +32,13 @@ async function con(fn) {
   const borradores = crearBorradores({ archivo: join(dir, 'borradores.json') });
   const enviados = [];
   const evolution = { enviarTexto: async (chat, texto, extra) => { enviados.push({ chat, texto, ...extra }); return { key: { id: `E${enviados.length}` }, messageTimestamp: 1796000000 }; } };
+  const borrados = [];
+  evolution.borrarMensaje = async (clave) => { if (clave.id === 'falla') throw new Error('Evolution respondió 400'); borrados.push(clave); };
   const nombres = async () => NOMBRES;
   const envio = crearEnvio({ almacen, evolution, borradores, nombres });
   const api = crearApiAgente({ almacen, marcas, borradores, envio, nombres, nombreDe: async () => 'Equipo', clave: async () => 'k' });
   const pedir = (metodo, ruta, { consulta = '', cuerpo } = {}) => api({ metodo, ruta, consulta, cuerpo, cabeceras: { 'x-clave-agente': 'k' } });
-  try { await fn({ almacen, borradores, envio, enviados, pedir }); } finally { await rm(dir, { recursive: true, force: true }); }
+  try { await fn({ almacen, borradores, envio, enviados, borrados, pedir }); } finally { await rm(dir, { recursive: true, force: true }); }
 }
 
 test('la conversación trae el id de cada mensaje, los nombres de la agenda y los participantes', () => con(async ({ pedir }) => {
@@ -81,6 +83,29 @@ test('el agente solo envía a chats visibles', () => con(async ({ pedir, enviado
   assert.equal((await pedir('POST', '/agente/enviar', { cuerpo: { chat: OTRO, texto: 'x' } })).estado, 404);
   assert.equal(enviados.length, 0);
 }));
+
+test('borra para todos un mensaje propio y deja de guardarlo', () => con(async ({ almacen, pedir, borrados }) => {
+  const r = await pedir('POST', '/agente/borrar', { cuerpo: { chat: G, mensaje: 'm3' } });
+  assert.equal(r.estado, 200);
+  assert.deepEqual(borrados, [{ id: 'm3', remoteJid: G, fromMe: true }]);
+  assert.deepEqual((await almacen.leer({ chat: G })).map((m) => m.id), ['m1', 'm2']);
+}));
+
+test('no borra lo ajeno ni de un chat no visible; si WhatsApp falla, el mensaje se queda', () => con(async ({ almacen, pedir, borrados }) => {
+  assert.equal((await pedir('POST', '/agente/borrar', { cuerpo: { chat: G, mensaje: 'm1' } })).estado, 400);
+  assert.equal((await pedir('POST', '/agente/borrar', { cuerpo: { chat: OTRO, mensaje: 'm4' } })).estado, 404);
+  await almacen.guardar(msg(G, 'falla', { propio: true, fecha: '2026-11-10T12:00:09.000Z' }));
+  assert.equal((await pedir('POST', '/agente/borrar', { cuerpo: { chat: G, mensaje: 'falla' } })).estado, 502);
+  assert.equal(borrados.length, 0);
+  assert.equal((await almacen.leer({ chat: G })).length, 4);
+}));
+
+test('Evolution borra para todos con DELETE', async () => {
+  const llamadas = [];
+  const c = crearClienteEvolution({ url: 'http://e', apiKey: 'k', instancia: 'i', fetchFn: async (url, o) => { llamadas.push([url, o.method, JSON.parse(o.body)]); return { ok: true, json: async () => ({}) }; } });
+  await c.borrarMensaje({ id: 'm3', remoteJid: G, fromMe: true });
+  assert.deepEqual(llamadas, [['http://e/chat/deleteMessageForEveryone/i', 'DELETE', { id: 'm3', remoteJid: G, fromMe: true }]]);
+});
 
 test('Evolution recibe mentioned y quoted', async () => {
   const cuerpos = [];
