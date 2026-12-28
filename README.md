@@ -28,6 +28,7 @@ Corre en tu propio equipo. **Solo lee: nunca responde ni envía nada.**
 - **Listo para tu asistente de IA:** copia el contexto de un resumen o de una sola tarea, o descárgalo en `.zip` con sus imágenes.
 - **Conversación completa** como en el teléfono, con buscador, filtros de imágenes y audios.
 - **Pregúntale a tus chats:** marca los que quieras y pregunta; busca en sus resúmenes y mensajes, y cita de dónde sacó la respuesta.
+- **Responde desde el panel** y deja que tu agente de IA redacte: con la skill de `skill/whatsapp/`, un agente como Claude Code lee solo los chats que marques como «Visible para el agente» y deja borradores; tú los editas y los envías. Nada sale sin tu toque.
 - **Guardados:** cada enlace que te mandas a tu propio chat (repositorio, noticia o video) se abre una vez y queda como ficha: qué es, para qué sirve y cómo clonarlo o instalarlo. Procesa hasta 40 al día. El resumen de tu chat propio incluye lo que había en cada enlace. Cada chat lista sus resúmenes ya generados (abrirlos no gasta) y recuerda el último periodo. Cada chat se puede ocultar (se sigue guardando) o eliminar (se borra de Ajolote y no vuelve a entrar).
 - **No gasta dos veces:** un resumen ya hecho se reutiliza, y el panel muestra cuánto llevas gastado en Gemini.
 
@@ -76,10 +77,21 @@ Antes de usarlo hay que crear la instancia, escanear el código QR y configurar 
 | `PANEL_HOSTS` | Dominios permitidos si publicas el panel con un túnel |
 | `WHISPER_MODEL` | Modelo local para los audios (opcional) |
 
+## Tu agente de IA
+
+```bash
+ln -s "$PWD/skill/whatsapp" ~/.claude/skills/whatsapp   # la skill se actualiza con git pull
+```
+
+En el panel, enciende «Visible para el agente» en los chats de trabajo y pídele al agente que revise tus pendientes. Si el servicio corre en otra máquina, `git config ajolote.servidor usuario@equipo` y el comando va por ssh (la carpeta allí debe ser `~/resumen-whatsapp`).
+
+La API del agente (`/agente/…`) pide la clave de `datos/clave-agente` y no tiene envío. No es un candado contra un agente que ya puede entrar a la máquina del servicio: esos permisos se limitan en el propio agente.
+
 ## Privacidad
 
 Ajolote guarda **todos** tus chats en tu disco, así que trátalo como tratarías tu teléfono.
 
+- Tu agente de IA recibe los mensajes de los chats que marcaste como visibles y los manda a su propio proveedor.
 - A la IA solo llega el chat y el periodo cuyo resumen pides. Si configuras DeepSeek u OpenRouter, ese texto puede ir a ellos.
 - Al usar «Preguntar» también le llegan resúmenes y fragmentos de los chats que marcaste, y solo de esos.
 - «Guardados» abre desde tu equipo los enlaces de tu chat propio y manda su contenido al proveedor de IA (los videos de Instagram y YouTube, a Gemini). No abre direcciones de tu red local ni, sin que lo pidas, documentos compartidos o enlaces con token o de inicio de sesión. Las fichas quedan en `datos/guardados.json`. Los comandos se copian de la fuente: revísalos antes de ejecutarlos.
@@ -110,6 +122,7 @@ Los `.plist` de `scripts/` son para macOS (launchd) y usan `/Users/TU-USUARIO`; 
 | `src/reportar.js`, `src/resumen.js`, `src/reporte.js` | Generar un resumen, pedirlo a Gemini y pintarlo |
 | `src/panel*.js`, `src/conversacion.js` | Panel web y vista de conversación |
 | `src/enlaces.js`, `src/descarga-segura.js`, `src/fuentes-enlace.js`, `src/fichas.js`, `src/guardados.js` | «Guardados»: enlaces del chat propio convertidos en fichas |
+| `src/borradores.js`, `src/envio.js`, `src/api-agente.js`, `skill/whatsapp/` | Borradores, el único envío y la puerta del agente |
 | `src/web/` | CSS y JavaScript que van al navegador |
 | `tests/`, `e2e/` | Pruebas unitarias y de navegador |
 
