@@ -76,6 +76,6 @@ test('con el servicio en otro equipo el texto viaja por la entrada, nunca en la 
   await chmod(ssh, 0o755);
   const r = await correr(['borrador', CHAT], { env: { ...env, AJOLOTE_SERVIDOR: 'yo@equipo', PATH: `${dir}:${process.env.PATH}` }, entrada: JSON.stringify({ texto: PELIGROSO }) });
   assert.equal(r.codigo, 0);
-  assert.deepEqual((await readFile(join(dir, 'args'), 'utf8')).trim().split('\n'), ['-o', 'ConnectTimeout=10', 'yo@equipo', 'node resumen-whatsapp/skill/whatsapp/wa.mjs --entrada']);
+  assert.deepEqual((await readFile(join(dir, 'args'), 'utf8')).trim().split('\n'), ['-o', 'ConnectTimeout=10', '-o', 'ServerAliveInterval=60', 'yo@equipo', 'node resumen-whatsapp/skill/whatsapp/wa.mjs --entrada']);
   assert.deepEqual(JSON.parse(await readFile(join(dir, 'stdin'), 'utf8')), { args: ['borrador', CHAT], entrada: JSON.stringify({ texto: PELIGROSO }) });
 }));
