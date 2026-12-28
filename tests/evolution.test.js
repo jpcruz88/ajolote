@@ -276,3 +276,34 @@ test('estadoConexion falla si Evolution responde con error', async () => {
   const c = crearClienteEvolution({ url: 'http://evo', apiKey: 'K', instancia: 'i', fetchFn: async () => respuesta(500, {}) });
   await assert.rejects(() => c.estadoConexion(), /500/);
 });
+
+// WhatsApp frena la lista oficial de grupos si se pide seguido: Evolution consulta grupo por grupo.
+test('listarChats pide los grupos como mucho cada 6 h, o cada hora si fallan', async () => {
+  const HORA = 60 * 60 * 1000;
+  let hora = 0;
+  let falla = true;
+  let pedidos = 0;
+  const cliente = crearClienteEvolution({
+    url: 'http://evo', apiKey: 'k', instancia: 'i', ahora: () => hora,
+    fetchFn: async (url) => {
+      if (!url.includes('/group/fetchAllGroups/')) return respuesta(200, []);
+      pedidos += 1;
+      return falla ? respuesta(500, {}) : respuesta(200, [{ id: '120363000000000001@g.us', subject: 'Obra' }]);
+    },
+  });
+  await cliente.listarChats();
+  hora = HORA - 1;
+  await cliente.listarChats();
+  assert.equal(pedidos, 1);
+  falla = false;
+  hora = HORA;
+  await cliente.listarChats();
+  assert.equal(pedidos, 2);
+  hora = 7 * HORA - 1;
+  assert.deepEqual((await cliente.listarChats()).map((c) => c.nombre), ['Obra']);
+  assert.equal(pedidos, 2);
+  falla = true;
+  hora = 7 * HORA;
+  assert.deepEqual((await cliente.listarChats()).map((c) => c.nombre), ['Obra']);
+  assert.equal(pedidos, 3);
+});

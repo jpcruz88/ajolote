@@ -23,7 +23,7 @@ function cliente(archivo, estado) {
     const cuerpo = url.includes('/group/fetchAllGroups/') ? estado.grupos : url.includes('/chat/findContacts/') ? (estado.contactos ?? []) : [];
     return { ok: cuerpo !== undefined, status: cuerpo === undefined ? 500 : 200, json: async () => cuerpo };
   };
-  return crearClienteEvolution({ url: 'http://evo', apiKey: 'K', instancia: 'i', fetchFn, memoriaGrupos: crearMemoriaGrupos({ archivo }) });
+  return crearClienteEvolution({ url: 'http://evo', apiKey: 'K', instancia: 'i', fetchFn, memoriaGrupos: crearMemoriaGrupos({ archivo }), ahora: () => estado.hora ?? 0 });
 }
 const nombres = async (c) => Object.fromEntries((await c.listarChats()).map((x) => [x.jid, x.nombre]));
 
@@ -41,6 +41,7 @@ test('un grupo que ya no está en la lista oficial conserva su nombre y un cambi
   const c = cliente(archivo, estado);
   await c.listarChats();
   estado.grupos = [{ id: G1, subject: 'Equipo nuevo' }];
+  estado.hora = 6 * 60 * 60 * 1000;
   assert.deepEqual(await nombres(c), { [G1]: 'Equipo nuevo', [G2]: 'Familia' });
 }));
 

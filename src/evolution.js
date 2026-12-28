@@ -2,7 +2,7 @@
 // enviarTexto solo se usa desde envio.js, cuando el dueño toca «Enviar» en el panel.
 import { unirChats } from './chats.js';
 
-export function crearClienteEvolution({ url, apiKey, instancia, fetchFn = fetch, timeoutMs = 30000, timeoutRecuperarMs = 90000, memoriaGrupos }) {
+export function crearClienteEvolution({ url, apiKey, instancia, fetchFn = fetch, timeoutMs = 30000, timeoutRecuperarMs = 90000, memoriaGrupos, ahora = Date.now }) {
   async function post(ruta, cuerpo) {
     const r = await fetchFn(`${url}${ruta}/${instancia}`, {
       method: 'POST',
@@ -12,6 +12,23 @@ export function crearClienteEvolution({ url, apiKey, instancia, fetchFn = fetch,
     });
     if (!r.ok) throw new Error(`Evolution respondió ${r.status} en ${ruta}`);
     return r.json();
+  }
+
+  // Pedir la lista oficial de grupos sale caro: Evolution consulta a WhatsApp grupo por grupo y, si se repite
+  // seguido, WhatsApp la frena (rate-overlimit). Se pide cada 6 h, o cada hora mientras falle.
+  let grupos = null;
+  let siguientePedido = 0;
+  async function gruposOficiales() {
+    if (ahora() < siguientePedido) return grupos;
+    const HORA = 60 * 60 * 1000;
+    try {
+      grupos = await obtenerGrupos();
+      siguientePedido = ahora() + 6 * HORA;
+    } catch (e) {
+      siguientePedido = ahora() + HORA;
+      if (memoriaGrupos) console.error('lista de grupos no disponible:', e.message);
+    }
+    return grupos;
   }
 
   // Lista oficial de grupos vigentes y con su nombre real (subject). La lista de contactos puede traer
@@ -97,16 +114,13 @@ export function crearClienteEvolution({ url, apiKey, instancia, fetchFn = fetch,
     // Con el historial apagado Evolution no guarda chats (findChats viene vacío): los contactos
     // son la fuente real. Se unen ambas listas; se quitan bots y difusiones y se marcan los grupos.
     async listarChats() {
-      const [chats, contactos, grupos] = await Promise.all([
+      const [chats, contactos, oficiales] = await Promise.all([
         post('/chat/findChats', {}),
         post('/chat/findContacts', { where: {} }),
-        // si falla, se usan los grupos de la lista de contactos y los nombres recordados
-        obtenerGrupos().catch((e) => {
-          if (memoriaGrupos) console.error('lista de grupos no disponible:', e.message);
-          return null;
-        }),
+        // si nunca ha llegado, se usan los grupos de la lista de contactos y los nombres recordados
+        gruposOficiales(),
       ]);
-      const gruposVigentes = Array.isArray(grupos) ? grupos : null;
+      const gruposVigentes = Array.isArray(oficiales) ? oficiales : null;
       const recordados = (await memoriaGrupos?.(gruposVigentes ?? [])) ?? [];
       return unirChats({ chats, contactos, gruposVigentes, recordados });
     },
