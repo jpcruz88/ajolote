@@ -50,6 +50,8 @@ flowchart LR
   A --> P[Panel web<br>127.0.0.1:3100]
 ```
 
+Si Evolution dice estar conectada pero perdió la conexión con WhatsApp (por ejemplo, tras quedarse sin su base de datos), Ajolote lo nota en unos 10 minutos, reinicia el contenedor y te avisa.
+
 ## Empezar
 
 Necesitas Node 26 o posterior, Docker y una clave de la API de Gemini. No hay dependencias de npm.

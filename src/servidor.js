@@ -47,6 +47,7 @@ import { crearEnvio } from './envio.js';
 import { crearApiAgente, leerClaveAgente } from './api-agente.js';
 import { execFile } from 'node:child_process';
 import { crearSincronizacion } from './sincronizacion.js';
+import { crearVigilante } from './vigilante.js';
 import { tmpdir } from 'node:os';
 
 function igual(a, b) {
@@ -469,6 +470,14 @@ export async function arrancar(env = process.env) {
 
   const servidor = crearServidorHttp({ manejar });
 
+  // launchd no trae /usr/local/bin en el PATH: se usa la ruta completa de docker si está ahí.
+  const docker = existsSync('/usr/local/bin/docker') ? '/usr/local/bin/docker' : 'docker';
+  const vigilar = crearVigilante({
+    evolution,
+    reiniciar: () => new Promise((listo, fallo) => execFile(docker, ['restart', 'resumen-whatsapp-evolution'], { timeout: 120000 }, (e) => (e ? fallo(e) : listo()))),
+    avisar: avisarEnMac,
+  });
+
   // Lo que se guardó aparte cuando se elegían chats a vigilar pasa al almacén de todos los chats.
   almacen.migrarBuzon().then((n) => n > 0 && console.log('buzón migrado:', n, 'mensajes'), () => console.error('no se pudo migrar el buzón'));
 
@@ -494,6 +503,7 @@ export async function arrancar(env = process.env) {
     setInterval(transcribirMarcados, 10 * 60 * 1000).unref();
     revisarGuardados();
     setInterval(revisarGuardados, 10 * 60 * 1000).unref();
+    setInterval(() => vigilar().catch((e) => console.error('vigilante:', e.message)), 5 * 60 * 1000).unref();
   });
   return servidor;
 }
