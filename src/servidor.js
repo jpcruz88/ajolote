@@ -1,6 +1,6 @@
 import { pathToFileURL } from 'node:url';
 // Servidor HTTP: recibe webhooks de Evolution y sirve resúmenes.
-// Solo lectura del chat: nunca envía mensajes a WhatsApp.
+// Solo envía a WhatsApp cuando el dueño toca «Enviar» en el panel (ver envio.js).
 import { createServer } from 'node:http';
 import { createReadStream, existsSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
@@ -42,6 +42,9 @@ import { crearProcesador } from './procesar-enlace.js';
 import { crearGuardados } from './guardados.js';
 import { fichasDeReporte, seccionEnlaces } from './enlaces-reporte.js';
 import { mkdtemp, rm } from 'node:fs/promises';
+import { crearBorradores } from './borradores.js';
+import { crearEnvio } from './envio.js';
+import { crearApiAgente, leerClaveAgente } from './api-agente.js';
 import { execFile } from 'node:child_process';
 import { crearSincronizacion } from './sincronizacion.js';
 import { tmpdir } from 'node:os';
@@ -314,7 +317,7 @@ export function crearServidorHttp({ manejar, maxCuerpo = MAX_CUERPO }) {
       } else if (r.archivo) {
         await servirArchivo(req, res, r);
       } else if (r.html !== undefined) {
-        res.writeHead(r.estado, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+        res.writeHead(r.estado, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "frame-ancestors 'self'" });
         res.end(r.html);
       } else {
         responderJson(res, r.estado, r.cuerpo);
@@ -363,7 +366,12 @@ export async function arrancar(env = process.env) {
   const ia = crearIA({ proveedores, orden: ordenIA.leer, fetchFn: medios.fetchFn });
   medios.ia = ia;
   const marcas = crearMarcas({ archivo: join(dir, 'preguntar.json') });
-  const ponerAlDia = crearTranscriptorDeMarcados({ almacen, marcas, transcribirLocal });
+  // Lo que el agente puede ver. Sus audios también se transcriben, igual que los de «Preguntar».
+  const marcasAgente = crearMarcas({ archivo: join(dir, 'agente-chats.json') });
+  const borradores = crearBorradores({ archivo: join(dir, 'borradores.json') });
+  const envio = crearEnvio({ almacen, evolution, borradores });
+  const paraTranscribir = { leer: async () => new Set([...await marcas.leer(), ...await marcasAgente.leer()]) };
+  const ponerAlDia = crearTranscriptorDeMarcados({ almacen, marcas: paraTranscribir, transcribirLocal });
   const transcribirMarcados = () => ponerAlDia().catch((e) => console.error('transcripción de chats marcados:', e.message));
   const convertir = ffmpeg ? (origen, destino) => convertirAM4a({ origen, destino, ffmpeg }) : null;
   const nombresWhatsapp = conCache(() => evolution.mapaNombres(), { ttlMs: 5 * 60 * 1000 });
@@ -402,8 +410,15 @@ export async function arrancar(env = process.env) {
   const recuperar = crearRecuperacion({ almacen, vigilados, evolution });
   const avatares = crearAvatares({ dir, evolution });
   const enlacesDe = async (datos) => { const n = await propio(); return n ? fichasDeReporte(datos, await guardados.listar(), await almacen.formas(n)) : []; };
+  const nombreDeChat = async (c) => {
+    const mapa = new Map([...(await listarChats().catch(() => [])).filter((x) => x.nombre).map((x) => [x.jid, x.nombre]), ...(await nombres().catch(() => new Map()))]);
+    for (const [jid, n] of apodos.mapa()) mapa.set(jid, n);
+    return (await almacen.formas(c.chat)).map((f) => mapa.get(f)).find(Boolean) ?? c.nombreEnMensajes ?? 'Sin nombre';
+  };
+  const claveAgente = join(dir, 'clave-agente');
   const manejar = crearRouter({
     enlaces: enlacesDe,
+    agente: crearApiAgente({ almacen, marcas: marcasAgente, borradores, nombreDe: nombreDeChat, clave: () => leerClaveAgente(claveAgente) }),
     webhook: crearManejador({ almacen, secreto: cfg.secreto, evolution, avisar: avisarEnMac, sincronizacion, alGuardarPropio: async (chat) => { if (chat === await propio()) revisarGuardados(); } }),
     conversacion: crearConversacion({ almacen, vigilados, nombrePara, nombres, version: pkg.version, dirReportes }),
     medios: crearMedios({ almacen, convertir }),
@@ -422,6 +437,9 @@ export async function arrancar(env = process.env) {
       ordenIA,
       claves,
       marcas,
+      borradores,
+      envio,
+      marcasAgente,
       apodos,
       guardados,
       propio,
@@ -462,6 +480,9 @@ export async function arrancar(env = process.env) {
       console.error('instagram: desactivado,', e.message);
     }
   }
+
+  // La clave del agente queda creada desde el arranque para que su comando la encuentre.
+  leerClaveAgente(claveAgente).catch((e) => console.error('clave del agente:', e.message));
 
   servidor.listen(puerto, '127.0.0.1', () => {
     console.log(`escuchando en 127.0.0.1:${puerto}`);

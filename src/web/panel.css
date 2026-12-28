@@ -364,3 +364,16 @@ input:focus { border-color: var(--acento); }
 .resumenes a { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 44px; border-bottom: 1px solid var(--borde); color: var(--texto); text-decoration: none; }
 .resumenes a:hover { background: var(--hover); }
 .resumenes .suave { font-size: .85rem; }
+
+.incluir.agente { margin-left: 0; }
+.responder { padding: 8px 16px; background: var(--lateral); border-bottom: 1px solid var(--borde); }
+.responder summary { min-height: 32px; cursor: pointer; font-weight: 600; }
+.form-responder textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; font: inherit; color: var(--texto); background: var(--sup); border: 1px solid var(--borde); border-radius: var(--radio); resize: vertical; }
+.responder-botones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.borradores { display: grid; gap: 16px; padding: 0; list-style: none; }
+.borrador { padding: 14px 16px; background: var(--sup); border: 1px solid var(--borde); border-radius: var(--radio); }
+.borrador h2 { margin: 0 0 6px; font-size: 1rem; }
+.borrador-contexto { margin: 0 0 8px; padding: 0; list-style: none; font-size: .9rem; overflow-wrap: anywhere; }
+.lat-borradores { margin: 0; padding: 0 12px 8px; }
+.lat-borradores a { display: flex; justify-content: center; align-items: center; min-height: 40px; border-radius: var(--radio); background: var(--acento); color: #fff; font-weight: 600; text-decoration: none; }
+.borrador h2 a { color: var(--acento); text-decoration: none; }

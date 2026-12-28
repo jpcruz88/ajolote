@@ -251,3 +251,11 @@ document.addEventListener('click', (e) => {
     } catch (err) { aviso.textContent = err.message; guardar.disabled = false; }
   });
 });
+
+// «Visible para el agente»: delegado, como el de «Preguntar».
+document.addEventListener('change', async (e) => {
+  const caja = e.target.closest && e.target.closest('[data-agente]');
+  if (!caja) return;
+  const r = await fetch('/agente/marca', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat: caja.dataset.agente, visible: caja.checked }) }).catch(() => null);
+  if (!r || !r.ok) caja.checked = !caja.checked;
+});
