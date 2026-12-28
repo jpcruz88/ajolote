@@ -14,6 +14,9 @@ const JS_LISTA = recurso('panel-lista.js');
 
 // Se puede iniciar más de una vez: al cambiar de chat en escritorio solo se reemplaza el detalle y se vuelve a llamar.
 const JS_CHAT = recurso('panel-chat.js');
+const JS_RESPONDER = recurso('panel-responder.js');
+// En cada pantalla que cambia de chat sin recargar van juntos: el detalle nuevo puede traer la caja de respuesta.
+const JS_PANTALLA_CHAT = `${JS_CHAT}</script>\n<script>${JS_RESPONDER}`;
 
 const GLOBO = '<path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4.5 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="M8 9h8M8 12h5"/>';
 const svg = (interior) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${interior}</svg>`;
@@ -64,7 +67,7 @@ function fila(c, ahora, activo) {
   const buscar = escaparHtml(`${c.nombre} ${c.numero ?? ''}`);
   return `<li data-buscar="${buscar}" data-tipo="${c.esGrupo ? 'grupo' : 'persona'}"><a class="fila" href="${href}"${activo ? ' aria-current="page"' : ''}>
 ${avatar(c)}
-<span class="datos"><span class="fila-alta"><span class="nombre">${nombre}</span><span class="hora">${escaparHtml(etiquetaReciente(c.ultimo, ahora))}</span></span><span class="detalle-fila">${escaparHtml(plural(c.total))}</span></span>
+<span class="datos"><span class="fila-alta"><span class="nombre">${nombre}</span><span class="hora">${escaparHtml(etiquetaReciente(c.ultimo, ahora))}</span></span><span class="detalle-fila">${escaparHtml(plural(c.total))}${c.borrador ? ' · <strong>Borrador</strong>' : ''}</span></span>
 ${ICONO_FLECHA}</a></li>`;
 }
 
@@ -97,7 +100,7 @@ ${chats.map((c) => fila(c, ahora, c.jid === activo)).join('\n')}
 <button type="button" class="boton secundario" id="mas" hidden>Mostrar más</button></div>`;
   return `<aside class="lateral" aria-label="Chats">
 <div class="lat-cab"><span class="logo">${svg(GLOBO)}</span><p class="marca"><a href="/">Ajolote</a></p><a class="icono-lat" href="/ajustes" aria-label="Ajustes"${activo === 'ajustes' ? ' aria-current="page"' : ''}>${ICONO_AJUSTES}</a></div>
-<p class="lat-preguntar"><a class="boton secundario" href="/preguntar"${activo === 'preguntar' ? ' aria-current="page"' : ''}>Preguntar</a><a class="boton secundario" href="/guardados"${activo === 'guardados' ? ' aria-current="page"' : ''}>Guardados</a></p>
+<p class="lat-preguntar"><a class="boton secundario" href="/preguntar"${activo === 'preguntar' ? ' aria-current="page"' : ''}>Preguntar</a><a class="boton secundario" href="/guardados"${activo === 'guardados' ? ' aria-current="page"' : ''}>Guardados</a></p>${chats.some((c) => c.borrador) ? `\n<p class="lat-borradores"><a href="/borradores"${activo === 'borradores' ? ' aria-current="page"' : ''}>Borradores (${chats.filter((c) => c.borrador).length})</a></p>` : ''}
 <div class="aviso-global"><p id="aviso" class="msg error" role="alert"${aviso ? '' : ' hidden'}>${escaparHtml(aviso)}</p></div>
 ${conSync ? bloqueSync() : ''}
 ${cuerpo}
@@ -271,7 +274,32 @@ export function pagina(chats, version, aviso = '', ahora = new Date()) {
 ${lateral(chats, version, aviso, ahora, null)}
 <main class="detalle detalle-vacio solo-escritorio"><div><span class="vacio-logo">${svg(GLOBO)}</span><h2>Elige un chat</h2><p>Su resumen o su conversación aparecen aquí.</p></div></main>
 </div>`;
-  return documento('Ajolote', cuerpo, `<script>${JS_LISTA}</script>\n<script>${JS_CHAT}</script>`);
+  return documento('Ajolote', cuerpo, `<script>${JS_LISTA}</script>\n<script>${JS_PANTALLA_CHAT}</script>`);
+}
+
+// La caja para contestar; con borrador del agente se abre ya llena.
+const formResponder = (jid, b) => `<form class="form-responder" method="post" data-chat="${escaparHtml(jid)}"${b ? ` data-borrador="${escaparHtml(b.id)}"` : ''}>
+<label class="solo-lectores" for="r-${escaparHtml(b?.id ?? 'nuevo')}">Mensaje</label>
+<textarea id="r-${escaparHtml(b?.id ?? 'nuevo')}" name="texto" rows="3" maxlength="4000" required placeholder="Escribe tu respuesta">${b ? escaparHtml(b.texto) : ''}</textarea>
+<p class="responder-botones"><button type="submit" class="boton ${b ? 'primario' : 'secundario'}">Enviar</button>${b ? `<button type="button" class="boton secundario" data-descartar="${escaparHtml(b.id)}">Descartar</button>` : ''}<span role="status"></span></p></form>`;
+
+export function paginaBorradores(chats, items, version, ahora = new Date()) {
+  const tarjeta = (b) => `<li class="borrador"><h2><a href="/chat?chat=${encodeURIComponent(b.chat)}">${escaparHtml(b.nombre)}</a></h2>
+<ul class="borrador-contexto">${b.recientes.map((m) => `<li><strong>${escaparHtml(m.quien)}:</strong> ${escaparHtml(m.texto)}</li>`).join('')}</ul>
+${b.motivo ? `<p class="suave">${escaparHtml(b.motivo)}</p>` : ''}
+${formResponder(b.chat, b)}</li>`;
+  const cuerpo = `<div class="app con-chat">
+${lateral(chats, version, '', ahora, 'borradores', false)}
+<main class="detalle">
+<header class="det-barra"><a class="volver solo-movil" href="/" aria-label="Todos los chats">${ICONO_ATRAS}</a>
+<div class="det-cab"><h1>Borradores</h1><p class="suave">Nada se envía sin tu toque.</p></div></header>
+<div class="ajustes">
+${items.length ? `<ul class="borradores">${items.map(tarjeta).join('\n')}</ul>` : '<p class="suave">No hay borradores pendientes. Pídele a tu agente que revise los chats visibles.</p>'}
+</div>
+${pie(version)}
+</main>
+</div>`;
+  return documento('Borradores', cuerpo, `<script>${JS_LISTA}</script>\n<script>${JS_RESPONDER}</script>`);
 }
 
 // c: { jid, nombre, esGrupo, total, primero, ultimo, hoy }  hoy: ¿hay mensajes de hoy?
@@ -292,7 +320,7 @@ ${lateral(chats, version, aviso, ahora, c.jid)}
 <main class="detalle">
 <header class="det-barra"><a class="volver solo-movil" href="/" aria-label="Todos los chats">${ICONO_ATRAS}</a>
 ${avatar(c)}
-<div class="det-cab"><h1>${nombre}</h1><p class="suave">${meta}</p></div>${c.renombrable ? `<button type="button" class="renombrar-chat" data-jid="${escaparHtml(c.jid)}" data-nombre="${nombre}">Renombrar</button>` : ''}${c.incluido === undefined ? '' : `<label class="incluir"><input type="checkbox" data-incluir="${escaparHtml(c.jid)}"${c.incluido ? ' checked' : ''}> Incluir en Preguntar</label>`}</header>
+<div class="det-cab"><h1>${nombre}</h1><p class="suave">${meta}</p></div>${c.renombrable ? `<button type="button" class="renombrar-chat" data-jid="${escaparHtml(c.jid)}" data-nombre="${nombre}">Renombrar</button>` : ''}${c.incluido === undefined ? '' : `<label class="incluir"><input type="checkbox" data-incluir="${escaparHtml(c.jid)}"${c.incluido ? ' checked' : ''}> Incluir en Preguntar</label>`}${c.responde && !c.responde.sinConfirmar ? `<label class="incluir agente"><input type="checkbox" data-agente="${escaparHtml(c.jid)}"${c.responde.agente ? ' checked' : ''}> Visible para el agente</label>` : ''}</header>
 <details class="quitar"><summary>Ocultar o eliminar</summary>
 <p class="suave">Ocultar: sale de la lista y de «Preguntar»; lo recuperas en Ajustes. Eliminar: borra de Ajolote sus mensajes, fotos, audios y resúmenes, y no se guardan los nuevos. Lo borrado no se recupera. Tu WhatsApp no cambia.</p>
 <p class="quitar-botones"><button type="button" class="boton secundario" data-fuera="ocultar" data-chat="${escaparHtml(c.jid)}">Ocultar</button><button type="button" class="boton secundario peligro" data-fuera="eliminar" data-chat="${escaparHtml(c.jid)}">Eliminar para siempre</button><span role="status"></span></p></details>
@@ -316,6 +344,10 @@ ${sugerencia}
 <div class="campo"><label for="hasta">Hasta</label><input type="date" id="hasta" name="hasta"${fechas.hasta}></div>
 </div>
 </form>
+${c.responde?.sinConfirmar ? '<p class="responder suave">Este chat se unió solo por el nombre: podrás responder y mostrarlo al agente cuando WhatsApp confirme que es la misma persona (con su siguiente mensaje).</p>' : ''}
+${c.responde && !c.responde.sinConfirmar ? `<details class="responder"${c.responde.borrador ? ' open' : ''}><summary>Responder</summary>
+${c.responde.borrador ? `<p class="suave">Borrador del agente${c.responde.borrador.motivo ? `: ${escaparHtml(c.responde.borrador.motivo)}` : ''}</p>` : ''}
+${formResponder(c.jid, c.responde.borrador)}</details>` : ''}
 ${guardados}
 <div class="resultado">
 <div id="estado" aria-live="polite"></div>
@@ -324,5 +356,5 @@ ${guardados}
 </div>
 </main>
 </div>`;
-  return documento(c.nombre, cuerpo, `<script>${JS_LISTA}</script>\n<script>${JS_CHAT}</script>`);
+  return documento(c.nombre, cuerpo, `<script>${JS_LISTA}</script>\n<script>${JS_PANTALLA_CHAT}</script>`);
 }

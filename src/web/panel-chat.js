@@ -213,6 +213,8 @@ window.iniciarChat = () => {
     }
   }
   form.addEventListener('submit', (e) => { e.preventDefault(); generar(false); });
+  // Recupera lo que se estaba escribiendo en este chat.
+  if (window.restaurarRespuesta) window.restaurarRespuesta();
 };
 if (document.getElementById('form-resumen')) window.iniciarChat();
 // Marcar o desmarcar el chat abierto para «Preguntar». Delegado: sigue valiendo al cambiar de chat sin recargar.
@@ -250,4 +252,12 @@ document.addEventListener('click', (e) => {
       location.reload();
     } catch (err) { aviso.textContent = err.message; guardar.disabled = false; }
   });
+});
+
+// «Visible para el agente»: delegado, como el de «Preguntar».
+document.addEventListener('change', async (e) => {
+  const caja = e.target.closest && e.target.closest('[data-agente]');
+  if (!caja) return;
+  const r = await fetch('/agente/marca', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat: caja.dataset.agente, visible: caja.checked }) }).catch(() => null);
+  if (!r || !r.ok) caja.checked = !caja.checked;
 });

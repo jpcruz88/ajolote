@@ -45,8 +45,36 @@ export class Almacen {
   }
 
   async #aprender(m) {
-    if (!m?.chat?.endsWith('@lid') || !m.chatAlt?.endsWith('@s.whatsapp.net')) return;
-    await this.unirAlias(m.chat, m.chatAlt);
+    const par = [m?.chat, m?.chatAlt];
+    const lid = par.find((j) => j?.endsWith('@lid'));
+    const numero = par.find((j) => j?.endsWith('@s.whatsapp.net'));
+    if (!lid || !numero) return;
+    await this.unirAlias(lid, numero);
+    const confirmados = await this.#confirmados();
+    if (confirmados.has(lid)) return;
+    confirmados.add(lid);
+    const temporal = join(this.dir, 'alias-confirmados.json.tmp');
+    await writeFile(temporal, JSON.stringify([...confirmados]));
+    await rename(temporal, join(this.dir, 'alias-confirmados.json'));
+  }
+
+  // Los @lid que WhatsApp mismo dijo que son de un número. El panel también une por nombre (alias.json), y ese
+  // nombre lo elige cualquiera: esas uniones solo sirven para mostrar, no para enviar ni para el agente.
+  async #confirmados() {
+    this._confirmados ??= new Set(await readFile(join(this.dir, 'alias-confirmados.json'), 'utf8').then(JSON.parse).catch(() => []));
+    return this._confirmados;
+  }
+
+  // ¿Todas las formas de este chat las confirmó WhatsApp?
+  async confirmado(chat) {
+    const alias = await this.#alias();
+    const confirmados = await this.#confirmados();
+    return (await this.#claves(chat)).every((f) => !alias.has(f) || confirmados.has(f));
+  }
+
+  // Bajo qué chat se escribe en disco: una unión por nombre no mezcla archivos.
+  async #destino(jid) {
+    return (await this.#confirmados()).has(jid) ? this.canonico(jid) : jid;
   }
 
   // Recuerda que este @lid es la misma persona que ese número (alias.json); desde entonces un solo chat.
@@ -162,7 +190,7 @@ export class Almacen {
     if (this.#todos) {
       if (!this.#esConversacion(m.chat)) return null;
       await this.#aprender(m);
-      const chat = await this.canonico(m.chat);
+      const chat = await this.#destino(m.chat);
       return (await this.#eliminado(chat)) ? null : chat;
     }
     if (m.chat && (await this.vigilados.esVigilado(m.chat))) return m.chat;
@@ -190,7 +218,7 @@ export class Almacen {
       if (todos) {
         if (!this.#esConversacion(m.chat)) continue;
         await this.#aprender(m);
-        chat = await this.canonico(m.chat);
+        chat = await this.#destino(m.chat);
       } else {
         chat = vigilados.has(m.chat) ? m.chat : m.chatAlt && vigilados.has(m.chatAlt) ? m.chatAlt : null;
       }
