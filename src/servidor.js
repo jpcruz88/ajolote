@@ -179,7 +179,7 @@ export function consultarProgreso({ chat, desde, hasta }, leer = progresoReporte
 
 // El webhook exige apikey; el panel y los reportes van por el tunel con Access.
 // Defensa contra CSRF y DNS rebinding en las rutas del panel (no aplica al webhook).
-export function crearRouter({ webhook, panel, conversacion, medios, avatar, paquete, progreso, recuperar, transcribir, dirReportes, enlaces, hosts = [] }) {
+export function crearRouter({ webhook, panel, agente, conversacion, medios, avatar, paquete, progreso, recuperar, transcribir, dirReportes, enlaces, hosts = [] }) {
   const permitidos = new Set(hosts.map((h) => h.toLowerCase()));
   return async function enrutar(peticion) {
     const { metodo, ruta, cabeceras = {} } = peticion;
@@ -191,6 +191,8 @@ export function crearRouter({ webhook, panel, conversacion, medios, avatar, paqu
     if (metodo === 'POST' && !String(cabeceras['content-type'] ?? '').toLowerCase().startsWith('application/json')) {
       return { estado: 415, cuerpo: { error: 'se requiere application/json' } };
     }
+    // La puerta del agente exige además su clave; marcar un chat como visible es cosa del panel.
+    if (agente && camino.startsWith('/agente/') && camino !== '/agente/marca') return agente({ ...peticion, ruta: camino, consulta: ruta.split('?')[1] ?? '' });
     if (metodo === 'POST' && camino === '/medios/recuperar' && recuperar) return recuperar(peticion);
     if (metodo === 'POST' && camino === '/medios/transcribir' && transcribir) return transcribir(peticion);
     if (metodo === 'GET' && camino === '/conversacion' && conversacion) return conversacion(peticion);

@@ -1,0 +1,119 @@
+// La puerta del agente de IA: lee los chats que el dueño marcó «Visible para el agente» y deja borradores.
+// A propósito no tiene acceso al envío.
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { dirname } from 'node:path';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { formatoLocal } from './fechas.js';
+
+const MAX_RESULTADOS = 40;
+const MAX_EJEMPLOS = 30;
+
+export async function leerClaveAgente(archivo) {
+  await mkdir(dirname(archivo), { recursive: true });
+  await writeFile(archivo, randomBytes(32).toString('hex'), { mode: 0o600, flag: 'wx' }).catch((e) => { if (e.code !== 'EEXIST') throw e; });
+  return (await readFile(archivo, 'utf8')).trim();
+}
+
+function igual(a, b) {
+  const x = Buffer.from(String(a ?? ''));
+  const y = Buffer.from(String(b ?? ''));
+  return x.length === y.length && timingSafeEqual(x, y);
+}
+
+const sinAcentos = (t) => String(t ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+export function crearApiAgente({ almacen, marcas, borradores, nombreDe, clave }) {
+  // Visible = marcado y todavía en la lista (ni oculto ni eliminado).
+  async function visibles() {
+    const marcados = await marcas.leer();
+    const salida = [];
+    for (const c of await almacen.resumenChats()) {
+      if ((await almacen.formas(c.chat)).some((f) => marcados.has(f))) salida.push(c);
+    }
+    return salida;
+  }
+
+  async function visible(chat) {
+    if (!chat) return null;
+    const formas = await almacen.formas(chat);
+    return (await visibles()).find((c) => formas.includes(c.chat)) ?? null;
+  }
+
+  // Lo que el agente necesita de un mensaje y nada más: sin ids de WhatsApp ni datos para descargar medios.
+  async function compacto(m) {
+    const dicho = m.tipo === 'texto' ? null : await almacen.leerTranscripcion({ mediaId: m.mediaId, mimetype: m.mimetype });
+    return {
+      fecha: formatoLocal(m.fecha),
+      quien: m.propio ? 'Yo' : (String(m.nombre ?? '').trim() || 'Alguien'),
+      tipo: m.tipo,
+      texto: [m.texto, dicho].filter(Boolean).join(' | '),
+    };
+  }
+
+  const noVisible = { estado: 404, cuerpo: { error: 'Ese chat no está visible para el agente' } };
+
+  async function chats() {
+    const salida = [];
+    for (const c of await visibles()) {
+      const ultimo = (await almacen.leer({ chat: c.chat })).at(-1);
+      salida.push({ chat: c.chat, nombre: await nombreDe(c), grupo: c.esGrupo, total: c.total, ultimo: formatoLocal(c.ultimo), pendiente: ultimo?.propio !== true, borrador: Boolean(await borradores.porChat(c.chat)) });
+    }
+    return { estado: 200, cuerpo: { chats: salida } };
+  }
+
+  async function chat({ q }) {
+    const c = await visible(q.get('chat'));
+    if (!c) return noVisible;
+    const n = Math.min(Math.max(Number(q.get('n')) || 50, 1), 300);
+    const mensajes = await Promise.all((await almacen.leer({ chat: c.chat })).slice(-n).map(compacto));
+    return { estado: 200, cuerpo: { chat: c.chat, nombre: await nombreDe(c), mensajes } };
+  }
+
+  async function buscar({ q }) {
+    const buscado = sinAcentos(q.get('q')).trim();
+    if (!buscado) return { estado: 400, cuerpo: { error: 'q requerido' } };
+    const resultados = [];
+    for (const c of await visibles()) {
+      const nombre = await nombreDe(c);
+      for (const m of await almacen.leer({ chat: c.chat })) {
+        const corto = await compacto(m);
+        if (sinAcentos(corto.texto).includes(buscado)) resultados.push({ chat: c.chat, nombre, iso: m.fecha, ...corto });
+      }
+    }
+    resultados.sort((a, b) => (a.iso < b.iso ? 1 : -1));
+    return { estado: 200, cuerpo: { resultados: resultados.slice(0, MAX_RESULTADOS).map(({ iso: _iso, ...r }) => r) } };
+  }
+
+  async function estilo({ q }) {
+    const c = await visible(q.get('chat'));
+    if (!c) return noVisible;
+    const mensajes = await almacen.leer({ chat: c.chat });
+    const ejemplos = [];
+    for (let i = mensajes.length - 1; i >= 0 && ejemplos.length < MAX_EJEMPLOS; i--) {
+      if (!mensajes[i].propio || !mensajes[i].texto) continue;
+      const antes = mensajes.slice(0, i).findLast((m) => !m.propio);
+      ejemplos.unshift({ antes: antes ? (await compacto(antes)).texto : '', respuesta: mensajes[i].texto });
+    }
+    return { estado: 200, cuerpo: { ejemplos, correcciones: await borradores.correcciones(c.chat) } };
+  }
+
+  async function borrador({ cuerpo }) {
+    const c = await visible(typeof cuerpo?.chat === 'string' ? cuerpo.chat : '');
+    if (!c) return noVisible;
+    try {
+      const b = await borradores.proponer({ chat: c.chat, texto: cuerpo.texto, motivo: cuerpo.motivo });
+      return { estado: 200, cuerpo: { id: b.id, nota: 'Queda en el panel, en «Borradores», hasta que el dueño lo apruebe.' } };
+    } catch (e) {
+      if (e.entrada) return { estado: 400, cuerpo: { error: e.message } };
+      throw e;
+    }
+  }
+
+  const rutas = { 'GET /agente/chats': chats, 'GET /agente/chat': chat, 'GET /agente/buscar': buscar, 'GET /agente/estilo': estilo, 'POST /agente/borrador': borrador };
+
+  return async function manejar({ metodo, ruta, consulta = '', cuerpo, cabeceras = {} }) {
+    if (!igual(cabeceras['x-clave-agente'], await clave())) return { estado: 401, cuerpo: { error: 'no autorizado' } };
+    const atender = rutas[`${metodo} ${ruta.split('?')[0]}`];
+    return atender ? atender({ q: new URLSearchParams(consulta || ruta.split('?')[1] || ''), cuerpo }) : { estado: 404, cuerpo: { error: 'no encontrado' } };
+  };
+}
