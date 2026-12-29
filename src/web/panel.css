@@ -367,6 +367,7 @@ input:focus { border-color: var(--acento); }
 
 .incluir.agente { margin-left: 0; }
 .responder { padding: 8px 16px; background: var(--lateral); border-bottom: 1px solid var(--borde); }
+.por-confirmar ul { margin: 8px 0; padding-left: 18px; font-size: .9rem; overflow-wrap: anywhere; }
 .responder summary { min-height: 32px; cursor: pointer; font-weight: 600; }
 .form-responder textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; font: inherit; color: var(--texto); background: var(--sup); border: 1px solid var(--borde); border-radius: var(--radio); resize: vertical; }
 .responder-botones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }

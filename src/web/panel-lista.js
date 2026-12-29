@@ -9,11 +9,17 @@
   if (!window.__quitar) {
     window.__quitar = true;
     document.addEventListener('click', async (e) => {
-      const b = e.target.closest && e.target.closest('button[data-fuera]');
+      const b = e.target.closest && e.target.closest('button[data-fuera], button[data-confirmar]');
       if (!b) return;
       const estado = b.parentNode.querySelector('[role=status]');
       b.disabled = true;
       try {
+        if (b.dataset.confirmar) {
+          const c = await fetch('/chat/confirmar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat: b.dataset.confirmar }) });
+          if (!c.ok) throw new Error('No se pudo. Vuelve a intentarlo.');
+          location.reload();
+          return;
+        }
         const r = await fetch('/chat/fuera', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat: b.dataset.chat, accion: b.dataset.fuera }) });
         if (!r.ok) throw new Error('No se pudo. Vuelve a intentarlo.');
         // Volver: lo oculto se ve enseguida en su chat; lo eliminado no tiene mensajes y hay que decirlo.

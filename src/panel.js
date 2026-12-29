@@ -117,7 +117,7 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, sincro
     if (envio && /@(s\.whatsapp\.net|g\.us|lid)$/.test(c.chat)) {
       const visibles = await marcasAgente.leer();
       const formas = await almacen.formas(c.chat);
-      responde = await almacen.confirmado?.(c.chat) === false ? { sinConfirmar: true }
+      responde = await almacen.confirmado?.(c.chat) === false ? { sinConfirmar: true, muestra: await almacen.porConfirmar(c.chat) }
         : { borrador: await borradores.porChat(formas), agente: formas.some((f) => visibles.has(f)) };
     }
     return { estado: 200, html: paginaChat({ responde, resumenes, recordado: periodoRecordado(previos[0], ahora()), renombrable: Boolean(apodos), incluido: marcas ? (await marcas.leer()).has(c.chat) : undefined, jid: c.chat, nombre: await nombreDe(c, mapa), esGrupo: c.esGrupo, total: c.total, primero: c.primero, ultimo: c.ultimo, hoy }, pkg.version, ahora(), chats, avisos()) };
@@ -264,6 +264,15 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, sincro
     return { estado: 200, cuerpo: { hecho: true } };
   }
 
+  // Une de verdad dos formas de un contacto que solo coincidían por el nombre: lo decide el usuario.
+  async function confirmarPersona({ cuerpo }) {
+    if (typeof cuerpo?.chat !== 'string' || !cuerpo.chat) return { estado: 400, cuerpo: { error: 'chat requerido' } };
+    const c = await encontrar(cuerpo.chat);
+    if (!c) return { estado: 404, cuerpo: { error: 'no encontrado' } };
+    await almacen.confirmar(c.chat);
+    return { estado: 200, cuerpo: { hecho: true } };
+  }
+
   async function marcarAgente({ cuerpo }) {
     if (typeof cuerpo?.chat !== 'string' || !cuerpo.chat || typeof cuerpo.visible !== 'boolean') return { estado: 400, cuerpo: { error: 'chat y visible requeridos' } };
     // Un chat oculto o eliminado no se puede abrir al agente.
@@ -362,6 +371,7 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, sincro
     'GET /ajustes': verAjustes,
     'GET /ocultos': verOcultos,
     'POST /chat/fuera': quitarChat,
+    'POST /chat/confirmar': confirmarPersona,
     ...(preguntar ? { 'GET /preguntar': verPreguntar, 'POST /preguntar': responder, 'GET /preguntar/conversaciones': listarConversaciones, 'GET /preguntar/progreso': verProgreso, 'GET /preguntar/conversacion': verConversacion, 'POST /preguntar/borrar': borrarConversacion } : {}),
     ...(marcas ? { 'POST /preguntar/marca': marcarChat } : {}),
     'GET /ia': verIA,

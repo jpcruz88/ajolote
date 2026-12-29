@@ -305,6 +305,13 @@ ${pie(version)}
 
 // c: { jid, nombre, esGrupo, total, primero, ultimo, hoy }  hoy: ¿hay mensajes de hoy?
 // chats: la misma lista de la pantalla inicial, para mostrarla a la izquierda.
+// Chat unido solo por el nombre: se enseña lo que se unió para que el usuario decida si es la misma persona.
+const porConfirmar = (c) => `<div class="responder por-confirmar">
+<p class="suave">Este chat se unió solo por el nombre. Para responder o mostrarlo al agente, confirma que estos mensajes son de la misma persona:</p>
+<ul>${c.responde.muestra.map((m) => `<li><strong>${m.propio ? 'Tú' : escaparHtml(m.nombre || 'Sin nombre')}</strong> · ${escaparHtml(diaLocal(m.fecha))}: ${escaparHtml((m.texto || `[${m.tipo}]`).slice(0, 140))}</li>`).join('')}</ul>
+<p class="quitar-botones"><button type="button" class="boton secundario" data-confirmar="${escaparHtml(c.jid)}">Es la misma persona</button><span role="status"></span></p>
+</div>`;
+
 export function paginaChat(c, version, ahora = new Date(), chats = [], aviso = '') {
   const nombre = escaparHtml(c.nombre);
   const meta = `${plural(c.total)}, ${escaparHtml(etiquetaRango(c.primero, c.ultimo))}`;
@@ -345,7 +352,7 @@ ${sugerencia}
 <div class="campo"><label for="hasta">Hasta</label><input type="date" id="hasta" name="hasta"${fechas.hasta}></div>
 </div>
 </form>
-${c.responde?.sinConfirmar ? '<p class="responder suave">Este chat se unió solo por el nombre: podrás responder y mostrarlo al agente cuando WhatsApp confirme que es la misma persona (con su siguiente mensaje).</p>' : ''}
+${c.responde?.sinConfirmar ? porConfirmar(c) : ''}
 ${c.responde && !c.responde.sinConfirmar ? `<details class="responder"${c.responde.borrador ? ' open' : ''}><summary>Responder</summary>
 ${c.responde.borrador ? `<p class="suave">Borrador del agente${c.responde.borrador.motivo ? `: ${escaparHtml(c.responde.borrador.motivo)}` : ''}</p>` : ''}
 ${formResponder(c.jid, c.responde.borrador)}</details>` : ''}

@@ -53,9 +53,7 @@ export class Almacen {
     const confirmados = await this.#confirmados();
     if (confirmados.has(lid)) return;
     confirmados.add(lid);
-    const temporal = join(this.dir, 'alias-confirmados.json.tmp');
-    await writeFile(temporal, JSON.stringify([...confirmados]));
-    await rename(temporal, join(this.dir, 'alias-confirmados.json'));
+    await this.#anotarConfirmados();
   }
 
   // Los @lid que WhatsApp mismo dijo que son de un número. El panel también une por nombre (alias.json), y ese
@@ -70,6 +68,34 @@ export class Almacen {
     const alias = await this.#alias();
     const confirmados = await this.#confirmados();
     return (await this.#claves(chat)).every((f) => !alias.has(f) || confirmados.has(f));
+  }
+
+  // Las formas unidas por nombre que WhatsApp no confirmó, y sus últimos mensajes para que el usuario decida.
+  async #sinConfirmar(chat) {
+    const alias = await this.#alias();
+    const confirmados = await this.#confirmados();
+    return (await this.#claves(chat)).filter((f) => alias.has(f) && !confirmados.has(f));
+  }
+
+  async porConfirmar(chat, cuantos = 3) {
+    const registros = [];
+    for (const forma of await this.#sinConfirmar(chat)) registros.push(...await this.#registros(this.archivo(forma)));
+    return registros.sort((a, b) => Date.parse(a.fecha) - Date.parse(b.fecha)).slice(-cuantos);
+  }
+
+  // El usuario dice en el panel que es la misma persona.
+  async confirmar(chat) {
+    const nuevas = await this.#sinConfirmar(chat);
+    if (nuevas.length === 0) return;
+    const confirmados = await this.#confirmados();
+    for (const forma of nuevas) confirmados.add(forma);
+    await this.#anotarConfirmados();
+  }
+
+  async #anotarConfirmados() {
+    const temporal = join(this.dir, 'alias-confirmados.json.tmp');
+    await writeFile(temporal, JSON.stringify([...await this.#confirmados()]));
+    await rename(temporal, join(this.dir, 'alias-confirmados.json'));
   }
 
   // Bajo qué chat se escribe en disco: una unión por nombre no mezcla archivos.
