@@ -8,6 +8,8 @@ import { conNombres, participantes } from './nombres.js';
 
 const MAX_RESULTADOS = 40;
 const MAX_EJEMPLOS = 30;
+const MAX_IMAGENES = 30; // por lectura: cada descripción es una llamada a la IA
+const REINTENTO_MS = 10 * 60 * 1000;
 
 export async function leerClaveAgente(archivo) {
   await mkdir(dirname(archivo), { recursive: true });
@@ -28,7 +30,23 @@ function igual(a, b) {
 
 const sinAcentos = (t) => String(t ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = async () => new Map(), nombreDe, clave }) {
+export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = async () => new Map(), nombreDe, clave, describir, ahora = Date.now }) {
+  const fallidas = new Map(); // mediaId -> cuándo falló, para no insistir en cada lectura
+  const descripcion = (m) => almacen.leerTranscripcion({ mediaId: m.mediaId, mimetype: m.mimetype });
+
+  // Describe las imágenes que aún no tienen texto, las más recientes primero.
+  async function describirImagenes(mensajes) {
+    if (!describir) return;
+    const faltan = [];
+    for (const m of [...mensajes].reverse()) {
+      if (faltan.length >= MAX_IMAGENES) break;
+      if (m.tipo !== 'imagen' || ahora() - (fallidas.get(m.mediaId) ?? -Infinity) < REINTENTO_MS) continue;
+      if (!await descripcion(m)) faltan.push(m);
+    }
+    if (faltan.length === 0) return;
+    await describir(faltan.map((m) => ({ ...m })));
+    for (const m of faltan) if (!await descripcion(m)) fallidas.set(m.mediaId, ahora());
+  }
   // Visible = marcado y todavía en la lista (ni oculto ni eliminado).
   async function visibles() {
     const marcados = await marcas.leer();
@@ -49,7 +67,8 @@ export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = a
   const mapaNombres = () => nombres().catch(() => new Map());
   const leer = async (chat, mapa) => conNombres(await almacen.leer({ chat }), mapa);
   async function compacto(m) {
-    const dicho = m.tipo === 'texto' ? null : await almacen.leerTranscripcion({ mediaId: m.mediaId, mimetype: m.mimetype });
+    const leido = m.tipo === 'texto' ? null : await descripcion(m);
+    const dicho = leido && m.tipo === 'imagen' ? `descripción de la imagen: ${leido}` : leido;
     return {
       id: m.id,
       fecha: formatoLocal(m.fecha),
@@ -76,9 +95,20 @@ export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = a
     const n = Math.min(Math.max(Number(q.get('n')) || 50, 1), 300);
     const mapa = await mapaNombres();
     const todos = await almacen.leer({ chat: c.chat });
+    await describirImagenes(todos.slice(-n));
     const mensajes = await Promise.all(conNombres(todos.slice(-n), mapa).map(compacto));
     const grupo = c.esGrupo ? { participantes: participantes(todos, mapa).map((p) => p.nombre) } : {};
     return { estado: 200, cuerpo: { chat: c.chat, nombre: await nombreDe(c), ...grupo, mensajes } };
+  }
+
+  async function imagen({ q }) {
+    const c = await visible(q.get('chat'));
+    if (!c) return noVisible;
+    const m = (await almacen.leer({ chat: c.chat })).find((x) => x.id === q.get('mensaje') && x.tipo === 'imagen');
+    const hallado = m && await almacen.localizarMedio({ mediaId: m.mediaId, mimetype: m.mimetype });
+    if (!hallado) return { estado: 404, cuerpo: { error: 'No hay una imagen guardada en ese mensaje; si es antigua, pulsa «Cargar imagen» en el panel' } };
+    await describirImagenes([m]);
+    return { estado: 200, cuerpo: { mimetype: hallado.mimetype, datos: (await readFile(hallado.ruta)).toString('base64'), descripcion: await descripcion(m) } };
   }
 
   async function buscar({ q }) {
@@ -138,7 +168,7 @@ export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = a
   const enviar = enWhatsapp((chat, { texto, responde }) => envio.enviar({ chat, texto, responde, estricto: true }), { enviado: true });
   const borrar = enWhatsapp((chat, { mensaje }) => envio.borrar({ chat, id: mensaje }), { borrado: true });
 
-  const rutas = { 'POST /agente/enviar': enviar, 'POST /agente/borrar': borrar, 'GET /agente/chats': chats, 'GET /agente/chat': chat, 'GET /agente/buscar': buscar, 'GET /agente/estilo': estilo, 'POST /agente/borrador': borrador };
+  const rutas = { 'POST /agente/enviar': enviar, 'POST /agente/borrar': borrar, 'GET /agente/chats': chats, 'GET /agente/chat': chat, 'GET /agente/buscar': buscar, 'GET /agente/estilo': estilo, 'GET /agente/imagen': imagen, 'POST /agente/borrador': borrador };
 
   return async function manejar({ metodo, ruta, consulta = '', cuerpo, cabeceras = {} }) {
     const esperada = await clave();

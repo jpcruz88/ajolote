@@ -1,7 +1,8 @@
 // Comando del agente: lee los chats visibles, deja borradores y envía.
 // Si el servicio corre en otro equipo (`git config ajolote.servidor` o AJOLOTE_SERVIDOR), se reenvía por ssh;
 // las órdenes y los textos viajan por la entrada estándar, nunca en la línea de comandos remota.
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile, mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { execFileSync, spawn } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,6 +12,7 @@ const USO = `Uso: node wa.mjs <orden>
   chat <id> [n]         últimos n mensajes (50)
   buscar <texto>        buscar en los chats visibles
   estilo <id>           cómo contesta el dueño en ese chat
+  imagen <id> <mensaje> guarda la imagen de un mensaje y dice en qué archivo quedó
   borrador <id>         deja un borrador; lee {"texto":"…","motivo":"…","responde":"…"} por la entrada
   enviar <id>           envía ya; lee {"texto":"…","responde":"…"} por la entrada
   borrar <id> <mensaje> borra para todos un mensaje tuyo (id de mensaje de «chat»)
@@ -25,6 +27,7 @@ function pedido([orden, ...resto], entrada) {
   if (orden === 'chat' && resto[0]) return ['GET', `/agente/chat${q({ chat: resto[0], n: resto[1] ?? 50 })}`];
   if (orden === 'buscar' && resto[0]) return ['GET', `/agente/buscar${q({ q: resto.join(' ') })}`];
   if (orden === 'estilo' && resto[0]) return ['GET', `/agente/estilo${q({ chat: resto[0] })}`];
+  if (orden === 'imagen' && resto[1]) return ['GET', `/agente/imagen${q({ chat: resto[0], mensaje: resto[1] })}`];
   if (orden === 'borrar' && resto[1]) return ['POST', '/agente/borrar', { chat: resto[0], mensaje: resto[1] }];
   if ((orden === 'borrador' || orden === 'enviar') && resto[0]) {
     const { texto, motivo, responde } = JSON.parse(entrada);
@@ -45,10 +48,23 @@ async function leerEntrada() {
   return texto;
 }
 
-function porSsh(servidor, carga) {
+// La imagen llega en base64 y se guarda en este equipo, que es donde el agente puede abrirla.
+async function guardarImagen({ mimetype, datos, descripcion }) {
+  const extension = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' }[mimetype] ?? 'bin';
+  const archivo = join(await mkdtemp(join(tmpdir(), 'ajolote-imagen-')), `imagen.${extension}`);
+  await writeFile(archivo, Buffer.from(datos, 'base64'), { mode: 0o600 });
+  console.log(JSON.stringify({ archivo, descripcion }, null, 1));
+}
+
+function porSsh(servidor, carga, alTerminar) {
   if (servidor.startsWith('-')) throw new Error('Servidor no válido');
-  const p = spawn('ssh', ['-o', 'ConnectTimeout=10', '-o', 'ServerAliveInterval=60', servidor, 'node resumen-whatsapp/skill/whatsapp/wa.mjs --entrada'], { stdio: ['pipe', 'inherit', 'inherit'] });
-  p.on('close', (codigo) => { process.exitCode = codigo ?? 1; });
+  const p = spawn('ssh', ['-o', 'ConnectTimeout=10', '-o', 'ServerAliveInterval=60', servidor, 'node resumen-whatsapp/skill/whatsapp/wa.mjs --entrada'], { stdio: ['pipe', alTerminar ? 'pipe' : 'inherit', 'inherit'] });
+  let salida = '';
+  p.stdout?.setEncoding('utf8').on('data', (d) => { salida += d; });
+  p.on('close', async (codigo) => {
+    process.exitCode = codigo ?? 1;
+    if (alTerminar && codigo === 0) await alTerminar(JSON.parse(salida));
+  });
   p.stdin.end(JSON.stringify(carga));
 }
 
@@ -87,7 +103,7 @@ async function main() {
   const espera = args[0] === 'esperar' && args[1];
   const [metodo, ruta, cuerpo] = pedido(espera ? ['chat', args[1], '200'] : args, entrada);
   const servidor = reenviado ? '' : servidorRemoto();
-  if (servidor) return porSsh(servidor, { args, entrada });
+  if (servidor) return porSsh(servidor, { args, entrada }, args[0] === 'imagen' ? guardarImagen : null);
   // Del .env del servicio solo se miran el puerto y la carpeta de datos.
   const env = await readFile(join(raiz, '.env'), 'utf8').catch(() => '');
   const deEnv = (nombre) => env.match(new RegExp(`^${nombre}=(.+)$`, 'm'))?.[1].trim();
@@ -103,7 +119,10 @@ async function main() {
     if (!r.ok) throw Object.assign(new Error(datos.error ?? `El servicio respondió ${r.status}`), { estado: r.status });
     return datos;
   };
-  console.log(JSON.stringify(await (espera ? esperar(consultar, args[2]) : consultar()), null, 1));
+  const respuesta = await (espera ? esperar(consultar, args[2]) : consultar());
+  // Reenviado desde otro equipo: los bytes viajan tal cual y los guarda quien preguntó.
+  if (args[0] === 'imagen' && !reenviado) return guardarImagen(respuesta);
+  console.log(JSON.stringify(respuesta, null, 1));
 }
 
 main().catch((e) => { console.error(e.message); process.exitCode = 1; });

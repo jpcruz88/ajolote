@@ -43,7 +43,7 @@ async function contarFaltantes(mensajes, almacen) {
 }
 
 // Deja en cada audio o imagen su texto (`textoMedia`), bajando el archivo una vez si falta.
-async function transcribirMedios({ mensajes, almacen, evolution, medios, avanza }) {
+export async function transcribirMedios({ mensajes, almacen, evolution, medios, avanza }) {
   const { apiKey, model, fetchFn, transcribirLocal } = medios;
   const procesarMensaje = async (m) => {
     if (!esMedio(m)) return;

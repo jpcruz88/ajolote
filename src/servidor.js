@@ -32,7 +32,7 @@ import { crearEstadoGemini } from './estado-gemini.js';
 import { crearUso } from './uso-gemini.js';
 import { buscarFfmpeg, convertirAM4a } from './audio.js';
 import { buscarWhisper, crearWhisperLocal } from './whisper-local.js';
-import { generarReporte, progresoReporte } from './reportar.js';
+import { generarReporte, progresoReporte, transcribirMedios } from './reportar.js';
 import { leerConfig } from './config.js';
 import { PALETA_CSS, DETECTAR_MARCO } from './estilos.js';
 import { crearClienteInstagram, iniciarInstagram, leerNombresInstagram } from './instagram.js';
@@ -420,7 +420,8 @@ export async function arrancar(env = process.env) {
   const claveAgente = join(dir, 'clave-agente');
   const manejar = crearRouter({
     enlaces: enlacesDe,
-    agente: crearApiAgente({ almacen, marcas: marcasAgente, borradores, envio, nombres, nombreDe: nombreDeChat, clave: () => leerClaveAgente(claveAgente) }),
+    agente: crearApiAgente({ almacen, marcas: marcasAgente, borradores, envio, nombres, nombreDe: nombreDeChat, clave: () => leerClaveAgente(claveAgente),
+      describir: (mensajes) => transcribirMedios({ mensajes, almacen, evolution, medios, avanza: () => {} }) }),
     webhook: crearManejador({ almacen, secreto: cfg.secreto, evolution, avisar: avisarEnMac, sincronizacion, alGuardarPropio: async (chat) => { if (chat === await propio()) revisarGuardados(); } }),
     conversacion: crearConversacion({ almacen, vigilados, nombrePara, nombres, version: pkg.version, dirReportes }),
     medios: crearMedios({ almacen, convertir }),
