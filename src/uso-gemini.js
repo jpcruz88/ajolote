@@ -67,7 +67,7 @@ export function crearUso({ archivo, ahora = () => new Date() }) {
           const u = (await res.clone().json())?.usage;
           if (u && Number.isFinite(u.prompt_tokens)) {
             const modelo = JSON.parse(opciones?.body ?? '{}').model ?? 'desconocido';
-            await registrar({ t: ahora().toISOString(), tipo: 'resumen', modelo, entrada: u.prompt_tokens, entradaAudio: 0, salida: u.completion_tokens || 0, ...(Number.isFinite(u.cost) ? { costo: u.cost } : {}) });
+            await registrar({ t: ahora().toISOString(), tipo: /"type":"image_url"/.test(opciones?.body ?? '') ? 'imagen' : 'resumen', modelo, entrada: u.prompt_tokens, entradaAudio: 0, salida: u.completion_tokens || 0, ...(Number.isFinite(u.cost) ? { costo: u.cost } : {}) });
           }
         } catch { /* contar es un extra: nunca rompe la llamada */ }
       }

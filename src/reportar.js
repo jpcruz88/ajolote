@@ -44,13 +44,13 @@ async function contarFaltantes(mensajes, almacen) {
 
 // Deja en cada audio o imagen su texto (`textoMedia`), bajando el archivo una vez si falta.
 export async function transcribirMedios({ mensajes, almacen, evolution, medios, avanza }) {
-  const { apiKey, model, fetchFn, transcribirLocal } = medios;
+  const { apiKey, model, fetchFn, transcribirLocal, openrouter } = medios;
   const procesarMensaje = async (m) => {
     if (!esMedio(m)) return;
     // Historial de WhatsApp: solo se transcribe si ya se recuperó el archivo.
     if (m.sinMedio && !(await almacen.localizarMedio({ mediaId: m.mediaId, mimetype: m.mimetype }))) return;
     try {
-      const procesar = (ruta, mimetype) => procesarMedio({ tipo: m.tipo, ruta, mimetype, apiKey, model, fetchFn, transcribirLocal });
+      const procesar = (ruta, mimetype) => procesarMedio({ tipo: m.tipo, ruta, mimetype, apiKey, model, fetchFn, transcribirLocal, openrouter });
       const hallado = await almacen.localizarMedio({ mediaId: m.mediaId, mimetype: m.mimetype });
       try {
         m.textoMedia = await procesar(

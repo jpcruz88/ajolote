@@ -366,6 +366,12 @@ export async function arrancar(env = process.env) {
   const proveedores = () => Object.fromEntries(Object.entries(cfg.ia).map(([id, c]) => [id, { ...c, apiKey: claves.actual(id) }]));
   const ia = crearIA({ proveedores, orden: ordenIA.leer, fetchFn: medios.fetchFn });
   medios.ia = ia;
+  // Imágenes: si Gemini no puede (o el dueño prefiere OpenRouter), se describen con su clave de OpenRouter.
+  medios.openrouter = {
+    get apiKey() { return claves.actual('openrouter'); },
+    model: 'google/gemini-3.1-flash-lite',
+    primero: async () => { const orden = await ordenIA.leer(); return orden.indexOf('openrouter') < orden.indexOf('gemini'); },
+  };
   const marcas = crearMarcas({ archivo: join(dir, 'preguntar.json') });
   // Lo que el agente puede ver. Sus audios también se transcriben, igual que los de «Preguntar».
   const marcasAgente = crearMarcas({ archivo: join(dir, 'agente-chats.json') });

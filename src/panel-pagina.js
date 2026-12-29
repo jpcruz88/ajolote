@@ -161,7 +161,7 @@ ${lateral(chats, version, '', ahora, 'ajustes', false)}
 <div class="ajustes">
 <section aria-labelledby="h-sync"><h2 id="h-sync">Sincronización</h2>${bloqueSync(true)}</section>
 <section aria-labelledby="h-gasto"><h2 id="h-gasto">Gasto de IA</h2><div id="uso" class="uso" role="status" data-abierto hidden></div></section>
-<section aria-labelledby="h-ia"><h2 id="h-ia">Proveedores de IA</h2><p class="suave">Se usa el primero; si no tiene saldo o no responde, pasa al siguiente.</p><div id="ia" class="uso" data-abierto hidden></div></section>
+<section aria-labelledby="h-ia"><h2 id="h-ia">Proveedores de IA</h2><p class="suave">Se usa el primero; si no tiene saldo o no responde, pasa al siguiente. Con clave de OpenRouter, también describe imágenes si Gemini no puede.</p><div id="ia" class="uso" data-abierto hidden></div></section>
 <section aria-labelledby="h-nombres"><h2 id="h-nombres">Nombres</h2><p class="suave">Pon a cada contacto el nombre con el que lo tienes en tu teléfono.</p><a class="boton secundario" href="/nombres">Poner nombres a mis contactos</a></section>
 <section aria-labelledby="h-fuera"><h2 id="h-fuera">Chats ocultos y eliminados</h2><a class="boton secundario" href="/ocultos">Ver ocultos y eliminados</a></section>
 ${conVideo ? '<section aria-labelledby="h-herr"><h2 id="h-herr">Herramientas</h2><a class="boton secundario" href="/video">Resumir un video de Instagram</a></section>' : ''}
