@@ -16,7 +16,10 @@
       try {
         const r = await fetch('/chat/fuera', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat: b.dataset.chat, accion: b.dataset.fuera }) });
         if (!r.ok) throw new Error('No se pudo. Vuelve a intentarlo.');
-        location.href = b.dataset.fuera === 'volver' ? '/ocultos' : '/';
+        // Volver: lo oculto se ve enseguida en su chat; lo eliminado no tiene mensajes y hay que decirlo.
+        if (b.dataset.fuera !== 'volver') location.href = '/';
+        else if (b.dataset.estado === 'oculto') location.href = '/chat?chat=' + encodeURIComponent(b.dataset.chat);
+        else estado.textContent = 'Permitido. No tiene mensajes guardados: aparecerá en la lista cuando llegue un mensaje nuevo.';
       } catch (err) {
         estado.textContent = err.message;
         b.disabled = false;

@@ -137,7 +137,7 @@ ${pie(version)}
 
 export function paginaOcultos(chats, quitados, version, ahora = new Date()) {
   const fila = (q) => `<li class="nombre-fila"><div class="nombre-info"><strong>${escaparHtml(q.nombre)}</strong><span class="suave">${q.estado === 'oculto' ? 'Oculto: se sigue guardando' : 'Eliminado: no se guarda nada'}</span></div>
-<p class="quitar-botones"><button type="button" class="boton secundario" data-fuera="volver" data-chat="${escaparHtml(q.chat)}">${q.estado === 'oculto' ? 'Volver a mostrar' : 'Volver a permitir'}</button><span role="status"></span></p></li>`;
+<p class="quitar-botones"><button type="button" class="boton secundario" data-fuera="volver" data-estado="${escaparHtml(q.estado)}" data-chat="${escaparHtml(q.chat)}">${q.estado === 'oculto' ? 'Volver a mostrar' : 'Volver a permitir'}</button><span role="status"></span></p></li>`;
   const cuerpo = `<div class="app con-chat">
 ${lateral(chats, version, '', ahora, 'ajustes', false)}
 <main class="detalle">
