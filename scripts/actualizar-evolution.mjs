@@ -49,5 +49,6 @@ if (resultado === 'actualizado') {
     if (await publicarCompose({ git }) === 'sin-subir') avisarEnMac('Evolution se actualizó, pero la copia tiene commits sin subir: súbelos a mano.');
   } catch (e) {
     console.error('no se pudo subir el cambio del compose:', e.message);
+    avisarEnMac('Evolution se actualizó, pero no se pudo subir el cambio. Revisa el log del actualizador.');
   }
 }

@@ -149,6 +149,33 @@ test('Access: sin llaves no deja pasar, y las que ya tiene no se vuelven a pedir
   assert.equal(veces, 1);
 });
 
+test('Access: peticiones simultáneas con la caché fría esperan las mismas llaves', async () => {
+  let veces = 0;
+  const access = verificador(async () => {
+    veces++;
+    await new Promise((r) => setTimeout(r, 20));
+    return { ok: true, json: async () => ({ keys: [jwk] }) };
+  });
+  const con = () => access({ 'cf-access-jwt-assertion': token() });
+  assert.deepEqual(await Promise.all([con(), con(), con()]), [true, true, true]);
+  assert.equal(veces, 1);
+});
+
+test('Access: si falla la petición de llaves, el siguiente intento las vuelve a pedir', async () => {
+  let veces = 0;
+  const access = verificador(async () => {
+    if (++veces === 1) throw new Error('sin red');
+    return { ok: true, json: async () => ({ keys: [jwk] }) };
+  });
+  assert.equal(await access({ 'cf-access-jwt-assertion': token() }), false);
+  assert.equal(await access({ 'cf-access-jwt-assertion': token() }), true);
+});
+
+test('Access: el nombre del equipo vale escrito con mayúsculas', async () => {
+  const access = crearVerificadorAccess({ equipo: 'Equipo', aud: 'aud-1', ahora: () => AHORA, fetchFn: async () => ({ ok: true, json: async () => ({ keys: [jwk] }) }) });
+  assert.equal(await access({ 'cf-access-jwt-assertion': token() }), true);
+});
+
 const BASE = { SECRETO_WEBHOOK: 's', EVOLUTION_API_URL: 'u', EVOLUTION_API_KEY: 'k', EVOLUTION_INSTANCE: 'i' };
 
 test('la configuración de Access va completa o no va', () => {
