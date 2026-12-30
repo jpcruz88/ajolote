@@ -13,6 +13,8 @@ const USO = `Uso: node wa.mjs <orden>
   buscar <texto>        buscar en los chats visibles
   estilo <id>           cómo contesta el dueño en ese chat
   imagen <id> <mensaje> guarda la imagen de un mensaje y dice en qué archivo quedó
+  stickers              nombres de los stickers disponibles
+  sticker <id> <nombre> [mensaje]  manda un sticker, citando si das el mensaje
   borrador <id>         deja un borrador; lee {"texto":"…","motivo":"…","responde":"…"} por la entrada
   enviar <id>           envía ya; lee {"texto":"…","responde":"…"} por la entrada
   borrar <id> <mensaje> borra para todos un mensaje tuyo (id de mensaje de «chat»)
@@ -30,6 +32,8 @@ function pedido([orden, ...resto], entrada) {
   if (orden === 'estilo' && resto[0]) return ['GET', `/agente/estilo${q({ chat: resto[0] })}`];
   if (orden === 'ordenes' || orden === 'ordenes-ahora') return ['POST', '/agente/ordenes', {}];
   if (orden === 'imagen' && resto[1]) return ['GET', `/agente/imagen${q({ chat: resto[0], mensaje: resto[1] })}`];
+  if (orden === 'stickers') return ['GET', '/agente/stickers'];
+  if (orden === 'sticker' && resto[1]) return ['POST', '/agente/sticker', { chat: resto[0], sticker: resto[1], responde: resto[2] }];
   if (orden === 'borrar' && resto[1]) return ['POST', '/agente/borrar', { chat: resto[0], mensaje: resto[1] }];
   if ((orden === 'borrador' || orden === 'enviar') && resto[0]) {
     const { texto, motivo, responde } = JSON.parse(entrada);

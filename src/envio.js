@@ -1,10 +1,12 @@
 // El único camino por el que Ajolote envía mensajes. Lo llaman el panel y el agente del dueño (chats visibles).
+import { readdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { textoValido, errorDeEntrada } from './borradores.js';
 import { participantes, etiquetar } from './nombres.js';
 
 const DE_WHATSAPP = /@(s\.whatsapp\.net|g\.us|lid)$/;
 
-export function crearEnvio({ almacen, evolution, borradores, nombres = async () => new Map(), ahora = () => new Date() }) {
+export function crearEnvio({ almacen, evolution, borradores, nombres = async () => new Map(), ahora = () => new Date(), dirStickers }) {
   // Solo a conversaciones que ya existen y no están ocultas ni eliminadas: nunca a un número cualquiera.
   async function chatExistente(chat) {
     if (typeof chat !== 'string' || !DE_WHATSAPP.test(chat)) throw errorDeEntrada('Ese chat no se puede responder');
@@ -36,11 +38,19 @@ export function crearEnvio({ almacen, evolution, borradores, nombres = async () 
     return { texto: e.texto, extra };
   }
 
+  // Los stickers son los .webp de la carpeta; se piden por su nombre, nunca por ruta.
+  const stickers = async () => (await readdir(dirStickers).catch(() => []))
+    .filter((f) => /^[a-z0-9-]+\.webp$/.test(f)).map((f) => f.slice(0, -5)).sort();
+
   async function mandar(chat, original, responde, estricto) {
     const { texto, extra } = await preparar(chat, original, responde, estricto);
+    await entregar(chat, texto, () => evolution.enviarTexto(chat, texto, extra));
+  }
+
+  async function entregar(chat, texto, hacer) {
     let r;
     try {
-      r = await evolution.enviarTexto(chat, texto, extra);
+      r = await hacer();
     } catch (e) {
       throw Object.assign(new Error(`No se pudo confirmar el envío: ${e.message}. Revisa en WhatsApp antes de reintentar.`), { envio: true });
     }
@@ -65,6 +75,15 @@ export function crearEnvio({ almacen, evolution, borradores, nombres = async () 
   const intentos = new Set();
 
   return {
+    stickers,
+    async enviarSticker({ chat, nombre, responde }) {
+      const destino = await chatExistente(chat);
+      const hay = await stickers();
+      if (!hay.includes(nombre)) throw errorDeEntrada(`No hay un sticker con ese nombre. Disponibles: ${hay.join(', ') || 'ninguno'}`);
+      const { extra } = await preparar(destino, '', responde);
+      const datos = (await readFile(join(dirStickers, `${nombre}.webp`))).toString('base64');
+      await entregar(destino, `(sticker: ${nombre})`, () => evolution.enviarSticker(destino, datos, extra));
+    },
     // Borra para todos un mensaje propio. Si WhatsApp no lo acepta, se conserva.
     async borrar({ chat, id }) {
       const destino = await chatExistente(chat);

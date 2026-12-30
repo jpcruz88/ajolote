@@ -240,7 +240,10 @@ export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = a
   const enviar = enWhatsapp((chat, { texto, responde }) => envio.enviar({ chat, texto, responde, estricto: true }), { enviado: true });
   const borrar = enWhatsapp((chat, { mensaje }) => envio.borrar({ chat, id: mensaje }), { borrado: true });
 
-  const rutas = { 'POST /agente/enviar': enviar, 'POST /agente/borrar': borrar, 'GET /agente/chats': chats, 'GET /agente/chat': chat, 'GET /agente/buscar': buscar, 'GET /agente/estilo': estilo, 'GET /agente/imagen': imagen, 'POST /agente/ordenes': ordenes, 'POST /agente/borrador': borrador };
+  const sticker = enWhatsapp((chat, { sticker: nombre, responde }) => envio.enviarSticker({ chat, nombre, responde }), { enviado: true });
+  const stickers = async () => ({ estado: 200, cuerpo: { stickers: await envio.stickers() } });
+
+  const rutas = { 'POST /agente/sticker': sticker, 'GET /agente/stickers': stickers, 'POST /agente/enviar': enviar, 'POST /agente/borrar': borrar, 'GET /agente/chats': chats, 'GET /agente/chat': chat, 'GET /agente/buscar': buscar, 'GET /agente/estilo': estilo, 'GET /agente/imagen': imagen, 'POST /agente/ordenes': ordenes, 'POST /agente/borrador': borrador };
 
   return async function manejar({ metodo, ruta, consulta = '', cuerpo, cabeceras = {} }) {
     const esperada = await clave();

@@ -376,7 +376,7 @@ export async function arrancar(env = process.env) {
   // Lo que el agente puede ver. Sus audios también se transcriben, igual que los de «Preguntar».
   const marcasAgente = crearMarcas({ archivo: join(dir, 'agente-chats.json') });
   const borradores = crearBorradores({ archivo: join(dir, 'borradores.json') });
-  const envio = crearEnvio({ almacen, evolution, borradores, nombres: () => nombres() });
+  const envio = crearEnvio({ almacen, evolution, borradores, nombres: () => nombres(), dirStickers: join(dir, 'stickers') });
   borradores.recuperar().catch((e) => console.error('borradores:', e.message));
   const paraTranscribir = { leer: async () => new Set([...await marcas.leer(), ...await marcasAgente.leer()]) };
   const ponerAlDia = crearTranscriptorDeMarcados({ almacen, marcas: paraTranscribir, transcribirLocal });

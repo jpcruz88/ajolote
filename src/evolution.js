@@ -57,6 +57,9 @@ export function crearClienteEvolution({ url, apiKey, instancia, fetchFn = fetch,
     async enviarTexto(chat, texto, { menciones = [], cita } = {}) {
       return post('/message/sendText', { number: chat, text: texto, ...(menciones.length ? { mentioned: menciones } : {}), ...(cita ? { quoted: cita } : {}) });
     },
+    async enviarSticker(chat, sticker, { cita } = {}) {
+      return post('/message/sendSticker', { number: chat, sticker, ...(cita ? { quoted: cita } : {}) });
+    },
     async borrarMensaje(clave) {
       const r = await fetchFn(`${url}/chat/deleteMessageForEveryone/${instancia}`, {
         method: 'DELETE',

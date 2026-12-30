@@ -49,6 +49,14 @@ Después de enviar algo que espera respuesta, o si el usuario pide que le avises
 
 Al despertar, dile al usuario quién contestó y qué dijo. No respondas en el chat sin que él lo pida. Para seguir atento, vuelve a lanzarlo con el `ultimo` que te dio. A las 12 horas sin respuesta termina con `nuevos` vacío.
 
+## Stickers
+
+El usuario tiene stickers propios (un mago programador, Gandalf) y quiere que los uses en las conversaciones. `stickers` lista los nombres; `sticker <chat> <nombre> [idMensaje]` manda uno, citando si das el id.
+
+- Acompaña a veces una respuesta, después del texto o en su lugar cuando basta un gesto (`bien`, `listo`, `saludo`, `celebrar`). Como mucho uno por respuesta y no en cada mensaje.
+- Solo en conversaciones de tono relajado. No lo uses ante quejas, errores que afectan a otra persona, dinero, malas noticias ni con quien no conozcas.
+- Mandar un sticker es enviar un mensaje a su nombre: valen las mismas reglas que para `enviar`.
+
 ## Órdenes desde WhatsApp (`@Gandalf`)
 
 Cuando el usuario pida que estés pendiente, lanza `ordenes` con Bash y `run_in_background: true` (un solo proceso, sin bucles de `sleep`). Termina cuando él escribe, desde su WhatsApp, un mensaje que empieza con `@Gandalf` en un chat visible; eso te despierta. Cada orden trae el chat, el `id` del mensaje y lo que pide.
