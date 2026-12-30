@@ -43,7 +43,7 @@ import { crearGuardados } from './guardados.js';
 import { fichasDeReporte, seccionEnlaces } from './enlaces-reporte.js';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { crearBorradores } from './borradores.js';
-import { crearEnvio } from './envio.js';
+import { crearEnvio, crearRegistroEnvios } from './envio.js';
 import { crearApiAgente, leerClaveAgente } from './api-agente.js';
 import { execFile } from 'node:child_process';
 import { crearSincronizacion } from './sincronizacion.js';
@@ -376,7 +376,8 @@ export async function arrancar(env = process.env) {
   // Lo que el agente puede ver. Sus audios también se transcriben, igual que los de «Preguntar».
   const marcasAgente = crearMarcas({ archivo: join(dir, 'agente-chats.json') });
   const borradores = crearBorradores({ archivo: join(dir, 'borradores.json') });
-  const envio = crearEnvio({ almacen, evolution, borradores, nombres: () => nombres(), dirStickers: join(dir, 'stickers') });
+  const registroEnvios = crearRegistroEnvios({ archivo: join(dir, 'agente-enviados.json') });
+  const envio = crearEnvio({ registro: registroEnvios, almacen, evolution, borradores, nombres: () => nombres(), dirStickers: join(dir, 'stickers') });
   borradores.recuperar().catch((e) => console.error('borradores:', e.message));
   const paraTranscribir = { leer: async () => new Set([...await marcas.leer(), ...await marcasAgente.leer()]) };
   const ponerAlDia = crearTranscriptorDeMarcados({ almacen, marcas: paraTranscribir, transcribirLocal });
@@ -426,7 +427,7 @@ export async function arrancar(env = process.env) {
   const claveAgente = join(dir, 'clave-agente');
   const manejar = crearRouter({
     enlaces: enlacesDe,
-    agente: crearApiAgente({ almacen, marcas: marcasAgente, borradores, envio, nombres, nombreDe: nombreDeChat, clave: () => leerClaveAgente(claveAgente), archivoOrdenes: join(dir, 'agente-ordenes.json'),
+    agente: crearApiAgente({ almacen, marcas: marcasAgente, borradores, envio, enviados: registroEnvios, nombres, nombreDe: nombreDeChat, clave: () => leerClaveAgente(claveAgente), archivoOrdenes: join(dir, 'agente-ordenes.json'),
       describir: (mensajes) => transcribirMedios({ mensajes, almacen, evolution, medios, avanza: () => {} }) }),
     webhook: crearManejador({ almacen, secreto: cfg.secreto, evolution, avisar: avisarEnMac, sincronizacion, alGuardarPropio: async (chat) => { if (chat === await propio()) revisarGuardados(); } }),
     conversacion: crearConversacion({ almacen, vigilados, nombrePara, nombres, version: pkg.version, dirReportes }),

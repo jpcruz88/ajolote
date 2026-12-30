@@ -1,12 +1,36 @@
 // El único camino por el que Ajolote envía mensajes. Lo llaman el panel y el agente del dueño (chats visibles).
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { textoValido, errorDeEntrada } from './borradores.js';
 import { participantes, etiquetar } from './nombres.js';
 
 const DE_WHATSAPP = /@(s\.whatsapp\.net|g\.us|lid)$/;
 
-export function crearEnvio({ almacen, evolution, borradores, nombres = async () => new Map(), ahora = () => new Date(), dirStickers }) {
+// Lo que manda Ajolote sale como mensaje del dueño. Se anota su texto (antes de enviarlo, para no llegar
+// tarde al webhook) y así se distingue de lo que el dueño escribe. De antes de existir el registro no se sabe.
+export function crearRegistroEnvios({ archivo, ahora = Date.now }) {
+  let cola = Promise.resolve();
+  const usar = (hacer) => {
+    const turno = cola.then(async () => {
+      const d = JSON.parse(await readFile(archivo, 'utf8').catch((e) => { if (e.code !== 'ENOENT') throw e; return 'null'; }))
+        ?? { desde: new Date(ahora()).toISOString(), textos: {} };
+      const resultado = hacer(d);
+      const limite = new Date(ahora() - 24 * 60 * 60 * 1000).toISOString();
+      d.textos = Object.fromEntries(Object.entries(d.textos).filter(([, fecha]) => fecha >= limite));
+      await writeFile(archivo, JSON.stringify(d), { mode: 0o600 });
+      return resultado;
+    });
+    cola = turno.catch(() => {});
+    return turno;
+  };
+  const llave = (chat, texto) => `${chat} ${String(texto ?? '').trim()}`;
+  return {
+    anotar: (chat, texto) => usar((d) => { d.textos[llave(chat, texto)] = new Date(ahora()).toISOString(); }),
+    escritoPorElDueno: (chat, m) => usar((d) => m.fecha > d.desde && !d.textos[llave(chat, m.texto)]),
+  };
+}
+
+export function crearEnvio({ almacen, evolution, borradores, nombres = async () => new Map(), ahora = () => new Date(), dirStickers, registro }) {
   // Solo a conversaciones que ya existen y no están ocultas ni eliminadas: nunca a un número cualquiera.
   async function chatExistente(chat) {
     if (typeof chat !== 'string' || !DE_WHATSAPP.test(chat)) throw errorDeEntrada('Ese chat no se puede responder');
@@ -48,6 +72,7 @@ export function crearEnvio({ almacen, evolution, borradores, nombres = async () 
   }
 
   async function entregar(chat, texto, hacer) {
+    await registro?.anotar(chat, texto);
     let r;
     try {
       r = await hacer();

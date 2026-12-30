@@ -17,6 +17,8 @@ const ORDEN = /^\s*@gandalf(?![\p{L}\p{N}_])[\s,:;.-]*/iu;
 const ORDEN_VOZ = /^[^\p{L}]*(?:(?:oye|oiga|hey|hola|ok|okey|bueno|a ver)(?![\p{L}])[^\p{L}]*)*g[aá]n[\s-]?d[h]?[aá]l(?:ph|f|v)?e?(?![\p{L}\p{N}_])[\s,:;.!¡-]*/iu;
 // Por texto vale con o sin «@»: basta que el mensaje empiece llamándolo.
 const esOrden = (texto) => ORDEN.test(texto) || ORDEN_VOZ.test(texto);
+// El nombre en cualquier parte del mensaje, sin contar direcciones ni palabras que lo contengan.
+const MENCION = /(?<![\p{L}\p{N}_./-])@?gandalf(?![\p{L}\p{N}_]|[./-][\p{L}\p{N}])/iu;
 const VIGENCIA_ORDEN_MS = 12 * 60 * 60 * 1000;
 // Un chat está «seguido» si alguien lo consultó hace menos de esto: cubre lo que tarda en atender y volver a esperar.
 const SEGUIDO_MS = 3 * 60 * 1000;
@@ -49,7 +51,7 @@ function aTiempo(promesa, ms, respaldo) {
   return Promise.race([promesa.catch(() => respaldo), limite]).finally(() => clearTimeout(reloj));
 }
 
-export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = async () => new Map(), nombreDe, clave, describir, ahora = Date.now, archivoOrdenes, esperaNombresMs = 4000 }) {
+export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = async () => new Map(), nombreDe, clave, describir, ahora = Date.now, archivoOrdenes, enviados, esperaNombresMs = 4000 }) {
   const nombreDeChat = (c) => aTiempo(nombreDe(c), esperaNombresMs, c.nombreEnMensajes ?? 'Sin nombre');
   let cola = Promise.resolve();
   const seguidos = new Map(); // chat -> última consulta de quien lo sigue
@@ -57,10 +59,13 @@ export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = a
 
   // La orden que hay en un mensaje propio, o null. El audio aún sin transcribir se transcribe aquí, para no
   // esperar a la ronda de cada diez minutos.
-  async function textoOrden(m) {
+  async function textoOrden(m, chat) {
     if (m.tipo !== 'audio') {
       const texto = m.texto ?? '';
-      return esOrden(texto) ? texto.replace(ORDEN.test(texto) ? ORDEN : ORDEN_VOZ, '') : null;
+      if (esOrden(texto)) return texto.replace(ORDEN.test(texto) ? ORDEN : ORDEN_VOZ, '');
+      // A mitad del mensaje solo cuenta si consta que lo escribió el dueño y no el agente.
+      const mencion = (m.tipo === 'texto' || m.tipo === 'imagen') && MENCION.test(texto);
+      return mencion && await enviados?.escritoPorElDueno(chat, m) ? texto : null;
     }
     let dicho = await descripcion(m);
     if (!dicho && describir && ahora() - (fallidas.get(m.mediaId) ?? -Infinity) >= REINTENTO_MS) {
@@ -82,7 +87,7 @@ export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = a
       if (c.chat !== mio && (!repartiendo || ahora() - (seguidos.get(c.chat) ?? -Infinity) < SEGUIDO_MS)) continue;
       for (const m of await almacen.leer({ chat: c.chat })) {
         if (!m.propio || m.reenviado || m.fecha < desde || entregadas[`${c.chat} ${m.id}`]) continue;
-        const orden = await textoOrden(m);
+        const orden = await textoOrden(m, c.chat);
         if (orden === null) continue;
         entregadas[`${c.chat} ${m.id}`] = m.fecha;
         ordenes.push({ chat: c.chat, nombre: await nombreDeChat(c), grupo: c.esGrupo, id: m.id, fecha: formatoLocal(m.fecha), orden });

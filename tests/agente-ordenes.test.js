@@ -48,7 +48,7 @@ async function con(fn) {
 }
 const ids = (r) => r.cuerpo.ordenes.map((o) => o.id);
 
-test('solo mensajes propios, recientes, en chats visibles y que empiezan con @Gandalf, no reenviados', () => con(async ({ crear, pedir }) => {
+test('solo mensajes propios, recientes, en chats visibles y que llaman a @Gandalf, no reenviados', () => con(async ({ crear, pedir }) => {
   const r = await pedir(crear(), '/agente/ordenes');
   assert.equal(r.estado, 200);
   assert.deepEqual(r.cuerpo.ordenes.map(({ chat, nombre, id, orden }) => ({ chat, nombre, id, orden })), [{ chat: A, nombre: 'Ana', id: '1', orden: 'contesta que sale el viernes' }]);
