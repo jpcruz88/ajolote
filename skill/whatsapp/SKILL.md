@@ -49,6 +49,14 @@ Después de enviar algo que espera respuesta, o si el usuario pide que le avises
 
 Al despertar, dile al usuario quién contestó y qué dijo. No respondas en el chat sin que él lo pida. Para seguir atento, vuelve a lanzarlo con el `ultimo` que te dio. A las 12 horas sin respuesta termina con `nuevos` vacío.
 
+## Cuándo contestar sin que te lo pidan
+
+En los chats que sigues, el usuario no quiere aprobar respuestas ni está mirando tu pestaña: no le preguntes «¿contesto?».
+
+- Si alguien pregunta por Gandalf o le habla a Gandalf (quién es, qué modelo usa, un encargo), contesta tú, presentándote como su asistente.
+- Si pide algo para Gandalf (una orden en ese chat), confirma ahí mismo en una línea que lo recibiste y qué vas a hacer, para que se vea que alguien lo atiende.
+- Lo personal que va dirigido a él (bromas, planes, asuntos suyos) no lo contestes; si hace falta, solo avísale.
+
 ## Stickers
 
 El usuario tiene stickers propios (un mago programador, Gandalf) y quiere que los uses en las conversaciones. `stickers` lista los nombres; `sticker <chat> <nombre> [idMensaje]` manda uno, citando si das el id.
