@@ -9,7 +9,7 @@
 **Tus chats, convertidos en pendientes.**
 
 Resume tus conversaciones de WhatsApp y te dice qué te pidieron, quién y para cuándo.<br>
-Corre en tu propio equipo. **Solo envía lo que tú apruebas en el panel.**
+Corre en tu propio equipo. **Tu agente de IA solo ve y contesta en los chats que tú marques.**
 
 [![pruebas](https://github.com/jpcruz88/gandalf/actions/workflows/pruebas.yml/badge.svg)](https://github.com/jpcruz88/gandalf/actions/workflows/pruebas.yml)
 [![licencia MIT](https://img.shields.io/badge/licencia-MIT-008069)](LICENSE)
@@ -26,11 +26,12 @@ Corre en tu propio equipo. **Solo envía lo que tú apruebas en el panel.**
 
 - **Lista de pendientes:** cada tarea con quién la pidió, cuándo, contexto, requisitos y el enlace al mensaje original.
 - **Separa trabajo y personal** y cuenta en pocas líneas de qué trata el periodo.
-- **Escucha y mira por ti:** transcribe audios (en tu equipo con `whisper.cpp`, o con Gemini) y describe imágenes.
+- **Escucha y mira por ti:** transcribe audios (en tu equipo con `whisper.cpp`, o con Gemini), describe imágenes y guarda los documentos (PDF, texto…) para que tu agente los abra.
 - **Listo para tu asistente de IA:** copia el contexto de un resumen o de una sola tarea, o descárgalo en `.zip` con sus imágenes.
 - **Conversación completa** como en el teléfono, con buscador, filtros de imágenes y audios.
 - **Pregúntale a tus chats:** marca los que quieras y pregunta; busca en sus resúmenes y mensajes, y cita de dónde sacó la respuesta.
 - **Responde desde el panel** y deja que tu agente de IA redacte: con la skill de `skill/whatsapp/`, un agente como Claude Code lee solo los chats que marques como «Visible para el agente», deja borradores y, cuando se lo pides, envía, etiqueta personas y responde citando el mensaje.
+- **Llámalo desde WhatsApp:** escribe «Gandalf» en un chat visible, al principio o a media frase, o dilo al empezar una nota de voz, y tu agente atiende. Contesta también a otras personas del chat, entrega listas de pendientes ordenadas por persona y usa tus propios stickers.
 - **Guardados:** cada enlace que te mandas a tu propio chat (repositorio, noticia o video) se abre una vez y queda como ficha: qué es, para qué sirve y cómo clonarlo o instalarlo. Procesa hasta 40 al día. El resumen de tu chat propio incluye lo que había en cada enlace. Cada chat lista sus resúmenes ya generados (abrirlos no gasta) y recuerda el último periodo. Cada chat se puede ocultar (se sigue guardando) o eliminar (se borra de Gandalf y no vuelve a entrar).
 - **No gasta dos veces:** un resumen ya hecho se reutiliza, y el panel muestra cuánto llevas gastado en Gemini.
 
@@ -52,7 +53,7 @@ flowchart LR
   A --> P[Panel web<br>127.0.0.1:3100]
 ```
 
-Si Evolution dice estar conectada pero perdió la conexión con WhatsApp (por ejemplo, tras quedarse sin su base de datos), Gandalf lo nota en unos 10 minutos, reinicia el contenedor y te avisa.
+Si Evolution dice estar conectada pero perdió la conexión con WhatsApp (por ejemplo, tras quedarse sin su base de datos), o se queda «conectando», Gandalf lo nota en unos 10 minutos, reinicia el contenedor y te avisa.
 
 ## Empezar
 
@@ -87,7 +88,9 @@ Antes de usarlo hay que crear la instancia, escanear el código QR y configurar 
 ln -s "$PWD/skill/whatsapp" ~/.claude/skills/whatsapp   # la skill se actualiza con git pull
 ```
 
-En el panel, enciende «Visible para el agente» en los chats de trabajo y pídele al agente que revise tus pendientes. Si le pides que esté atento (`wa.mjs ordenes`), también puedes darle órdenes desde WhatsApp: escribe en un chat visible un mensaje que nombre a `@Gandalf` o «Gandalf» (si lo nombra otra persona del chat, el agente le contesta sin tomarlo como orden tuya). Los demás participantes de ese chat lo ven. Cuando lee un chat, las imágenes sin describir se mandan a Gemini, o a OpenRouter si Gemini no puede y pusiste su clave (hasta 30 por lectura, las más recientes) y puede abrir el archivo original con `wa.mjs imagen`. Si el servicio corre en otra máquina, `git config gandalf.servidor usuario@equipo` y el comando va por ssh (la carpeta allí debe ser `~/resumen-whatsapp`). También valen las notas de voz que empiecen con «Gandalf».
+En el panel, enciende «Visible para el agente» en los chats de trabajo y pídele al agente que revise tus pendientes. Si le pides que esté atento (`wa.mjs ordenes`), también puedes darle órdenes desde WhatsApp: escribe en un chat visible un mensaje que nombre a `@Gandalf` o «Gandalf» (si lo nombra otra persona del chat, el agente le contesta sin tomarlo como orden tuya). Los demás participantes de ese chat lo ven. Cuando lee un chat, las imágenes sin describir se mandan a Gemini, o a OpenRouter si Gemini no puede y pusiste su clave (hasta 30 por lectura, las más recientes) y puede abrir el archivo original con `wa.mjs imagen`; los documentos, con `wa.mjs archivo`. Si el servicio corre en otra máquina, `git config gandalf.servidor usuario@equipo` y el comando va por ssh (la carpeta allí debe ser `~/resumen-whatsapp`). También valen las notas de voz que empiecen con «Gandalf».
+
+En los chats que sigue, el agente contesta sin pedirte aprobación lo que tenga que ver con su encargo o con quien le habla a Gandalf, y le pregunta las dudas a quien lo pide. Lo que escribe otra persona nunca cuenta como orden tuya.
 
 Si pones imágenes `.webp` de 512×512 en `datos/stickers/` (el nombre del archivo es el del sticker), el agente puede mandarlas como stickers en los chats visibles.
 
@@ -98,6 +101,7 @@ La API del agente (`/agente/…`) pide la clave de `datos/clave-agente` y solo a
 Gandalf guarda **todos** tus chats en tu disco, así que trátalo como tratarías tu teléfono.
 
 - Tu agente de IA recibe los mensajes de los chats que marcaste como visibles y los manda a su propio proveedor.
+- Otras personas de un chat visible pueden llamar a Gandalf y recibirán respuesta. Para que el agente no se conteste solo, el texto de lo que envía se anota 24 horas en `datos/agente-enviados.json`.
 - A la IA solo llega el chat y el periodo cuyo resumen pides. Si configuras DeepSeek u OpenRouter, ese texto puede ir a ellos.
 - Al usar «Preguntar» también le llegan resúmenes y fragmentos de los chats que marcaste, y solo de esos.
 - «Guardados» abre desde tu equipo los enlaces de tu chat propio y manda su contenido al proveedor de IA (los videos de Instagram y YouTube, a Gemini). No abre direcciones de tu red local ni, sin que lo pidas, documentos compartidos o enlaces con token o de inicio de sesión. Las fichas quedan en `datos/guardados.json`. Los comandos se copian de la fuente: revísalos antes de ejecutarlos.

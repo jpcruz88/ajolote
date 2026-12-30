@@ -26,9 +26,9 @@ WHISPER_IDIOMA=es
 WHISPER_SIMULTANEOS=1
 ```
 
-Si falta el programa, `ffmpeg` o el modelo, el servicio lo avisa al arrancar y usa Gemini. Si Whisper falla con un audio, ese audio se manda a Gemini. Las imágenes siempre usan Gemini. La transcripción queda guardada junto al audio (`<archivo>.txt`).
+Si falta el programa, `ffmpeg` o el modelo, el servicio lo avisa al arrancar y usa Gemini. Si Whisper falla con un audio, ese audio se manda a Gemini. Las imágenes usan Gemini, o OpenRouter si Gemini no puede y pusiste su clave en el panel. La transcripción queda guardada junto al audio (`<archivo>.txt`).
 
-Las imágenes y los audios que llegan se descargan al llegar, de todos los chats. Los del historial importado salen con un botón **Cargar**, que se los pide a WhatsApp de uno en uno (ver `importar-historial.md`).
+Las imágenes, los audios y los documentos que llegan se descargan al llegar, de todos los chats. Los documentos del historial importado quedan solo con su nombre. Los del historial importado salen con un botón **Cargar**, que se los pide a WhatsApp de uno en uno (ver `importar-historial.md`).
 
 ## Historial anterior
 

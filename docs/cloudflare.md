@@ -1,6 +1,6 @@
 # Túnel de Cloudflare y acceso protegido al panel
 
-Esta guía publica el panel de `resumen-whatsapp` en un hostname tuyo, con acceso
+Esta guía publica el panel de Gandalf en un hostname tuyo, con acceso
 solo para tu correo. El servidor sigue escuchando solo en `127.0.0.1`; el túnel
 es lo único que sale a internet, y Cloudflare Access es lo único que decide quién entra.
 
