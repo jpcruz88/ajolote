@@ -36,7 +36,13 @@ async function con(fn) {
   await marcas.marcar(A, true);
   const enviados = [];
   const envio = { enviar: async (p) => { enviados.push(p); }, borrar: async () => {} };
-  const crear = () => crearApiAgente({ almacen, marcas, envio, borradores: crearBorradores({ archivo: join(dir, 'b.json') }), nombreDe: async () => 'Ana', clave: async () => 'k', ahora: () => AHORA, archivoOrdenes: join(dir, 'ordenes.json') });
+  // El servicio lleva ya un rato arrancado: recién reiniciado solo reparte por chat seguido.
+  const crear = () => {
+    let reloj = AHORA - 61_000;
+    const api = crearApiAgente({ almacen, marcas, envio, borradores: crearBorradores({ archivo: join(dir, 'b.json') }), nombreDe: async () => 'Ana', clave: async () => 'k', ahora: () => reloj, archivoOrdenes: join(dir, 'ordenes.json') });
+    reloj = AHORA;
+    return api;
+  };
   const pedir = (api, ruta, cuerpo) => api({ metodo: 'POST', ruta, cuerpo, cabeceras: { 'x-clave-agente': 'k' } });
   try { await fn({ crear, pedir, enviados }); } finally { await rm(dir, { recursive: true, force: true }); }
 }

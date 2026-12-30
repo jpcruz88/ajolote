@@ -13,6 +13,10 @@ const REINTENTO_MS = 10 * 60 * 1000;
 // Una orden del dueño es un mensaje suyo que EMPIEZA así (a mitad de frase no cuenta) y que no es un reenvío.
 const ORDEN = /^\s*@gandalf(?![\p{L}\p{N}_])[\s,:;.-]*/iu;
 const VIGENCIA_ORDEN_MS = 12 * 60 * 60 * 1000;
+// Un chat está «seguido» si alguien lo consultó hace menos de esto: cubre lo que tarda en atender y volver a esperar.
+const SEGUIDO_MS = 3 * 60 * 1000;
+// Tras reiniciar no se sabe quién sigue qué: primero cada quien recibe solo lo de su chat.
+const ARRANQUE_MS = 60 * 1000;
 
 export async function leerClaveAgente(archivo) {
   await mkdir(dirname(archivo), { recursive: true });
@@ -35,13 +39,18 @@ const sinAcentos = (t) => String(t ?? '').normalize('NFD').replace(/\p{M}/gu, ''
 
 export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = async () => new Map(), nombreDe, clave, describir, ahora = Date.now, archivoOrdenes }) {
   let cola = Promise.resolve();
+  const seguidos = new Map(); // chat -> última consulta de quien lo sigue
+  const arranque = ahora();
 
   // Cada orden se entrega una sola vez (se anota antes de darla): repetirla podría mandar dos mensajes.
-  async function entregarOrdenes() {
+  async function entregarOrdenes(mio) {
+    const repartiendo = ahora() - arranque >= ARRANQUE_MS;
     const entregadas = JSON.parse(await readFile(archivoOrdenes, 'utf8').catch((e) => { if (e.code !== 'ENOENT') throw e; return '{}'; }));
     const desde = new Date(ahora() - VIGENCIA_ORDEN_MS).toISOString();
     const ordenes = [];
     for (const c of await visibles()) {
+      // Lo de un chat seguido es de quien lo sigue; lo demás, de quien esté escuchando.
+      if (c.chat !== mio && (!repartiendo || ahora() - (seguidos.get(c.chat) ?? -Infinity) < SEGUIDO_MS)) continue;
       for (const m of await almacen.leer({ chat: c.chat })) {
         if (!m.propio || m.reenviado || m.fecha < desde || !ORDEN.test(m.texto ?? '') || entregadas[`${c.chat} ${m.id}`]) continue;
         entregadas[`${c.chat} ${m.id}`] = m.fecha;
@@ -57,8 +66,10 @@ export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = a
   }
 
   // Una consulta a la vez: dos agentes escuchando no reciben la misma orden.
-  function ordenes() {
-    const turno = cola.then(entregarOrdenes);
+  async function ordenes({ cuerpo }) {
+    const mio = (await visible(typeof cuerpo?.chat === 'string' ? cuerpo.chat : ''))?.chat;
+    if (mio) seguidos.set(mio, ahora());
+    const turno = cola.then(() => entregarOrdenes(mio));
     cola = turno.catch(() => {});
     return turno;
   }

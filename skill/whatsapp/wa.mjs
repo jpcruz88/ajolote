@@ -154,7 +154,7 @@ async function main() {
   // El chat y, de paso, las órdenes pendientes. Si el chat falla no se tocan las órdenes.
   const conOrdenes = async () => {
     const { mensajes } = await consultar();
-    const { ordenes = [] } = await pedirA('POST', '/agente/ordenes', {}).catch(() => ({}));
+    const { ordenes = [] } = await pedirA('POST', '/agente/ordenes', { chat: args[1] }).catch(() => ({}));
     return { mensajes, ordenes };
   };
   if (unaVuelta) {
