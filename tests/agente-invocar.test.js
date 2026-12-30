@@ -23,7 +23,7 @@ async function con(fn) {
     await marcas.marcar(A, true);
     // El registro existe desde hace una hora: de antes no se sabe quién escribió qué.
     const registro = () => crearRegistroEnvios({ archivo: join(dir, 'enviados.json'), ahora: () => AHORA - 60 * 60_000 });
-    await registro().escritoPorElDueno(A, msg('x', 'nada'));
+    await registro().noEsDelAgente(A, msg('x', 'nada'));
     const borradores = crearBorradores({ archivo: join(dir, 'b.json') });
     const envio = crearEnvio({ almacen, borradores, registro: registro(), evolution: { enviarTexto: async () => ({ key: { id: 'S1' }, messageTimestamp: (AHORA - 60_000) / 1000 }) } });
     let reloj = AHORA - 61_000;
@@ -43,7 +43,15 @@ test('una mención a mitad del mensaje también es una orden, con el mensaje com
     msg('5', 'Ana dice Gandalf', { propio: false, nombre: 'Ana' }),
   ]);
   const { cuerpo } = await pedir('/agente/ordenes');
-  assert.deepEqual(cuerpo.ordenes.map((o) => [o.id, o.orden]), [['1', '@55000009 ya quedó. Gandalf, pásale el resumen'], ['2', 'que te lo mande @gandalf.']]);
+  assert.deepEqual(cuerpo.ordenes.map((o) => [o.id, o.orden]), [['1', '@55000009 ya quedó. Gandalf, pásale el resumen'], ['2', 'que te lo mande @gandalf.'], ['5', 'Ana dice Gandalf']]);
+  // Lo de otra persona va marcado: no es una orden del dueño.
+  assert.deepEqual(cuerpo.ordenes.map((o) => [o.tercero ?? false, o.de ?? null]), [[false, null], [false, null], [true, 'Ana']]);
+}));
+
+test('de otra persona no cuenta lo anterior al registro, lo reenviado ni lo que no nombra a Gandalf', () => con(async ({ almacen, pedir }) => {
+  const ajeno = (id, texto, extra = {}) => msg(id, texto, { propio: false, nombre: 'Ana', ...extra });
+  await almacen.guardarLote([ajeno('1', 'Gandalf hola', { fecha: hace(90) }), ajeno('2', 'Gandalf hola', { reenviado: true }), ajeno('3', 'hola a todos')]);
+  assert.deepEqual((await pedir('/agente/ordenes')).cuerpo.ordenes, []);
 }));
 
 test('lo que manda el agente nombrando a Gandalf no se le devuelve como orden', () => con(async ({ almacen, pedir }) => {

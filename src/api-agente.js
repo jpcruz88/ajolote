@@ -65,7 +65,7 @@ export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = a
       if (esOrden(texto)) return texto.replace(ORDEN.test(texto) ? ORDEN : ORDEN_VOZ, '');
       // A mitad del mensaje solo cuenta si consta que lo escribió el dueño y no el agente.
       const mencion = (m.tipo === 'texto' || m.tipo === 'imagen') && MENCION.test(texto);
-      return mencion && await enviados?.escritoPorElDueno(chat, m) ? texto : null;
+      return mencion && await enviados?.noEsDelAgente(chat, m) ? texto : null;
     }
     let dicho = await descripcion(m);
     if (!dicho && describir && ahora() - (fallidas.get(m.mediaId) ?? -Infinity) >= REINTENTO_MS) {
@@ -77,6 +77,12 @@ export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = a
   }
 
   // Cada orden se entrega una sola vez (se anota antes de darla): repetirla podría mandar dos mensajes.
+  // Otra persona que llama a Gandalf: se le contesta, pero no manda como el dueño (va marcado).
+  async function llamadoAjeno(m, chat) {
+    const nombra = (m.tipo === 'texto' || m.tipo === 'imagen') && MENCION.test(m.texto ?? '');
+    return nombra && await enviados?.noEsDelAgente(chat, m) ? m.texto : null;
+  }
+
   async function entregarOrdenes(mio) {
     const repartiendo = ahora() - arranque >= ARRANQUE_MS;
     const entregadas = JSON.parse(await readFile(archivoOrdenes, 'utf8').catch((e) => { if (e.code !== 'ENOENT') throw e; return '{}'; }));
@@ -86,11 +92,11 @@ export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = a
       // Lo de un chat seguido es de quien lo sigue; lo demás, de quien esté escuchando.
       if (c.chat !== mio && (!repartiendo || ahora() - (seguidos.get(c.chat) ?? -Infinity) < SEGUIDO_MS)) continue;
       for (const m of await almacen.leer({ chat: c.chat })) {
-        if (!m.propio || m.reenviado || m.fecha < desde || entregadas[`${c.chat} ${m.id}`]) continue;
-        const orden = await textoOrden(m, c.chat);
+        if (m.reenviado || m.fecha < desde || entregadas[`${c.chat} ${m.id}`]) continue;
+        const orden = m.propio ? await textoOrden(m, c.chat) : await llamadoAjeno(m, c.chat);
         if (orden === null) continue;
         entregadas[`${c.chat} ${m.id}`] = m.fecha;
-        ordenes.push({ chat: c.chat, nombre: await nombreDeChat(c), grupo: c.esGrupo, id: m.id, fecha: formatoLocal(m.fecha), orden });
+        ordenes.push({ chat: c.chat, nombre: await nombreDeChat(c), grupo: c.esGrupo, id: m.id, fecha: formatoLocal(m.fecha), orden, ...(m.propio ? {} : { tercero: true, de: String(m.nombre ?? '').trim() || 'Alguien' }) });
       }
     }
     if (ordenes.length > 0) {

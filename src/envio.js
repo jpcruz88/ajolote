@@ -26,7 +26,7 @@ export function crearRegistroEnvios({ archivo, ahora = Date.now }) {
   const llave = (chat, texto) => `${chat} ${String(texto ?? '').trim()}`;
   return {
     anotar: (chat, texto) => usar((d) => { d.textos[llave(chat, texto)] = new Date(ahora()).toISOString(); }),
-    escritoPorElDueno: (chat, m) => usar((d) => m.fecha > d.desde && !d.textos[llave(chat, m.texto)]),
+    noEsDelAgente: (chat, m) => usar((d) => m.fecha > d.desde && !d.textos[llave(chat, m.texto)]),
   };
 }
 
