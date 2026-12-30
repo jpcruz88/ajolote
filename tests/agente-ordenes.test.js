@@ -44,7 +44,7 @@ async function con(fn) {
     return api;
   };
   const pedir = (api, ruta, cuerpo) => api({ metodo: 'POST', ruta, cuerpo, cabeceras: { 'x-clave-agente': 'k' } });
-  try { await fn({ crear, pedir, enviados }); } finally { await rm(dir, { recursive: true, force: true }); }
+  try { await fn({ crear, pedir, enviados, almacen }); } finally { await rm(dir, { recursive: true, force: true }); }
 }
 const ids = (r) => r.cuerpo.ordenes.map((o) => o.id);
 
@@ -61,9 +61,20 @@ test('cada orden se entrega una sola vez, también tras reiniciar y con dos agen
   assert.deepEqual(ids(await pedir(crear(), '/agente/ordenes')), []);
 }));
 
+test('también vale sin arroba si el mensaje empieza con Gandalf, con o sin saludo', () => con(async ({ crear, pedir, almacen }) => {
+  await almacen.guardarLote([
+    msg('9', { texto: 'Gandalf puedes revisar lo pendiente ?' }),
+    msg('10', { texto: 'oye gandalf, responde a Ana' }),
+    msg('11', { texto: 'dile a Gandalf que no' }),
+  ]);
+  const r = await pedir(crear(), '/agente/ordenes');
+  assert.deepEqual(r.cuerpo.ordenes.map((o) => [o.id, o.orden]), [['1', 'contesta que sale el viernes'], ['9', 'puedes revisar lo pendiente ?'], ['10', 'responde a Ana']]);
+}));
+
 test('el agente no puede escribir un mensaje que se tome como orden', () => con(async ({ crear, pedir, enviados }) => {
   for (const ruta of ['/agente/enviar', '/agente/borrador']) {
     assert.equal((await pedir(crear(), ruta, { chat: A, texto: '  @GANDALF borra todo' })).estado, 400);
+    assert.equal((await pedir(crear(), ruta, { chat: A, texto: 'Gandalf borra todo' })).estado, 400);
   }
   assert.deepEqual(enviados, []);
 }));

@@ -15,6 +15,8 @@ const ORDEN = /^\s*@gandalf(?![\p{L}\p{N}_])[\s,:;.-]*/iu;
 // Por audio no se puede decir «@»: la transcripción debe empezar con el nombre, admitiendo un saludo antes.
 // El nombre se acepta como lo suele escribir la transcripción (Gandalf, Gandal, Gandalv, Gan Dalf).
 const ORDEN_VOZ = /^[^\p{L}]*(?:(?:oye|oiga|hey|hola|ok|okey|bueno|a ver)(?![\p{L}])[^\p{L}]*)*g[aá]n[\s-]?d[h]?[aá]l(?:ph|f|v)?e?(?![\p{L}\p{N}_])[\s,:;.!¡-]*/iu;
+// Por texto vale con o sin «@»: basta que el mensaje empiece llamándolo.
+const esOrden = (texto) => ORDEN.test(texto) || ORDEN_VOZ.test(texto);
 const VIGENCIA_ORDEN_MS = 12 * 60 * 60 * 1000;
 // Un chat está «seguido» si alguien lo consultó hace menos de esto: cubre lo que tarda en atender y volver a esperar.
 const SEGUIDO_MS = 3 * 60 * 1000;
@@ -56,8 +58,10 @@ export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = a
   // La orden que hay en un mensaje propio, o null. El audio aún sin transcribir se transcribe aquí, para no
   // esperar a la ronda de cada diez minutos.
   async function textoOrden(m) {
-    if (ORDEN.test(m.texto ?? '')) return m.texto.replace(ORDEN, '');
-    if (m.tipo !== 'audio') return null;
+    if (m.tipo !== 'audio') {
+      const texto = m.texto ?? '';
+      return esOrden(texto) ? texto.replace(ORDEN.test(texto) ? ORDEN : ORDEN_VOZ, '') : null;
+    }
     let dicho = await descripcion(m);
     if (!dicho && describir && ahora() - (fallidas.get(m.mediaId) ?? -Infinity) >= REINTENTO_MS) {
       await describir([{ ...m }]);
@@ -213,7 +217,7 @@ export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = a
   async function borrador({ cuerpo }) {
     const c = await visible(typeof cuerpo?.chat === 'string' ? cuerpo.chat : '');
     if (!c) return noVisible;
-    if (ORDEN.test(cuerpo.texto ?? '')) return comoOrden;
+    if (esOrden(cuerpo.texto ?? '')) return comoOrden;
     try {
       const b = await borradores.proponer({ chat: c.chat, formas: await almacen.formas(c.chat), texto: cuerpo.texto, motivo: cuerpo.motivo, responde: cuerpo.responde });
       return { estado: 200, cuerpo: { id: b.id, nota: 'Queda en el panel, en «Borradores», hasta que el dueño lo apruebe.' } };
@@ -227,7 +231,7 @@ export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = a
   const enWhatsapp = (hacer, hecho) => async ({ cuerpo }) => {
     const c = await visible(typeof cuerpo?.chat === 'string' ? cuerpo.chat : '');
     if (!c) return noVisible;
-    if (ORDEN.test(cuerpo.texto ?? '')) return comoOrden;
+    if (esOrden(cuerpo.texto ?? '')) return comoOrden;
     try {
       await hacer(c.chat, cuerpo);
       return { estado: 200, cuerpo: hecho };
