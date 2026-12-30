@@ -5,7 +5,7 @@ import { urlValida } from './video.js';
 import { periodoRecordado } from './periodo-recordado.js';
 import { inicioDelDia, finDelDia, diaLocal, FECHA } from './fechas.js';
 import { escaparHtml } from './reporte.js';
-import { TEXTO_AVISO } from './estado-gemini.js';
+import { TEXTO_AVISO, TEXTO_AVISO_CON_RESPALDO } from './estado-gemini.js';
 import pkg from '../package.json' with { type: 'json' };
 import { esNombre } from './nombres.js';
 import { parejasDelMismoContacto } from './chats.js';
@@ -14,6 +14,7 @@ import { PASOS_PREGUNTAR } from './preguntar.js';
 const AVISO_DESCONECTADO = 'WhatsApp está desconectado: no se puede cargar la lista de contactos. Los chats guardados y sus reportes siguen disponibles.';
 export const AVISO_SESION_CERRADA = 'WhatsApp está desconectado: no llegan mensajes nuevos. En la Mac abre http://127.0.0.1:8080/manager y escanea el QR otra vez.';
 export const AVISO_GEMINI = TEXTO_AVISO;
+export const AVISO_GEMINI_CON_RESPALDO = TEXTO_AVISO_CON_RESPALDO;
 const es429 = (e) => /\b429\b/.test(String(e?.message));
 // Respaldo cuando Evolution no nombra el chat: el nombre con que escribe la otra persona (ver almacen.resumenChats).
 const nombreEnMensajes = (c) => (esNombre(c?.nombreEnMensajes) ? c.nombreEnMensajes : undefined);
@@ -82,7 +83,8 @@ export function crearPanel({ almacen, evolution, nombres, generar, video, sincro
   }
 
   // Los avisos que se ven en todas las pantallas: el de WhatsApp y, si aplica, el de Gemini.
-  const avisos = (...extra) => [...extra, estadoGemini?.sinSaldo() ? AVISO_GEMINI : ''].filter(Boolean).join(' ');
+  const avisoGemini = () => (claves?.actual('openrouter') ? AVISO_GEMINI_CON_RESPALDO : AVISO_GEMINI);
+  const avisos = (...extra) => [...extra, estadoGemini?.sinSaldo() ? avisoGemini() : ''].filter(Boolean).join(' ');
 
   async function verInicio() {
     const { mapa, ok } = await leerNombres();

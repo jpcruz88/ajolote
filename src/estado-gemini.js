@@ -5,6 +5,8 @@ export const HOST_GEMINI = 'generativelanguage.googleapis.com';
 
 export const TEXTO_AVISO = 'Gemini no acepta más peticiones: se agotó el saldo o el límite de uso de su proyecto. Súbelo en https://aistudio.google.com/spend o cambia la clave; mientras tanto Gemini no transcribe ni describe imágenes, y solo hay resúmenes si tienes otro proveedor. Con una clave de OpenRouter, las imágenes y los resúmenes salen por ahí.';
 
+export const TEXTO_AVISO_CON_RESPALDO = 'Gemini llegó a su límite, pero OpenRouter está de respaldo: las imágenes y los resúmenes salen por ahí. Los resúmenes de video siguen necesitando Gemini (límite en https://aistudio.google.com/spend).';
+
 export function crearEstadoGemini({ avisar = () => {} } = {}) {
   let sinSaldo = false;
   return {

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { crearEstadoGemini } from '../src/estado-gemini.js';
-import { crearPanel, AVISO_GEMINI } from '../src/panel.js';
+import { crearPanel, AVISO_GEMINI, AVISO_GEMINI_CON_RESPALDO } from '../src/panel.js';
 
 const GEMINI = 'https://generativelanguage.googleapis.com/v1beta/models/m:generateContent';
 const respuesta = (status) => ({ ok: status >= 200 && status < 300, status });
@@ -58,6 +58,15 @@ test('el panel avisa cuando Gemini no tiene saldo, y deja de avisar cuando vuelv
   assert.doesNotMatch(con.html, /id="aviso"[^>]*hidden/);
   sin = false;
   assert.match((await panel({ metodo: 'GET', ruta: '/' })).html, /id="aviso"[^>]*hidden/);
+});
+
+test('con clave de OpenRouter el aviso dice que ya hay respaldo y no pide ponerla', async () => {
+  const claves = { actual: (id) => (id === 'openrouter' ? 'clave-de-prueba' : '') };
+  const panel = crearPanel({ ...base, claves, estadoGemini: { sinSaldo: () => true } });
+  const { html } = await panel({ metodo: 'GET', ruta: '/' });
+  assert.ok(html.includes(AVISO_GEMINI_CON_RESPALDO));
+  assert.ok(!html.includes(AVISO_GEMINI.slice(0, 40)));
+  assert.doesNotMatch(AVISO_GEMINI_CON_RESPALDO, /Con una clave de OpenRouter/);
 });
 
 test('generar un resumen con Gemini sin saldo da un aviso claro, no un error interno', async () => {
