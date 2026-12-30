@@ -60,3 +60,12 @@ export async function actualizar({ leerCompose, escribirCompose, ultimaVersion, 
   avisar(`Evolution ${ultima} no arrancó bien; volví a ${actual}.`);
   return 'revertido';
 }
+
+// Sube el cambio del compose y nada más: ni archivos preparados a mano ni commits que aún no se habían subido.
+export async function publicarCompose({ git }) {
+  const pendientes = (await git(['rev-list', '--count', '@{u}..HEAD'])).trim();
+  await git(['commit', '-m', 'chore(evolution): subir la imagen a la última versión (automático)', '--', 'docker-compose.yml']);
+  if (pendientes !== '0') return 'sin-subir';
+  await git(['push']);
+  return 'subido';
+}

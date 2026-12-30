@@ -102,6 +102,22 @@ cloudflared tunnel run resumen
 
 Deja esa terminal abierta mientras quieras usar el panel desde fuera.
 
+## Paso 6: que el servidor también compruebe la sesión
+
+Access añade a cada petición un token firmado. Si le dices al servidor de qué equipo y aplicación debe venir,
+rechaza (403) lo que llegue por tu hostname sin un token válido, aunque la política del Paso 4 se borre o quede mal.
+
+En `.env`:
+
+```
+CF_ACCESS_EQUIPO=TU-EQUIPO
+CF_ACCESS_AUD=LA-ETIQUETA-AUD
+```
+
+`TU-EQUIPO` es lo que va antes de `.cloudflareaccess.com`. La etiqueta AUD está en **Access > Applications >**
+tu aplicación **> Overview** (también es el parámetro `kid` de la redirección a la página de login). Reinicia el
+servidor. Las peticiones a `127.0.0.1` siguen sin pedir token.
+
 ## Verificación
 
 **1. Sin sesión, debe pedir login.** Desde cualquier terminal, sin navegador abierto:
@@ -126,8 +142,9 @@ Si responde `200`, detente: la aplicación de Access no está aplicando la polí
 
 - **La Mac debe estar encendida** y con el servidor y `cloudflared tunnel run resumen`
   corriendo. Si se apaga o se duerme, el enlace deja de funcionar.
-- **Access es la única autenticación del panel.** El servidor no pide contraseña.
-  Revisa la política del Paso 4 después de configurar y cada vez que cambies la
+- **Access es la única autenticación del panel.** El servidor no pide contraseña:
+  con el Paso 6 comprueba que la petición pasó por Access, pero quién puede entrar lo
+  decide la política. Revísala después de configurar y cada vez que cambies la
   aplicación o los correos permitidos.
 - **Nunca pongas claves en esta guía, en el repo ni en capturas.** Las claves de
   Evolution, `SECRETO_WEBHOOK` y `GEMINI_API_KEY` viven solo en `.env`, que está en

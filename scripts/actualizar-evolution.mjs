@@ -6,7 +6,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { actualizar } from '../src/actualizar-evolution.js';
+import { actualizar, publicarCompose } from '../src/actualizar-evolution.js';
 import { leerConfig } from '../src/config.js';
 import { crearClienteEvolution } from '../src/evolution.js';
 import { avisarEnMac } from '../src/servidor.js';
@@ -45,9 +45,8 @@ const resultado = await actualizar({
 if (resultado === 'actualizado') {
   // El cambio del compose se sube para que las demás copias del repo no se queden atrás.
   try {
-    await run('git', ['add', 'docker-compose.yml'], { cwd: raiz });
-    await run('git', ['commit', '-m', 'chore(evolution): subir la imagen a la última versión (automático)'], { cwd: raiz });
-    await run('git', ['push'], { cwd: raiz });
+    const git = async (args) => (await run('git', args, { cwd: raiz })).stdout;
+    if (await publicarCompose({ git }) === 'sin-subir') avisarEnMac('Evolution se actualizó, pero la copia tiene commits sin subir: súbelos a mano.');
   } catch (e) {
     console.error('no se pudo subir el cambio del compose:', e.message);
   }

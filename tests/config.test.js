@@ -27,6 +27,7 @@ test('leerConfig devuelve el objeto con todas las variables', () => {
     ia: { gemini: { model: 'gemini-x' }, deepseek: { model: 'deepseek-flash' }, openrouter: { model: 'deepseek/deepseek-v4.1-flash' } },
     clavesEntorno: { gemini: 'gk', deepseek: '', openrouter: '' },
     panelHosts: [],
+    access: null,
     instagram: null,
     whisper: null,
     evolution: { url: 'http://127.0.0.1:8080', apiKey: 'ek', instancia: 'inst' },

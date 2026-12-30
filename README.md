@@ -107,6 +107,7 @@ Gandalf guarda **todos** tus chats en tu disco, así que trátalo como trataría
 - «Guardados» abre desde tu equipo los enlaces de tu chat propio y manda su contenido al proveedor de IA (los videos de Instagram y YouTube, a Gemini). No abre direcciones de tu red local ni, sin que lo pidas, documentos compartidos o enlaces con token o de inicio de sesión. Las fichas quedan en `datos/guardados.json`. Los comandos se copian de la fuente: revísalos antes de ejecutarlos.
 - WhatsApp solo entrega el nombre de perfil de cada persona, no el de tu agenda. Los nombres que pongas a mano con «Renombrar» se guardan en `datos/apodos.json`, en tu equipo.
 - Las conversaciones de «Preguntar» (tus preguntas, las respuestas y las citas) se guardan en `datos/` de tu equipo, hasta 50, y puedes borrarlas desde «Anteriores».
+- Cómo reportar una vulnerabilidad: [SECURITY.md](SECURITY.md).
 - El servidor escucha solo en `127.0.0.1`. Si lo publicas, hazlo detrás de un control de acceso ([guía con Cloudflare Access](docs/cloudflare.md)): el panel no tiene contraseña propia.
 - Los datos quedan en `DATOS_DIR`, fuera de git.
 - Usa una API no oficial de WhatsApp (Evolution API). WhatsApp puede restringir cuentas que la usan: úsalo bajo tu responsabilidad.

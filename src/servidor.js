@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { createServer } from 'node:http';
 import { createReadStream, existsSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
-import { timingSafeEqual } from 'node:crypto';
+import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { parsearEventoEvolution, parsearHistorial } from './parse.js';
 import { Almacen } from './almacen.js';
 import { TodosLosChats } from './vigilados.js';
@@ -34,6 +34,7 @@ import { buscarFfmpeg, convertirAM4a } from './audio.js';
 import { buscarWhisper, crearWhisperLocal } from './whisper-local.js';
 import { generarReporte, progresoReporte, transcribirMedios } from './reportar.js';
 import { leerConfig } from './config.js';
+import { crearVerificadorAccess } from './access.js';
 import { PALETA_CSS, DETECTAR_MARCO } from './estilos.js';
 import { crearClienteInstagram, iniciarInstagram, leerNombresInstagram } from './instagram.js';
 import { descargarVideo, resumirVideo, publicacionInstagram, resumirYoutube } from './video.js';
@@ -219,6 +220,25 @@ export function crearRouter({ webhook, panel, agente, conversacion, medios, avat
 // El historial que manda WhatsApp al vincular llega en lotes de miles de mensajes (con miniaturas).
 export const MAX_CUERPO = 256 * 1024 * 1024;
 
+// El resto de las peticiones (panel y agente) manda poco: ids y textos.
+export const MAX_CUERPO_PANEL = 1024 * 1024;
+
+// Se decide con las cabeceras, antes de leer un solo byte del cuerpo: quien no está autorizado no gasta memoria.
+export function crearAdmision({ secreto, hosts = [], publicos = [], access }) {
+  const minusculas = (lista) => new Set(lista.map((h) => h.toLowerCase()));
+  const permitidos = minusculas(hosts);
+  const conAccess = minusculas(publicos);
+  const rechazar = (estado, error) => ({ rechazo: { estado, cuerpo: { error } } });
+  return async function admitir({ ruta, cabeceras }) {
+    const host = String(cabeceras.host ?? '').toLowerCase();
+    if (access && conAccess.has(host) && !await access(cabeceras)) return rechazar(403, 'sesión de Access no válida');
+    if (ruta.split('?')[0] === '/webhook/evolution') {
+      return igual(cabeceras.apikey, secreto) ? { maxCuerpo: MAX_CUERPO } : rechazar(401, 'no autorizado');
+    }
+    return permitidos.has(host) ? { maxCuerpo: MAX_CUERPO_PANEL } : rechazar(403, 'host no permitido');
+  };
+}
+
 function responderJson(res, estado, objeto) {
   res.writeHead(estado, { 'content-type': 'application/json', 'cache-control': 'no-store' });
   res.end(JSON.stringify(objeto));
@@ -277,20 +297,35 @@ async function leerCuerpo(req, maxCuerpo) {
   return Buffer.concat(trozos).toString('utf8');
 }
 
-export function crearServidorHttp({ manejar, maxCuerpo = MAX_CUERPO }) {
+export function crearServidorHttp({ manejar, admitir, maxCuerpo = MAX_CUERPO }) {
+  // Se contesta sin leer el cuerpo y se cierra la conexión, para no quedarse recibiéndolo.
+  const rechazar = (req, res, { estado, cuerpo }) => {
+    res.setHeader('connection', 'close');
+    res.on('finish', () => req.destroy());
+    responderJson(res, estado, cuerpo);
+  };
+  // El detalle de un fallo no sale al cliente y al log va sin el mensaje, que puede llevar rutas o datos.
+  const fallar = (res, err) => {
+    const ref = randomUUID().slice(0, 8);
+    const donde = String(err?.stack ?? '').split('\n').filter((l) => l.trim().startsWith('at ')).slice(0, 4).join('\n');
+    console.error(`error interno ${ref} ${err?.code ?? err?.name ?? ''}\n${donde}`);
+    if (res.headersSent) res.destroy();
+    else responderJson(res, 500, { error: 'Error interno', ref });
+  };
   return createServer(async (req, res) => {
-    const declarado = Number(req.headers['content-length']);
-    if (Number.isFinite(declarado) && declarado > maxCuerpo) {
-      res.setHeader('connection', 'close');
-      responderJson(res, 413, { error: 'cuerpo demasiado grande' });
-      return;
-    }
-    const cuerpo = await leerCuerpo(req, maxCuerpo);
-    if (cuerpo === null) {
-      res.setHeader('connection', 'close');
-      responderJson(res, 413, { error: 'cuerpo demasiado grande' });
-      res.on('finish', () => req.destroy());
-      return;
+    let cuerpo;
+    try {
+      const admision = admitir ? await admitir({ metodo: req.method, ruta: req.url, cabeceras: req.headers }) : {};
+      if (admision.rechazo) return rechazar(req, res, admision.rechazo);
+      const tope = Math.min(admision.maxCuerpo ?? maxCuerpo, maxCuerpo);
+      const demasiado = { estado: 413, cuerpo: { error: 'cuerpo demasiado grande' } };
+      if (Number(req.headers['content-length']) > tope) return rechazar(req, res, demasiado);
+      cuerpo = await leerCuerpo(req, tope);
+      if (cuerpo === null) return rechazar(req, res, demasiado);
+    } catch (err) {
+      // El cliente cortó a media subida: no hay a quién contestar.
+      if (req.destroyed) return res.destroy();
+      return fallar(res, err);
     }
     let json;
     try {
@@ -324,7 +359,7 @@ export function crearServidorHttp({ manejar, maxCuerpo = MAX_CUERPO }) {
         responderJson(res, r.estado, r.cuerpo);
       }
     } catch (err) {
-      responderJson(res, 500, { error: err.message });
+      fallar(res, err);
     }
   });
 }
@@ -425,6 +460,7 @@ export async function arrancar(env = process.env) {
     return (await almacen.formas(c.chat)).map((f) => mapa.get(f)).find(Boolean) ?? c.nombreEnMensajes ?? 'Sin nombre';
   };
   const claveAgente = join(dir, 'clave-agente');
+  const hosts = [`127.0.0.1:${puerto}`, `localhost:${puerto}`, ...cfg.panelHosts];
   const manejar = crearRouter({
     enlaces: enlacesDe,
     agente: crearApiAgente({ almacen, marcas: marcasAgente, borradores, envio, enviados: registroEnvios, nombres, nombreDe: nombreDeChat, clave: () => leerClaveAgente(claveAgente), archivoOrdenes: join(dir, 'agente-ordenes.json'),
@@ -473,10 +509,12 @@ export async function arrancar(env = process.env) {
         generarReporte({ chat, nombre, desde, hasta, regenerar, almacen, vigilados, medios, dirReportes, evolution, nombres, recuperar }),
     }),
     dirReportes,
-    hosts: [`127.0.0.1:${puerto}`, `localhost:${puerto}`, ...cfg.panelHosts],
+    hosts,
   });
 
-  const servidor = crearServidorHttp({ manejar });
+  if (cfg.panelHosts.length && !cfg.access) console.error('El panel se publica sin validar Access en el servidor: define CF_ACCESS_EQUIPO y CF_ACCESS_AUD');
+  const admitir = crearAdmision({ secreto: cfg.secreto, hosts, publicos: cfg.panelHosts, access: cfg.access && crearVerificadorAccess(cfg.access) });
+  const servidor = crearServidorHttp({ manejar, admitir });
 
   // launchd no trae /usr/local/bin en el PATH: se usa la ruta completa de docker si está ahí.
   const docker = existsSync('/usr/local/bin/docker') ? '/usr/local/bin/docker' : 'docker';

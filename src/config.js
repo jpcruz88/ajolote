@@ -15,6 +15,10 @@ export function leerConfig(env = process.env) {
   if (!Number.isInteger(puerto) || puerto < 1 || puerto > 65535) {
     throw new Error('PUERTO debe ser un entero entre 1 y 65535');
   }
+  if (Boolean(env.CF_ACCESS_EQUIPO) !== Boolean(env.CF_ACCESS_AUD)) {
+    throw new Error(`Define ${env.CF_ACCESS_EQUIPO ? 'CF_ACCESS_AUD' : 'CF_ACCESS_EQUIPO'}`);
+  }
+  if (env.CF_ACCESS_EQUIPO && !/^[a-z0-9-]+$/i.test(env.CF_ACCESS_EQUIPO)) throw new Error('CF_ACCESS_EQUIPO es solo el nombre del equipo (letras, números y guiones)');
   // Transcripción local de audios con whisper.cpp: opcional, se activa con la ruta del modelo.
   const simultaneos = Number(env.WHISPER_SIMULTANEOS ?? 1);
   if (!Number.isInteger(simultaneos) || simultaneos < 1) throw new Error('WHISPER_SIMULTANEOS debe ser un entero de 1 en adelante');
@@ -32,6 +36,7 @@ export function leerConfig(env = process.env) {
     },
     clavesEntorno: { gemini: env.GEMINI_API_KEY ?? '', deepseek: env.DEEPSEEK_API_KEY ?? '', openrouter: env.OPENROUTER_API_KEY ?? '' },
     panelHosts: lista(env.PANEL_HOSTS),
+    access: env.CF_ACCESS_EQUIPO ? { equipo: env.CF_ACCESS_EQUIPO, aud: env.CF_ACCESS_AUD } : null,
     // La cookie de Instagram es opcional (sirve para bajar videos). La lectura en vivo de mensajes está apagada
     // salvo INSTAGRAM_LECTURA=1: Instagram ya no la permite por la web.
     instagram: env.INSTAGRAM_COOKIE ? { cookie: env.INSTAGRAM_COOKIE, paginasMax: Number(env.INSTAGRAM_PAGINAS) || 10, enVivo: env.INSTAGRAM_LECTURA === '1' } : null,
