@@ -10,6 +10,9 @@ const MAX_RESULTADOS = 40;
 const MAX_EJEMPLOS = 30;
 const MAX_IMAGENES = 30; // por lectura: cada descripción es una llamada a la IA
 const REINTENTO_MS = 10 * 60 * 1000;
+// Una orden del dueño es un mensaje suyo que EMPIEZA así: a mitad de frase o reenviado no cuenta por accidente.
+const ORDEN = /^\s*@agente(?![\p{L}\p{N}_])[\s,:;.-]*/iu;
+const VIGENCIA_ORDEN_MS = 12 * 60 * 60 * 1000;
 
 export async function leerClaveAgente(archivo) {
   await mkdir(dirname(archivo), { recursive: true });
@@ -30,7 +33,37 @@ function igual(a, b) {
 
 const sinAcentos = (t) => String(t ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = async () => new Map(), nombreDe, clave, describir, ahora = Date.now }) {
+export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = async () => new Map(), nombreDe, clave, describir, ahora = Date.now, archivoOrdenes }) {
+  let cola = Promise.resolve();
+
+  // Cada orden se entrega una sola vez (se anota antes de darla): repetirla podría mandar dos mensajes.
+  async function entregarOrdenes() {
+    const entregadas = JSON.parse(await readFile(archivoOrdenes, 'utf8').catch((e) => { if (e.code !== 'ENOENT') throw e; return '{}'; }));
+    const desde = new Date(ahora() - VIGENCIA_ORDEN_MS).toISOString();
+    const ordenes = [];
+    for (const c of await visibles()) {
+      for (const m of await almacen.leer({ chat: c.chat })) {
+        if (!m.propio || m.fecha < desde || !ORDEN.test(m.texto ?? '') || entregadas[`${c.chat} ${m.id}`]) continue;
+        entregadas[`${c.chat} ${m.id}`] = m.fecha;
+        ordenes.push({ chat: c.chat, nombre: await nombreDe(c), grupo: c.esGrupo, id: m.id, fecha: formatoLocal(m.fecha), orden: m.texto.replace(ORDEN, '') });
+      }
+    }
+    if (ordenes.length > 0) {
+      const vigentes = Object.fromEntries(Object.entries(entregadas).filter(([, fecha]) => fecha >= desde));
+      await writeFile(`${archivoOrdenes}.tmp`, JSON.stringify(vigentes));
+      await rename(`${archivoOrdenes}.tmp`, archivoOrdenes);
+    }
+    return { estado: 200, cuerpo: { ordenes } };
+  }
+
+  // Una consulta a la vez: dos agentes escuchando no reciben la misma orden.
+  function ordenes() {
+    const turno = cola.then(entregarOrdenes);
+    cola = turno.catch(() => {});
+    return turno;
+  }
+
+  const comoOrden = { estado: 400, cuerpo: { error: 'Un mensaje tuyo no puede empezar con @agente: se tomaría como orden del dueño' } };
   const fallidas = new Map(); // mediaId -> cuándo falló, para no insistir en cada lectura
   const descripcion = (m) => almacen.leerTranscripcion({ mediaId: m.mediaId, mimetype: m.mimetype });
 
@@ -143,6 +176,7 @@ export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = a
   async function borrador({ cuerpo }) {
     const c = await visible(typeof cuerpo?.chat === 'string' ? cuerpo.chat : '');
     if (!c) return noVisible;
+    if (ORDEN.test(cuerpo.texto ?? '')) return comoOrden;
     try {
       const b = await borradores.proponer({ chat: c.chat, formas: await almacen.formas(c.chat), texto: cuerpo.texto, motivo: cuerpo.motivo, responde: cuerpo.responde });
       return { estado: 200, cuerpo: { id: b.id, nota: 'Queda en el panel, en «Borradores», hasta que el dueño lo apruebe.' } };
@@ -156,6 +190,7 @@ export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = a
   const enWhatsapp = (hacer, hecho) => async ({ cuerpo }) => {
     const c = await visible(typeof cuerpo?.chat === 'string' ? cuerpo.chat : '');
     if (!c) return noVisible;
+    if (ORDEN.test(cuerpo.texto ?? '')) return comoOrden;
     try {
       await hacer(c.chat, cuerpo);
       return { estado: 200, cuerpo: hecho };
@@ -168,7 +203,7 @@ export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = a
   const enviar = enWhatsapp((chat, { texto, responde }) => envio.enviar({ chat, texto, responde, estricto: true }), { enviado: true });
   const borrar = enWhatsapp((chat, { mensaje }) => envio.borrar({ chat, id: mensaje }), { borrado: true });
 
-  const rutas = { 'POST /agente/enviar': enviar, 'POST /agente/borrar': borrar, 'GET /agente/chats': chats, 'GET /agente/chat': chat, 'GET /agente/buscar': buscar, 'GET /agente/estilo': estilo, 'GET /agente/imagen': imagen, 'POST /agente/borrador': borrador };
+  const rutas = { 'POST /agente/enviar': enviar, 'POST /agente/borrar': borrar, 'GET /agente/chats': chats, 'GET /agente/chat': chat, 'GET /agente/buscar': buscar, 'GET /agente/estilo': estilo, 'GET /agente/imagen': imagen, 'POST /agente/ordenes': ordenes, 'POST /agente/borrador': borrador };
 
   return async function manejar({ metodo, ruta, consulta = '', cuerpo, cabeceras = {} }) {
     const esperada = await clave();

@@ -16,6 +16,7 @@ const USO = `Uso: node wa.mjs <orden>
   borrador <id>         deja un borrador; lee {"texto":"…","motivo":"…","responde":"…"} por la entrada
   enviar <id>           envía ya; lee {"texto":"…","responde":"…"} por la entrada
   borrar <id> <mensaje> borra para todos un mensaje tuyo (id de mensaje de «chat»)
+  ordenes               se queda hasta que el dueño escriba «@agente …» en un chat visible
   esperar <id> [desde]  se queda hasta que alguien conteste (para dejarlo en segundo plano)`;
 
 const aqui = dirname(fileURLToPath(import.meta.url));
@@ -27,6 +28,7 @@ function pedido([orden, ...resto], entrada) {
   if (orden === 'chat' && resto[0]) return ['GET', `/agente/chat${q({ chat: resto[0], n: resto[1] ?? 50 })}`];
   if (orden === 'buscar' && resto[0]) return ['GET', `/agente/buscar${q({ q: resto.join(' ') })}`];
   if (orden === 'estilo' && resto[0]) return ['GET', `/agente/estilo${q({ chat: resto[0] })}`];
+  if (orden === 'ordenes' || orden === 'ordenes-ahora') return ['POST', '/agente/ordenes', {}];
   if (orden === 'imagen' && resto[1]) return ['GET', `/agente/imagen${q({ chat: resto[0], mensaje: resto[1] })}`];
   if (orden === 'borrar' && resto[1]) return ['POST', '/agente/borrar', { chat: resto[0], mensaje: resto[1] }];
   if ((orden === 'borrador' || orden === 'enviar') && resto[0]) {
@@ -56,16 +58,38 @@ async function guardarImagen({ mimetype, datos, descripcion }) {
   console.log(JSON.stringify({ archivo, descripcion }, null, 1));
 }
 
-function porSsh(servidor, carga, alTerminar) {
+// Sin `capturar`, la salida del otro equipo pasa directa; con `capturar`, se devuelve ya leída.
+function porSsh(servidor, carga, capturar) {
   if (servidor.startsWith('-')) throw new Error('Servidor no válido');
-  const p = spawn('ssh', ['-o', 'ConnectTimeout=10', '-o', 'ServerAliveInterval=60', servidor, 'node resumen-whatsapp/skill/whatsapp/wa.mjs --entrada'], { stdio: ['pipe', alTerminar ? 'pipe' : 'inherit', 'inherit'] });
+  const p = spawn('ssh', ['-o', 'ConnectTimeout=10', '-o', 'ServerAliveInterval=60', servidor, 'node resumen-whatsapp/skill/whatsapp/wa.mjs --entrada'], { stdio: ['pipe', capturar ? 'pipe' : 'inherit', 'inherit'] });
   let salida = '';
   p.stdout?.setEncoding('utf8').on('data', (d) => { salida += d; });
-  p.on('close', async (codigo) => {
-    process.exitCode = codigo ?? 1;
-    if (alTerminar && codigo === 0) await alTerminar(JSON.parse(salida));
-  });
   p.stdin.end(JSON.stringify(carga));
+  return new Promise((resolver, rechazar) => p.on('close', (codigo) => {
+    process.exitCode = codigo ?? 1;
+    if (!capturar) return resolver();
+    if (codigo !== 0) return rechazar(new Error('No se pudo consultar el otro equipo'));
+    process.exitCode = 0;
+    resolver(JSON.parse(salida));
+  }));
+}
+
+// Espera órdenes del dueño. Cada vuelta es una consulta corta: si se corta la conexión, no se pierde ninguna.
+async function esperarOrdenes(consultar) {
+  const cada = Number(process.env.AJOLOTE_INTERVALO_MS ?? 20_000);
+  const limite = Date.now() + Number(process.env.AJOLOTE_ESPERA_MS ?? 12 * 60 * 60 * 1000);
+  let fallos = 0;
+  for (;;) {
+    try {
+      const r = await consultar();
+      fallos = 0;
+      if (r.ordenes.length > 0) return r;
+    } catch (e) {
+      if (e.estado === 401 || e.estado === 404 || ++fallos >= 30) throw e;
+    }
+    if (Date.now() >= limite) return { ordenes: [], nota: 'Sin órdenes en el tiempo de espera' };
+    await new Promise((r) => setTimeout(r, cada));
+  }
 }
 
 // Vigila un chat hasta que escriba alguien más después de `desde` (o de tu último mensaje).
@@ -103,7 +127,12 @@ async function main() {
   const espera = args[0] === 'esperar' && args[1];
   const [metodo, ruta, cuerpo] = pedido(espera ? ['chat', args[1], '200'] : args, entrada);
   const servidor = reenviado ? '' : servidorRemoto();
-  if (servidor) return porSsh(servidor, { args, entrada }, args[0] === 'imagen' ? guardarImagen : null);
+  if (servidor && args[0] === 'ordenes') {
+    const r = await esperarOrdenes(() => porSsh(servidor, { args: ['ordenes-ahora'], entrada: '' }, true));
+    return console.log(JSON.stringify(r, null, 1));
+  }
+  if (servidor && args[0] === 'imagen') return guardarImagen(await porSsh(servidor, { args, entrada }, true));
+  if (servidor) return porSsh(servidor, { args, entrada });
   // Del .env del servicio solo se miran el puerto y la carpeta de datos.
   const env = await readFile(join(raiz, '.env'), 'utf8').catch(() => '');
   const deEnv = (nombre) => env.match(new RegExp(`^${nombre}=(.+)$`, 'm'))?.[1].trim();
@@ -119,7 +148,7 @@ async function main() {
     if (!r.ok) throw Object.assign(new Error(datos.error ?? `El servicio respondió ${r.status}`), { estado: r.status });
     return datos;
   };
-  const respuesta = await (espera ? esperar(consultar, args[2]) : consultar());
+  const respuesta = await (espera ? esperar(consultar, args[2]) : args[0] === 'ordenes' ? esperarOrdenes(consultar) : consultar());
   // Reenviado desde otro equipo: los bytes viajan tal cual y los guarda quien preguntó.
   if (args[0] === 'imagen' && !reenviado) return guardarImagen(respuesta);
   console.log(JSON.stringify(respuesta, null, 1));

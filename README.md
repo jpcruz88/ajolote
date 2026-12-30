@@ -85,7 +85,7 @@ Antes de usarlo hay que crear la instancia, escanear el código QR y configurar 
 ln -s "$PWD/skill/whatsapp" ~/.claude/skills/whatsapp   # la skill se actualiza con git pull
 ```
 
-En el panel, enciende «Visible para el agente» en los chats de trabajo y pídele al agente que revise tus pendientes. Cuando lee un chat, las imágenes sin describir se mandan a Gemini, o a OpenRouter si Gemini no puede y pusiste su clave (hasta 30 por lectura, las más recientes) y puede abrir el archivo original con `wa.mjs imagen`. Si el servicio corre en otra máquina, `git config ajolote.servidor usuario@equipo` y el comando va por ssh (la carpeta allí debe ser `~/resumen-whatsapp`).
+En el panel, enciende «Visible para el agente» en los chats de trabajo y pídele al agente que revise tus pendientes. Si le pides que esté atento (`wa.mjs ordenes`), también puedes darle órdenes desde WhatsApp: escribe en un chat visible un mensaje que empiece con `@agente`. Los demás participantes de ese chat lo ven. Cuando lee un chat, las imágenes sin describir se mandan a Gemini, o a OpenRouter si Gemini no puede y pusiste su clave (hasta 30 por lectura, las más recientes) y puede abrir el archivo original con `wa.mjs imagen`. Si el servicio corre en otra máquina, `git config ajolote.servidor usuario@equipo` y el comando va por ssh (la carpeta allí debe ser `~/resumen-whatsapp`).
 
 La API del agente (`/agente/…`) pide la clave de `datos/clave-agente` y solo alcanza los chats marcados; en ellos puede enviar. Los mensajes que lee los escribe otra gente y podrían intentar engañarlo para que mande algo: marca solo chats en los que aceptes ese riesgo. No es un candado contra un agente que ya puede entrar a la máquina del servicio: esos permisos se limitan en el propio agente.
 

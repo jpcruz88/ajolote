@@ -426,7 +426,7 @@ export async function arrancar(env = process.env) {
   const claveAgente = join(dir, 'clave-agente');
   const manejar = crearRouter({
     enlaces: enlacesDe,
-    agente: crearApiAgente({ almacen, marcas: marcasAgente, borradores, envio, nombres, nombreDe: nombreDeChat, clave: () => leerClaveAgente(claveAgente),
+    agente: crearApiAgente({ almacen, marcas: marcasAgente, borradores, envio, nombres, nombreDe: nombreDeChat, clave: () => leerClaveAgente(claveAgente), archivoOrdenes: join(dir, 'agente-ordenes.json'),
       describir: (mensajes) => transcribirMedios({ mensajes, almacen, evolution, medios, avanza: () => {} }) }),
     webhook: crearManejador({ almacen, secreto: cfg.secreto, evolution, avisar: avisarEnMac, sincronizacion, alGuardarPropio: async (chat) => { if (chat === await propio()) revisarGuardados(); } }),
     conversacion: crearConversacion({ almacen, vigilados, nombrePara, nombres, version: pkg.version, dirReportes }),
