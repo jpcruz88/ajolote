@@ -117,6 +117,10 @@ function normalizar(d) {
     mimetype,
     fecha: new Date(ts * 1000).toISOString(),
   };
+  // Un reenviado lo escribió otra persona aunque salga de la cuenta del dueño: nunca cuenta como orden suya.
+  // Evolution pone la marca en data.contextInfo; se miran también las del propio mensaje.
+  const contextos = [d.contextInfo, msg.extendedTextMessage?.contextInfo, msg.imageMessage?.contextInfo, msg.audioMessage?.contextInfo];
+  if (contextos.some((c) => c?.isForwarded === true || Number(c?.forwardingScore) > 0)) parseado.reenviado = true;
   // Solo audio e imagen llevan el campo; el texto queda igual que antes.
   if (tipo !== 'texto') {
     parseado.base64 = base64;

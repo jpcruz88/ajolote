@@ -10,8 +10,8 @@ const MAX_RESULTADOS = 40;
 const MAX_EJEMPLOS = 30;
 const MAX_IMAGENES = 30; // por lectura: cada descripción es una llamada a la IA
 const REINTENTO_MS = 10 * 60 * 1000;
-// Una orden del dueño es un mensaje suyo que EMPIEZA así: a mitad de frase o reenviado no cuenta por accidente.
-const ORDEN = /^\s*@agente(?![\p{L}\p{N}_])[\s,:;.-]*/iu;
+// Una orden del dueño es un mensaje suyo que EMPIEZA así (a mitad de frase no cuenta) y que no es un reenvío.
+const ORDEN = /^\s*@gandalf(?![\p{L}\p{N}_])[\s,:;.-]*/iu;
 const VIGENCIA_ORDEN_MS = 12 * 60 * 60 * 1000;
 
 export async function leerClaveAgente(archivo) {
@@ -43,7 +43,7 @@ export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = a
     const ordenes = [];
     for (const c of await visibles()) {
       for (const m of await almacen.leer({ chat: c.chat })) {
-        if (!m.propio || m.fecha < desde || !ORDEN.test(m.texto ?? '') || entregadas[`${c.chat} ${m.id}`]) continue;
+        if (!m.propio || m.reenviado || m.fecha < desde || !ORDEN.test(m.texto ?? '') || entregadas[`${c.chat} ${m.id}`]) continue;
         entregadas[`${c.chat} ${m.id}`] = m.fecha;
         ordenes.push({ chat: c.chat, nombre: await nombreDe(c), grupo: c.esGrupo, id: m.id, fecha: formatoLocal(m.fecha), orden: m.texto.replace(ORDEN, '') });
       }
@@ -63,7 +63,7 @@ export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = a
     return turno;
   }
 
-  const comoOrden = { estado: 400, cuerpo: { error: 'Un mensaje tuyo no puede empezar con @agente: se tomaría como orden del dueño' } };
+  const comoOrden = { estado: 400, cuerpo: { error: 'Un mensaje tuyo no puede empezar con @Gandalf: se tomaría como orden del dueño' } };
   const fallidas = new Map(); // mediaId -> cuándo falló, para no insistir en cada lectura
   const descripcion = (m) => almacen.leerTranscripcion({ mediaId: m.mediaId, mimetype: m.mimetype });
 

@@ -16,7 +16,7 @@ const USO = `Uso: node wa.mjs <orden>
   borrador <id>         deja un borrador; lee {"texto":"…","motivo":"…","responde":"…"} por la entrada
   enviar <id>           envía ya; lee {"texto":"…","responde":"…"} por la entrada
   borrar <id> <mensaje> borra para todos un mensaje tuyo (id de mensaje de «chat»)
-  ordenes               se queda hasta que el dueño escriba «@agente …» en un chat visible
+  ordenes               se queda hasta que el dueño escriba «@Gandalf …» en un chat visible
   esperar <id> [desde]  se queda hasta que alguien conteste (para dejarlo en segundo plano)`;
 
 const aqui = dirname(fileURLToPath(import.meta.url));
