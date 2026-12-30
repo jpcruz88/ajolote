@@ -12,6 +12,9 @@ const MAX_IMAGENES = 30; // por lectura: cada descripción es una llamada a la I
 const REINTENTO_MS = 10 * 60 * 1000;
 // Una orden del dueño es un mensaje suyo que EMPIEZA así (a mitad de frase no cuenta) y que no es un reenvío.
 const ORDEN = /^\s*@gandalf(?![\p{L}\p{N}_])[\s,:;.-]*/iu;
+// Por audio no se puede decir «@»: la transcripción debe empezar con el nombre, admitiendo un saludo antes.
+// El nombre se acepta como lo suele escribir la transcripción (Gandalf, Gandal, Gandalv, Gan Dalf).
+const ORDEN_VOZ = /^[^\p{L}]*(?:(?:oye|oiga|hey|hola|ok|okey|bueno|a ver)(?![\p{L}])[^\p{L}]*)*g[aá]n[\s-]?d[h]?[aá]l(?:ph|f|v)?e?(?![\p{L}\p{N}_])[\s,:;.!¡-]*/iu;
 const VIGENCIA_ORDEN_MS = 12 * 60 * 60 * 1000;
 // Un chat está «seguido» si alguien lo consultó hace menos de esto: cubre lo que tarda en atender y volver a esperar.
 const SEGUIDO_MS = 3 * 60 * 1000;
@@ -42,6 +45,20 @@ export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = a
   const seguidos = new Map(); // chat -> última consulta de quien lo sigue
   const arranque = ahora();
 
+  // La orden que hay en un mensaje propio, o null. El audio aún sin transcribir se transcribe aquí, para no
+  // esperar a la ronda de cada diez minutos.
+  async function textoOrden(m) {
+    if (ORDEN.test(m.texto ?? '')) return m.texto.replace(ORDEN, '');
+    if (m.tipo !== 'audio') return null;
+    let dicho = await descripcion(m);
+    if (!dicho && describir && ahora() - (fallidas.get(m.mediaId) ?? -Infinity) >= REINTENTO_MS) {
+      await describir([{ ...m }]);
+      dicho = await descripcion(m);
+      if (!dicho) fallidas.set(m.mediaId, ahora());
+    }
+    return ORDEN_VOZ.test(dicho ?? '') ? dicho.replace(ORDEN_VOZ, '') : null;
+  }
+
   // Cada orden se entrega una sola vez (se anota antes de darla): repetirla podría mandar dos mensajes.
   async function entregarOrdenes(mio) {
     const repartiendo = ahora() - arranque >= ARRANQUE_MS;
@@ -52,9 +69,11 @@ export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = a
       // Lo de un chat seguido es de quien lo sigue; lo demás, de quien esté escuchando.
       if (c.chat !== mio && (!repartiendo || ahora() - (seguidos.get(c.chat) ?? -Infinity) < SEGUIDO_MS)) continue;
       for (const m of await almacen.leer({ chat: c.chat })) {
-        if (!m.propio || m.reenviado || m.fecha < desde || !ORDEN.test(m.texto ?? '') || entregadas[`${c.chat} ${m.id}`]) continue;
+        if (!m.propio || m.reenviado || m.fecha < desde || entregadas[`${c.chat} ${m.id}`]) continue;
+        const orden = await textoOrden(m);
+        if (orden === null) continue;
         entregadas[`${c.chat} ${m.id}`] = m.fecha;
-        ordenes.push({ chat: c.chat, nombre: await nombreDe(c), grupo: c.esGrupo, id: m.id, fecha: formatoLocal(m.fecha), orden: m.texto.replace(ORDEN, '') });
+        ordenes.push({ chat: c.chat, nombre: await nombreDe(c), grupo: c.esGrupo, id: m.id, fecha: formatoLocal(m.fecha), orden });
       }
     }
     if (ordenes.length > 0) {
