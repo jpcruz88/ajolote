@@ -1,4 +1,4 @@
-// El único camino por el que Ajolote envía mensajes. Lo llaman el panel y el agente del dueño (chats visibles).
+// El único camino por el que Gandalf envía mensajes. Lo llaman el panel y el agente del dueño (chats visibles).
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { textoValido, errorDeEntrada } from './borradores.js';
@@ -6,7 +6,7 @@ import { participantes, etiquetar } from './nombres.js';
 
 const DE_WHATSAPP = /@(s\.whatsapp\.net|g\.us|lid)$/;
 
-// Lo que manda Ajolote sale como mensaje del dueño. Se anota su texto (antes de enviarlo, para no llegar
+// Lo que manda Gandalf sale como mensaje del dueño. Se anota su texto (antes de enviarlo, para no llegar
 // tarde al webhook) y así se distingue de lo que el dueño escribe. De antes de existir el registro no se sabe.
 export function crearRegistroEnvios({ archivo, ahora = Date.now }) {
   let cola = Promise.resolve();

@@ -107,7 +107,7 @@ test('«imagen» deja el archivo en disco y no imprime los bytes', async () => {
   await new Promise((r) => s.listen(0, '127.0.0.1', r));
   await writeFile(join(dir, 'clave'), 'k\n');
   try {
-    await revisar(await correr(['imagen', A, 'F1'], { AJOLOTE_URL: `http://127.0.0.1:${s.address().port}`, AJOLOTE_CLAVE_ARCHIVO: join(dir, 'clave'), AJOLOTE_SERVIDOR: '' }));
+    await revisar(await correr(['imagen', A, 'F1'], { GANDALF_URL: `http://127.0.0.1:${s.address().port}`, GANDALF_CLAVE_ARCHIVO: join(dir, 'clave'), GANDALF_SERVIDOR: '' }));
     assert.deepEqual(rutas, [`/agente/imagen?${new URLSearchParams({ chat: A, mensaje: 'F1' })}`]);
   } finally { s.close(); await rm(dir, { recursive: true, force: true }); }
 });
@@ -116,6 +116,6 @@ test('«imagen» por ssh escribe el archivo en este equipo', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'wa-ssh-'));
   await writeFile(join(dir, 'ssh'), `#!/bin/sh\ncat >/dev/null\nprintf '%s' '${RESPUESTA}'\n`);
   await chmod(join(dir, 'ssh'), 0o755);
-  try { await revisar(await correr(['imagen', A, 'F1'], { PATH: `${dir}:${process.env.PATH}`, AJOLOTE_SERVIDOR: 'otro-equipo' })); }
+  try { await revisar(await correr(['imagen', A, 'F1'], { PATH: `${dir}:${process.env.PATH}`, GANDALF_SERVIDOR: 'otro-equipo' })); }
   finally { await rm(dir, { recursive: true, force: true }); }
 });

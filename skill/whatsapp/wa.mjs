@@ -1,5 +1,5 @@
 // Comando del agente: lee los chats visibles, deja borradores y envía.
-// Si el servicio corre en otro equipo (`git config ajolote.servidor` o AJOLOTE_SERVIDOR), se reenvía por ssh;
+// Si el servicio corre en otro equipo (`git config gandalf.servidor` o GANDALF_SERVIDOR), se reenvía por ssh;
 // las órdenes y los textos viajan por la entrada estándar, nunca en la línea de comandos remota.
 import { readFile, writeFile, mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -44,8 +44,8 @@ function pedido([orden, ...resto], entrada) {
 }
 
 function servidorRemoto() {
-  if (process.env.AJOLOTE_SERVIDOR !== undefined) return process.env.AJOLOTE_SERVIDOR;
-  try { return execFileSync('git', ['-C', raiz, 'config', '--get', 'ajolote.servidor'], { encoding: 'utf8' }).trim(); } catch { return ''; }
+  if (process.env.GANDALF_SERVIDOR !== undefined) return process.env.GANDALF_SERVIDOR;
+  try { return execFileSync('git', ['-C', raiz, 'config', '--get', 'gandalf.servidor'], { encoding: 'utf8' }).trim(); } catch { return ''; }
 }
 
 async function leerEntrada() {
@@ -59,7 +59,7 @@ async function leerEntrada() {
 async function guardarImagen({ mimetype, datos, descripcion, nombre }) {
   // Del nombre original solo se toma la extensión: nunca decide dónde se escribe.
   const extension = /\.([a-z0-9]{1,8})$/i.exec(nombre ?? '')?.[1].toLowerCase() ?? { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' }[mimetype] ?? 'bin';
-  const archivo = join(await mkdtemp(join(tmpdir(), 'ajolote-imagen-')), `${nombre ? 'documento' : 'imagen'}.${extension}`);
+  const archivo = join(await mkdtemp(join(tmpdir(), 'gandalf-imagen-')), `${nombre ? 'documento' : 'imagen'}.${extension}`);
   await writeFile(archivo, Buffer.from(datos, 'base64'), { mode: 0o600 });
   console.log(JSON.stringify({ archivo, descripcion }, null, 1));
 }
@@ -82,8 +82,8 @@ function porSsh(servidor, carga, capturar) {
 
 // Espera órdenes del dueño. Cada vuelta es una consulta corta: si se corta la conexión, no se pierde ninguna.
 async function esperarOrdenes(consultar) {
-  const cada = Number(process.env.AJOLOTE_INTERVALO_MS ?? 20_000);
-  const limite = Date.now() + Number(process.env.AJOLOTE_ESPERA_MS ?? 12 * 60 * 60 * 1000);
+  const cada = Number(process.env.GANDALF_INTERVALO_MS ?? 20_000);
+  const limite = Date.now() + Number(process.env.GANDALF_ESPERA_MS ?? 12 * 60 * 60 * 1000);
   let fallos = 0;
   for (;;) {
     try {
@@ -101,8 +101,8 @@ async function esperarOrdenes(consultar) {
 // Vigila un chat hasta que escriba alguien más después de `desde` (o de tu último mensaje), o hasta que el
 // dueño dé una orden. Como en «ordenes», cada vuelta es una consulta corta: nada queda corriendo en otro equipo.
 async function esperar(consultar, desde) {
-  const cada = Number(process.env.AJOLOTE_INTERVALO_MS ?? 20_000);
-  const limite = Date.now() + Number(process.env.AJOLOTE_ESPERA_MS ?? 12 * 60 * 60 * 1000);
+  const cada = Number(process.env.GANDALF_INTERVALO_MS ?? 20_000);
+  const limite = Date.now() + Number(process.env.GANDALF_ESPERA_MS ?? 12 * 60 * 60 * 1000);
   let marca = desde;
   let anteriores = 0;
   let fallos = 0;
@@ -182,9 +182,9 @@ async function cliente() {
   const env = await readFile(join(raiz, '.env'), 'utf8').catch(() => '');
   const deEnv = (nombre) => env.match(new RegExp(`^${nombre}=(.+)$`, 'm'))?.[1].trim();
   const carpeta = resolve(raiz, deEnv('DATOS_DIR') ?? 'datos');
-  const clave = (await readFile(process.env.AJOLOTE_CLAVE_ARCHIVO ?? join(carpeta, 'clave-agente'), 'utf8')).trim();
+  const clave = (await readFile(process.env.GANDALF_CLAVE_ARCHIVO ?? join(carpeta, 'clave-agente'), 'utf8')).trim();
   return async (metodo, ruta, cuerpo) => {
-    const r = await fetch(`${process.env.AJOLOTE_URL ?? `http://127.0.0.1:${deEnv('PUERTO') ?? 3100}`}${ruta}`, {
+    const r = await fetch(`${process.env.GANDALF_URL ?? `http://127.0.0.1:${deEnv('PUERTO') ?? 3100}`}${ruta}`, {
       method: metodo,
       headers: { 'x-clave-agente': clave, ...(cuerpo ? { 'content-type': 'application/json' } : {}) },
       body: cuerpo ? JSON.stringify(cuerpo) : undefined,

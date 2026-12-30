@@ -92,7 +92,7 @@ test('un mensaje reenviado llega marcado, venga donde venga la marca', () => {
 const WA = fileURLToPath(new URL('../skill/whatsapp/wa.mjs', import.meta.url));
 const UNA = JSON.stringify({ ordenes: [{ chat: A, id: '1', orden: 'revisa' }] });
 const correr = (env) => new Promise((resolver) => {
-  const p = spawn(process.execPath, [WA, 'ordenes'], { env: { ...process.env, AJOLOTE_INTERVALO_MS: '10', ...env } });
+  const p = spawn(process.execPath, [WA, 'ordenes'], { env: { ...process.env, GANDALF_INTERVALO_MS: '10', ...env } });
   let salida = '';
   let error = '';
   p.stdout.on('data', (d) => { salida += d; });
@@ -112,7 +112,7 @@ test('«ordenes» espera hasta que llegue una', async () => {
   await new Promise((r) => s.listen(0, '127.0.0.1', r));
   await writeFile(join(dir, 'clave'), 'k\n');
   try {
-    const r = await correr({ AJOLOTE_URL: `http://127.0.0.1:${s.address().port}`, AJOLOTE_CLAVE_ARCHIVO: join(dir, 'clave'), AJOLOTE_SERVIDOR: '' });
+    const r = await correr({ GANDALF_URL: `http://127.0.0.1:${s.address().port}`, GANDALF_CLAVE_ARCHIVO: join(dir, 'clave'), GANDALF_SERVIDOR: '' });
     assert.deepEqual(JSON.parse(r.salida), JSON.parse(UNA));
     assert.deepEqual(pedidos, Array(3).fill('POST /agente/ordenes'));
   } finally { s.close(); await rm(dir, { recursive: true, force: true }); }
@@ -125,7 +125,7 @@ test('«ordenes» por ssh hace una conexión por vuelta y aguanta un corte', asy
   await writeFile(join(dir, 'ssh'), `#!/bin/sh\ncat >/dev/null\nprintf x >> '${cuenta}'\ncase $(wc -c < '${cuenta}' | tr -d ' ') in\n1) exit 255;;\n2) printf '{"ordenes":[]}';;\n*) printf '%s' '${UNA}';;\nesac\n`);
   await chmod(join(dir, 'ssh'), 0o755);
   try {
-    const r = await correr({ PATH: `${dir}:${process.env.PATH}`, AJOLOTE_SERVIDOR: 'otro-equipo' });
+    const r = await correr({ PATH: `${dir}:${process.env.PATH}`, GANDALF_SERVIDOR: 'otro-equipo' });
     assert.deepEqual([r.codigo, JSON.parse(r.salida)], [0, JSON.parse(UNA)]);
     assert.equal(await readFile(cuenta, 'utf8'), 'xxx');
   } finally { await rm(dir, { recursive: true, force: true }); }

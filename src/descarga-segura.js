@@ -60,7 +60,7 @@ export async function descargar(direccion, { resolver = resolverDns, pedir = ped
   const signal = AbortSignal.timeout(timeoutMs);
   for (let salto = 0; salto <= maxRedirecciones; salto++) {
     const ip = await comprobar(url, resolver);
-    const r = await pedir(url, { ip, signal, cabeceras: { 'user-agent': 'Mozilla/5.0 (compatible; Ajolote)', 'accept-language': 'es,en', 'accept-encoding': 'identity', ...cabeceras } });
+    const r = await pedir(url, { ip, signal, cabeceras: { 'user-agent': 'Mozilla/5.0 (compatible; Gandalf)', 'accept-language': 'es,en', 'accept-encoding': 'identity', ...cabeceras } });
     const estado = r.statusCode;
     if (estado >= 300 && estado < 400 && r.headers.location) {
       r.destroy();

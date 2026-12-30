@@ -48,7 +48,7 @@ test('sin servidor configurado actualiza la copia local y reinicia el servicio',
 }));
 
 test('con servidor en la configuración de git despliega allí por ssh y no toca esta máquina', con(async ({ repo, git, desplegar, llamadas }) => {
-  git(repo, 'config', 'ajolote.servidor', 'alguien@otra.local');
+  git(repo, 'config', 'gandalf.servidor', 'alguien@otra.local');
   const r = desplegar();
   assert.equal(r.status, 0, r.stderr);
   const hechas = await llamadas();

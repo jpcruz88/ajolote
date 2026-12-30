@@ -2,11 +2,11 @@
 # Lleva lo que está en main a la copia que corre el servicio y lo reinicia.
 # Uso, desde cualquier copia del repo: npm run desplegar
 # - El servicio en esta máquina: copia en ~/resumen-whatsapp (se cambia con DESTINO).
-# - El servicio en otra máquina: `git config ajolote.servidor usuario@equipo` (o DESPLEGAR_EN=…). Se hace por ssh;
+# - El servicio en otra máquina: `git config gandalf.servidor usuario@equipo` (o DESPLEGAR_EN=…). Se hace por ssh;
 #   ahí DESTINO es la ruta en ese equipo, por omisión resumen-whatsapp dentro de su carpeta personal.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-SERVIDOR="${DESPLEGAR_EN:-$(git config --get ajolote.servidor || true)}"
+SERVIDOR="${DESPLEGAR_EN:-$(git config --get gandalf.servidor || true)}"
 [[ "$SERVIDOR" != -* ]] || { echo "Servidor no válido: $SERVIDOR" >&2; exit 1; }
 
 [[ -z "$(git status --porcelain)" ]] || { echo "Hay cambios sin commit: haz commit y push antes de desplegar." >&2; exit 1; }

@@ -83,7 +83,7 @@ test('«esperar» dice qué chat sigue al pedir las órdenes', async () => {
   const WA = fileURLToPath(new URL('../skill/whatsapp/wa.mjs', import.meta.url));
   try {
     await new Promise((resolver) => {
-      const p = spawn(process.execPath, [WA, 'esperar', A], { env: { ...process.env, AJOLOTE_URL: `http://127.0.0.1:${s.address().port}`, AJOLOTE_CLAVE_ARCHIVO: join(dir, 'clave'), AJOLOTE_SERVIDOR: '' }, stdio: 'ignore' });
+      const p = spawn(process.execPath, [WA, 'esperar', A], { env: { ...process.env, GANDALF_URL: `http://127.0.0.1:${s.address().port}`, GANDALF_CLAVE_ARCHIVO: join(dir, 'clave'), GANDALF_SERVIDOR: '' }, stdio: 'ignore' });
       p.on('close', resolver);
     });
     assert.deepEqual(cuerpos, [{ chat: A }]);

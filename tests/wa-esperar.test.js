@@ -28,7 +28,7 @@ async function esperar(vueltas, args = [], extra = {}, ordenes = []) {
   });
   await new Promise((r) => s.listen(0, '127.0.0.1', r));
   await writeFile(join(dir, 'clave'), 'k');
-  const env = { ...process.env, AJOLOTE_URL: `http://127.0.0.1:${s.address().port}`, AJOLOTE_CLAVE_ARCHIVO: join(dir, 'clave'), AJOLOTE_SERVIDOR: '', AJOLOTE_INTERVALO_MS: '10', AJOLOTE_ESPERA_MS: '2000', ...extra };
+  const env = { ...process.env, GANDALF_URL: `http://127.0.0.1:${s.address().port}`, GANDALF_CLAVE_ARCHIVO: join(dir, 'clave'), GANDALF_SERVIDOR: '', GANDALF_INTERVALO_MS: '10', GANDALF_ESPERA_MS: '2000', ...extra };
   try {
     return await new Promise((resolver) => {
       const p = spawn(process.execPath, [WA, 'esperar', CHAT, ...args], { env });
@@ -66,7 +66,7 @@ test('un corte del servicio no la tumba; un chat que dejó de ser visible sí', 
 });
 
 test('si nadie contesta, termina y lo dice', async () => {
-  const r = await esperar([BASE], [], { AJOLOTE_ESPERA_MS: '100' });
+  const r = await esperar([BASE], [], { GANDALF_ESPERA_MS: '100' });
   assert.equal(r.codigo, 0);
   assert.deepEqual([r.salida.nuevos, r.salida.ultimo], [[], 'b']);
 });
@@ -86,7 +86,7 @@ async function porSsh(respuestas) {
   const casos = respuestas.map((r, i) => `${i === respuestas.length - 1 ? '*' : i + 1}) printf '%s' '${r}';;`).join('\n');
   await writeFile(join(dir, 'ssh'), `#!/bin/sh\ncat >> '${registro}'\necho >> '${registro}'\ncase $(wc -l < '${registro}' | tr -d ' ') in\n${casos}\nesac\n`);
   await chmod(join(dir, 'ssh'), 0o755);
-  const env = { ...process.env, PATH: `${dir}:${process.env.PATH}`, AJOLOTE_SERVIDOR: 'otro-equipo', AJOLOTE_INTERVALO_MS: '10', AJOLOTE_ESPERA_MS: '5000' };
+  const env = { ...process.env, PATH: `${dir}:${process.env.PATH}`, GANDALF_SERVIDOR: 'otro-equipo', GANDALF_INTERVALO_MS: '10', GANDALF_ESPERA_MS: '5000' };
   try {
     const r = await new Promise((resolver) => {
       const p = spawn(process.execPath, [WA, 'esperar', CHAT], { env });
@@ -125,7 +125,7 @@ async function reenviado(args, responder) {
   await writeFile(join(dir, 'clave'), 'k');
   try {
     const r = await new Promise((resolver) => {
-      const p = spawn(process.execPath, [WA, '--entrada'], { env: { ...process.env, AJOLOTE_URL: `http://127.0.0.1:${s.address().port}`, AJOLOTE_CLAVE_ARCHIVO: join(dir, 'clave') } });
+      const p = spawn(process.execPath, [WA, '--entrada'], { env: { ...process.env, GANDALF_URL: `http://127.0.0.1:${s.address().port}`, GANDALF_CLAVE_ARCHIVO: join(dir, 'clave') } });
       let salida = '';
       p.stdout.on('data', (d) => { salida += d; });
       p.on('close', (codigo) => resolver({ codigo, salida }));

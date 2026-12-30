@@ -195,7 +195,7 @@ export function renderReporte({ chat, nombre, desde, hasta, markdown, resumen, m
   const pestanas = resumen && !vacio
     ? `<div class="barra-pestanas"><div class="pestanas" role="tablist" aria-label="Secciones del resumen"><button type="button" role="tab" id="tab-resumen" aria-selected="true" aria-controls="panel-resumen">Resumen</button><button type="button" role="tab" id="tab-tareas" aria-selected="false" aria-controls="panel-tareas">Tareas <span class="cuenta">${resumen.tareas.length}</span></button></div>${verConversacion}</div>\n`
     : (verConversacion ? `<div class="barra-pestanas">${verConversacion}</div>\n` : '');
-  const pie = version ? `<footer class="pie">Ajolote v${escaparHtml(version)} · Desarrollado por JP</footer>` : '';
+  const pie = version ? `<footer class="pie">Gandalf v${escaparHtml(version)} · Desarrollado por JP</footer>` : '';
   return `<!doctype html>
 <html lang="es">
 <head>

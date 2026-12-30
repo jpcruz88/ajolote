@@ -1,9 +1,9 @@
 ---
 name: whatsapp
-description: Lee los chats de WhatsApp de trabajo del usuario a través de Ajolote, analiza lo pendiente y contesta como lo haría él, etiquetando personas y citando mensajes. Úsala cuando pida revisar sus WhatsApp o sus pendientes de WhatsApp, saber qué le pidieron, buscar algo que se habló, redactar una respuesta o mandar un mensaje.
+description: Lee los chats de WhatsApp de trabajo del usuario a través de Gandalf, analiza lo pendiente y contesta como lo haría él, etiquetando personas y citando mensajes. Úsala cuando pida revisar sus WhatsApp o sus pendientes de WhatsApp, saber qué le pidieron, buscar algo que se habló, redactar una respuesta o mandar un mensaje.
 ---
 
-# WhatsApp por Ajolote
+# WhatsApp por Gandalf
 
 El comando es `wa.mjs`, en la misma carpeta que este archivo:
 

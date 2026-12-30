@@ -88,7 +88,10 @@ test('la lista trae buscador, filtro Todos/Personas/Grupos y es una página móv
   assert.match(html, /data-tipo="grupo"/);
   assert.match(html, /data-tipo="persona"/);
   assert.ok(html.includes(String.raw`[\u0300-\u036f]`), 'el buscador ignora acentos');
-  assert.match(html, /Ajolote v\d+\.\d+\.\d+ · Desarrollado por JP/);
+  assert.match(html, /Gandalf v\d+\.\d+\.\d+ · Desarrollado por JP/);
+  // El mago es la marca: icono de la pestaña y del encabezado.
+  assert.match(html, /<link rel="icon" href="data:image\/png;base64,/);
+  assert.match(html, /<span class="logo"><\/span>/);
 });
 
 test('ya no existe la idea de vigilar: ni botones ni ruta', async () => {

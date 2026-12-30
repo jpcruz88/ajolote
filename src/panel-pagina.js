@@ -3,6 +3,7 @@
 //   paginaChat()  un chat: periodo, "Generar resumen" y "Ver conversación".
 // Sin dependencias: HTML + CSS + JS en línea. Los datos del servidor llegan solo por atributos ya
 // escapados; el JS no inyecta HTML con datos ajenos.
+import { readFileSync } from 'node:fs';
 import { escaparHtml } from './reporte.js';
 import { TOKENS } from './estilos.js';
 import { etiquetaRango, etiquetaReciente, diaLocal } from './fechas.js';
@@ -18,9 +19,8 @@ const JS_RESPONDER = recurso('panel-responder.js');
 // En cada pantalla que cambia de chat sin recargar van juntos: el detalle nuevo puede traer la caja de respuesta.
 const JS_PANTALLA_CHAT = `${JS_CHAT}</script>\n<script>${JS_RESPONDER}`;
 
-const GLOBO = '<path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4.5 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="M8 9h8M8 12h5"/>';
+const MARCA = `data:image/png;base64,${readFileSync(new URL('./web/marca.png', import.meta.url), 'base64')}`;
 const svg = (interior) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${interior}</svg>`;
-const FAVICON = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#008069"/><g transform="translate(4 4)" fill="none" stroke="#fff" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${GLOBO}</g></svg>`);
 const ICONO_GRUPO = '<circle cx="9" cy="8" r="3"/><path d="M3.5 19c.5-3 2.8-5 5.5-5s5 2 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.2c2.4.2 4.2 1.9 4.7 4.3"/>';
 const ICONO_BUSCAR = svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>');
 const ICONO_FLECHA = svg('<path d="m9 6 6 6-6 6"/>').replace('<svg ', '<svg class="flecha" ');
@@ -40,8 +40,9 @@ function documento(titulo, cuerpo, scripts) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>${escaparHtml(titulo)}</title>
-<link rel="icon" href="${FAVICON}">
-<style>${CSS}</style>
+<link rel="icon" href="${MARCA}">
+<style>${CSS}
+:root { --marca: url("${MARCA}"); }</style>
 </head>
 <body>
 ${cuerpo}
@@ -50,7 +51,7 @@ ${scripts}
 </html>`;
 }
 
-const pie = (version) => `<footer class="pie">Ajolote v${escaparHtml(version)} · Desarrollado por JP</footer>`;
+const pie = (version) => `<footer class="pie">Gandalf v${escaparHtml(version)} · Desarrollado por JP</footer>`;
 
 // Foto de perfil encima de la inicial (o del icono de grupo): si no hay foto, la inicial queda a la vista.
 function avatar(c) {
@@ -99,7 +100,7 @@ ${chats.map((c) => fila(c, ahora, c.jid === activo)).join('\n')}
 </ul>
 <button type="button" class="boton secundario" id="mas" hidden>Mostrar más</button></div>`;
   return `<aside class="lateral" aria-label="Chats">
-<div class="lat-cab"><span class="logo">${svg(GLOBO)}</span><p class="marca"><a href="/">Ajolote</a></p><a class="icono-lat" href="/ajustes" aria-label="Ajustes"${activo === 'ajustes' ? ' aria-current="page"' : ''}>${ICONO_AJUSTES}</a></div>
+<div class="lat-cab"><span class="logo"></span><p class="marca"><a href="/">Gandalf</a></p><a class="icono-lat" href="/ajustes" aria-label="Ajustes"${activo === 'ajustes' ? ' aria-current="page"' : ''}>${ICONO_AJUSTES}</a></div>
 <p class="lat-preguntar"><a class="boton secundario" href="/preguntar"${activo === 'preguntar' ? ' aria-current="page"' : ''}>Preguntar</a><a class="boton secundario" href="/guardados"${activo === 'guardados' ? ' aria-current="page"' : ''}>Guardados</a></p>${chats.some((c) => c.borrador) ? `\n<p class="lat-borradores"><a href="/borradores"${activo === 'borradores' ? ' aria-current="page"' : ''}>Borradores (${chats.filter((c) => c.borrador).length})</a></p>` : ''}
 <div class="aviso-global"><p id="aviso" class="msg error" role="alert"${aviso ? '' : ' hidden'}>${escaparHtml(aviso)}</p></div>
 ${conSync ? bloqueSync() : ''}
@@ -272,9 +273,9 @@ ${pie(version)}
 export function pagina(chats, version, aviso = '', ahora = new Date()) {
   const cuerpo = `<div class="app">
 ${lateral(chats, version, aviso, ahora, null)}
-<main class="detalle detalle-vacio solo-escritorio"><div><span class="vacio-logo">${svg(GLOBO)}</span><h2>Elige un chat</h2><p>Su resumen o su conversación aparecen aquí.</p></div></main>
+<main class="detalle detalle-vacio solo-escritorio"><div><span class="vacio-logo"></span><h2>Elige un chat</h2><p>Su resumen o su conversación aparecen aquí.</p></div></main>
 </div>`;
-  return documento('Ajolote', cuerpo, `<script>${JS_LISTA}</script>\n<script>${JS_PANTALLA_CHAT}</script>`);
+  return documento('Gandalf', cuerpo, `<script>${JS_LISTA}</script>\n<script>${JS_PANTALLA_CHAT}</script>`);
 }
 
 // La caja para contestar; con borrador del agente se abre ya llena.
@@ -330,7 +331,7 @@ ${lateral(chats, version, aviso, ahora, c.jid)}
 ${avatar(c)}
 <div class="det-cab"><h1>${nombre}</h1><p class="suave">${meta}</p></div>${c.renombrable ? `<button type="button" class="renombrar-chat" data-jid="${escaparHtml(c.jid)}" data-nombre="${nombre}">Renombrar</button>` : ''}${c.incluido === undefined ? '' : `<label class="incluir"><input type="checkbox" data-incluir="${escaparHtml(c.jid)}"${c.incluido ? ' checked' : ''}> Incluir en Preguntar</label>`}${c.responde && !c.responde.sinConfirmar ? `<label class="incluir agente"><input type="checkbox" data-agente="${escaparHtml(c.jid)}"${c.responde.agente ? ' checked' : ''}> Visible para el agente</label>` : ''}</header>
 <details class="quitar"><summary>Ocultar o eliminar</summary>
-<p class="suave">Ocultar: sale de la lista y de «Preguntar»; lo recuperas en Ajustes. Eliminar: borra de Ajolote sus mensajes, fotos, audios y resúmenes, y no se guardan los nuevos. Lo borrado no se recupera. Tu WhatsApp no cambia.</p>
+<p class="suave">Ocultar: sale de la lista y de «Preguntar»; lo recuperas en Ajustes. Eliminar: borra de Gandalf sus mensajes, fotos, audios y resúmenes, y no se guardan los nuevos. Lo borrado no se recupera. Tu WhatsApp no cambia.</p>
 <p class="quitar-botones"><button type="button" class="boton secundario" data-fuera="ocultar" data-chat="${escaparHtml(c.jid)}">Ocultar</button><button type="button" class="boton secundario peligro" data-fuera="eliminar" data-chat="${escaparHtml(c.jid)}">Eliminar para siempre</button><span role="status"></span></p></details>
 <form id="form-resumen" data-chat="${escaparHtml(c.jid)}" data-nombre="${nombre}" novalidate aria-label="Pedir un resumen">
 <div class="barra-form">

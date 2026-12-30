@@ -80,7 +80,7 @@ test('wa.mjs pide la lista y manda un sticker', () => con(async () => {
   const dir = await mkdtemp(join(tmpdir(), 'wa-'));
   try {
     await writeFile(join(dir, 'clave'), 'k');
-    const env = { ...process.env, AJOLOTE_SERVIDOR: '', AJOLOTE_URL: `http://127.0.0.1:${servidor.address().port}`, AJOLOTE_CLAVE_ARCHIVO: join(dir, 'clave') };
+    const env = { ...process.env, GANDALF_SERVIDOR: '', GANDALF_URL: `http://127.0.0.1:${servidor.address().port}`, GANDALF_CLAVE_ARCHIVO: join(dir, 'clave') };
     const wa = (...args) => promisify(execFile)(process.execPath, [fileURLToPath(new URL('../skill/whatsapp/wa.mjs', import.meta.url)), ...args], { env });
     await wa('stickers');
     await wa('sticker', A, 'saludo', '1');

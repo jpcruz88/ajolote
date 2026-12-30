@@ -63,7 +63,7 @@ test('wa.mjs archivo lo deja en disco con su extensión', async () => {
   try {
     const { writeFile } = await import('node:fs/promises');
     await writeFile(join(dir, 'clave'), 'k');
-    const env = { ...process.env, AJOLOTE_SERVIDOR: '', AJOLOTE_URL: `http://127.0.0.1:${servidor.address().port}`, AJOLOTE_CLAVE_ARCHIVO: join(dir, 'clave') };
+    const env = { ...process.env, GANDALF_SERVIDOR: '', GANDALF_URL: `http://127.0.0.1:${servidor.address().port}`, GANDALF_CLAVE_ARCHIVO: join(dir, 'clave') };
     const { stdout } = await promisify(execFile)(process.execPath, [fileURLToPath(new URL('../skill/whatsapp/wa.mjs', import.meta.url)), 'archivo', A, 'DOC1'], { env });
     const { archivo } = JSON.parse(stdout);
     assert.equal(extname(archivo), '.md');

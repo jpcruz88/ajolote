@@ -1,6 +1,6 @@
 {
-  "name": "ajolote",
-  "version": "0.61.0",
+  "name": "gandalf",
+  "version": "0.62.0",
   "license": "MIT",
   "private": true,
   "type": "module",

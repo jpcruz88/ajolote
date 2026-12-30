@@ -1,15 +1,17 @@
 <div align="center">
 
-<img src="docs/img/logo.svg" alt="Logo de Ajolote: un ajolote rosa sonriendo" width="140">
+<img src="docs/img/logo.jpg" alt="Logo de Gandalf: un mago de sombrero morado programando" width="420">
 
-# Ajolote
+# G.A.N.D.A.L.F.
+
+<sub>Generative Autonomous Neural Development And Learning Framework</sub>
 
 **Tus chats, convertidos en pendientes.**
 
 Resume tus conversaciones de WhatsApp y te dice qué te pidieron, quién y para cuándo.<br>
 Corre en tu propio equipo. **Solo envía lo que tú apruebas en el panel.**
 
-[![pruebas](https://github.com/jpcruz88/ajolote/actions/workflows/pruebas.yml/badge.svg)](https://github.com/jpcruz88/ajolote/actions/workflows/pruebas.yml)
+[![pruebas](https://github.com/jpcruz88/gandalf/actions/workflows/pruebas.yml/badge.svg)](https://github.com/jpcruz88/gandalf/actions/workflows/pruebas.yml)
 [![licencia MIT](https://img.shields.io/badge/licencia-MIT-008069)](LICENSE)
 ![Node 26](https://img.shields.io/badge/node-%E2%89%A526-008069)
 ![sin dependencias](https://img.shields.io/badge/dependencias%20npm-0-008069)
@@ -29,7 +31,7 @@ Corre en tu propio equipo. **Solo envía lo que tú apruebas en el panel.**
 - **Conversación completa** como en el teléfono, con buscador, filtros de imágenes y audios.
 - **Pregúntale a tus chats:** marca los que quieras y pregunta; busca en sus resúmenes y mensajes, y cita de dónde sacó la respuesta.
 - **Responde desde el panel** y deja que tu agente de IA redacte: con la skill de `skill/whatsapp/`, un agente como Claude Code lee solo los chats que marques como «Visible para el agente», deja borradores y, cuando se lo pides, envía, etiqueta personas y responde citando el mensaje.
-- **Guardados:** cada enlace que te mandas a tu propio chat (repositorio, noticia o video) se abre una vez y queda como ficha: qué es, para qué sirve y cómo clonarlo o instalarlo. Procesa hasta 40 al día. El resumen de tu chat propio incluye lo que había en cada enlace. Cada chat lista sus resúmenes ya generados (abrirlos no gasta) y recuerda el último periodo. Cada chat se puede ocultar (se sigue guardando) o eliminar (se borra de Ajolote y no vuelve a entrar).
+- **Guardados:** cada enlace que te mandas a tu propio chat (repositorio, noticia o video) se abre una vez y queda como ficha: qué es, para qué sirve y cómo clonarlo o instalarlo. Procesa hasta 40 al día. El resumen de tu chat propio incluye lo que había en cada enlace. Cada chat lista sus resúmenes ya generados (abrirlos no gasta) y recuerda el último periodo. Cada chat se puede ocultar (se sigue guardando) o eliminar (se borra de Gandalf y no vuelve a entrar).
 - **No gasta dos veces:** un resumen ya hecho se reutiliza, y el panel muestra cuánto llevas gastado en Gemini.
 
 <table>
@@ -44,13 +46,13 @@ Corre en tu propio equipo. **Solo envía lo que tú apruebas en el panel.**
 ```mermaid
 flowchart LR
   W[WhatsApp] --> E[Evolution API<br>en Docker]
-  E -- webhook --> A[Ajolote<br>Node]
+  E -- webhook --> A[Gandalf<br>Node]
   A --> D[(Tu disco)]
   A -- solo el periodo que pides --> G[Gemini]
   A --> P[Panel web<br>127.0.0.1:3100]
 ```
 
-Si Evolution dice estar conectada pero perdió la conexión con WhatsApp (por ejemplo, tras quedarse sin su base de datos), Ajolote lo nota en unos 10 minutos, reinicia el contenedor y te avisa.
+Si Evolution dice estar conectada pero perdió la conexión con WhatsApp (por ejemplo, tras quedarse sin su base de datos), Gandalf lo nota en unos 10 minutos, reinicia el contenedor y te avisa.
 
 ## Empezar
 
@@ -58,8 +60,8 @@ Necesitas Node 26 o posterior, Docker y una clave de la API de Gemini. No hay de
 Opcionales: `ffmpeg` y `whisper.cpp` para transcribir los audios sin mandarlos fuera.
 
 ```bash
-git clone https://github.com/jpcruz88/ajolote.git
-cd ajolote
+git clone https://github.com/jpcruz88/gandalf.git
+cd gandalf
 cp .env.example .env      # pon tus claves
 docker compose up -d      # Evolution API y su Postgres
 npm start                 # panel en http://127.0.0.1:3100
@@ -85,7 +87,7 @@ Antes de usarlo hay que crear la instancia, escanear el código QR y configurar 
 ln -s "$PWD/skill/whatsapp" ~/.claude/skills/whatsapp   # la skill se actualiza con git pull
 ```
 
-En el panel, enciende «Visible para el agente» en los chats de trabajo y pídele al agente que revise tus pendientes. Si le pides que esté atento (`wa.mjs ordenes`), también puedes darle órdenes desde WhatsApp: escribe en un chat visible un mensaje que nombre a `@Gandalf` o «Gandalf» (si lo nombra otra persona del chat, el agente le contesta sin tomarlo como orden tuya). Los demás participantes de ese chat lo ven. Cuando lee un chat, las imágenes sin describir se mandan a Gemini, o a OpenRouter si Gemini no puede y pusiste su clave (hasta 30 por lectura, las más recientes) y puede abrir el archivo original con `wa.mjs imagen`. Si el servicio corre en otra máquina, `git config ajolote.servidor usuario@equipo` y el comando va por ssh (la carpeta allí debe ser `~/resumen-whatsapp`). También valen las notas de voz que empiecen con «Gandalf».
+En el panel, enciende «Visible para el agente» en los chats de trabajo y pídele al agente que revise tus pendientes. Si le pides que esté atento (`wa.mjs ordenes`), también puedes darle órdenes desde WhatsApp: escribe en un chat visible un mensaje que nombre a `@Gandalf` o «Gandalf» (si lo nombra otra persona del chat, el agente le contesta sin tomarlo como orden tuya). Los demás participantes de ese chat lo ven. Cuando lee un chat, las imágenes sin describir se mandan a Gemini, o a OpenRouter si Gemini no puede y pusiste su clave (hasta 30 por lectura, las más recientes) y puede abrir el archivo original con `wa.mjs imagen`. Si el servicio corre en otra máquina, `git config gandalf.servidor usuario@equipo` y el comando va por ssh (la carpeta allí debe ser `~/resumen-whatsapp`). También valen las notas de voz que empiecen con «Gandalf».
 
 Si pones imágenes `.webp` de 512×512 en `datos/stickers/` (el nombre del archivo es el del sticker), el agente puede mandarlas como stickers en los chats visibles.
 
@@ -93,7 +95,7 @@ La API del agente (`/agente/…`) pide la clave de `datos/clave-agente` y solo a
 
 ## Privacidad
 
-Ajolote guarda **todos** tus chats en tu disco, así que trátalo como tratarías tu teléfono.
+Gandalf guarda **todos** tus chats en tu disco, así que trátalo como tratarías tu teléfono.
 
 - Tu agente de IA recibe los mensajes de los chats que marcaste como visibles y los manda a su propio proveedor.
 - A la IA solo llega el chat y el periodo cuyo resumen pides. Si configuras DeepSeek u OpenRouter, ese texto puede ir a ellos.
@@ -143,4 +145,4 @@ Los `.plist` de `scripts/` son para macOS (launchd) y usan `/Users/TU-USUARIO`; 
 
 ---
 
-<sub>Ajolote es un proyecto independiente, sin relación con WhatsApp ni con Meta.</sub>
+<sub>Gandalf es un proyecto independiente, sin relación con WhatsApp ni con Meta.</sub>

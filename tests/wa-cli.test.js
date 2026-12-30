@@ -37,7 +37,7 @@ async function conServidor(fn) {
   });
   await new Promise((r) => s.listen(0, '127.0.0.1', r));
   await writeFile(join(dir, 'clave'), 'clave-buena\n');
-  const env = { AJOLOTE_URL: `http://127.0.0.1:${s.address().port}`, AJOLOTE_CLAVE_ARCHIVO: join(dir, 'clave'), AJOLOTE_SERVIDOR: '' };
+  const env = { GANDALF_URL: `http://127.0.0.1:${s.address().port}`, GANDALF_CLAVE_ARCHIVO: join(dir, 'clave'), GANDALF_SERVIDOR: '' };
   try { await fn({ dir, env, pedidos }); } finally { s.close(); await rm(dir, { recursive: true, force: true }); }
 }
 
@@ -74,7 +74,7 @@ test('con el servicio en otro equipo el texto viaja por la entrada, nunca en la 
   const ssh = join(dir, 'ssh');
   await writeFile(ssh, `#!/bin/sh\nprintf '%s\\n' "$@" > "${dir}/args"\ncat > "${dir}/stdin"\necho '{"ok":1}'\n`);
   await chmod(ssh, 0o755);
-  const r = await correr(['borrador', CHAT], { env: { ...env, AJOLOTE_SERVIDOR: 'yo@equipo', PATH: `${dir}:${process.env.PATH}` }, entrada: JSON.stringify({ texto: PELIGROSO }) });
+  const r = await correr(['borrador', CHAT], { env: { ...env, GANDALF_SERVIDOR: 'yo@equipo', PATH: `${dir}:${process.env.PATH}` }, entrada: JSON.stringify({ texto: PELIGROSO }) });
   assert.equal(r.codigo, 0);
   assert.deepEqual((await readFile(join(dir, 'args'), 'utf8')).trim().split('\n'), ['-o', 'ConnectTimeout=10', '-o', 'ServerAliveInterval=60', 'yo@equipo', 'node resumen-whatsapp/skill/whatsapp/wa.mjs --entrada']);
   assert.deepEqual(JSON.parse(await readFile(join(dir, 'stdin'), 'utf8')), { args: ['borrador', CHAT], entrada: JSON.stringify({ texto: PELIGROSO }) });
