@@ -92,23 +92,29 @@ async function esperarOrdenes(consultar) {
   }
 }
 
-// Vigila un chat hasta que escriba alguien más después de `desde` (o de tu último mensaje).
+// Vigila un chat hasta que escriba alguien más después de `desde` (o de tu último mensaje), o hasta que el
+// dueño dé una orden. Como en «ordenes», cada vuelta es una consulta corta: nada queda corriendo en otro equipo.
 async function esperar(consultar, desde) {
   const cada = Number(process.env.AJOLOTE_INTERVALO_MS ?? 20_000);
   const limite = Date.now() + Number(process.env.AJOLOTE_ESPERA_MS ?? 12 * 60 * 60 * 1000);
   let marca = desde;
   let anteriores = 0;
+  let fallos = 0;
   for (;;) {
     let mensajes = null;
+    let ordenes = [];
     try {
-      ({ mensajes } = await consultar());
+      ({ mensajes, ordenes = [] } = await consultar());
+      fallos = 0;
     } catch (e) {
-      // El servicio se reinicia al desplegar: solo un «no puedes» termina la espera.
-      if (e.estado === 401 || e.estado === 404) throw e;
+      // El servicio se reinicia al desplegar: solo un «no puedes», o diez minutos sin respuesta, terminan la espera.
+      if (e.estado === 401 || e.estado === 404 || ++fallos >= 30) throw e;
     }
     if (mensajes) {
       marca ??= mensajes.findLast((m) => m.quien === 'Yo')?.id ?? mensajes.at(-1)?.id;
       const nuevos = mensajes.slice(mensajes.findIndex((m) => m.id === marca) + 1).filter((m) => m.quien !== 'Yo');
+      // Las órdenes ya quedaron entregadas: se devuelven en el acto, con lo que haya llegado.
+      if (ordenes.length > 0) return { ordenes, nuevos, ultimo: nuevos.at(-1)?.id ?? marca ?? null };
       // La gente escribe en varios mensajes: se entrega cuando deja de llegar.
       if (nuevos.length && nuevos.length === anteriores) return { nuevos, ultimo: nuevos.at(-1).id };
       anteriores = nuevos.length;
@@ -125,20 +131,53 @@ async function main() {
   if (reenviado) ({ args, entrada } = JSON.parse(await leerEntrada()));
   else entrada = ['borrador', 'enviar'].includes(args[0]) ? await leerEntrada() : '';
   const espera = args[0] === 'esperar' && args[1];
-  const [metodo, ruta, cuerpo] = pedido(espera ? ['chat', args[1], '200'] : args, entrada);
+  const unaVuelta = args[0] === 'esperar-ahora' && args[1];
+  // Reenviado desde otro equipo nunca se queda esperando: si la conexión se corta, quedaría huérfano.
+  if (reenviado && (espera || args[0] === 'ordenes')) throw new Error('Actualiza la skill en el equipo del agente');
+  const [metodo, ruta, cuerpo] = pedido(espera || unaVuelta ? ['chat', args[1], '200'] : args, entrada);
   const servidor = reenviado ? '' : servidorRemoto();
+  const remoto = (orden) => porSsh(servidor, { args: orden, entrada: '' }, true);
   if (servidor && args[0] === 'ordenes') {
-    const r = await esperarOrdenes(() => porSsh(servidor, { args: ['ordenes-ahora'], entrada: '' }, true));
-    return console.log(JSON.stringify(r, null, 1));
+    return imprimir(await esperarOrdenes(() => remoto(['ordenes-ahora'])));
+  }
+  if (servidor && espera) {
+    return imprimir(await esperar(async () => {
+      const r = await remoto(['esperar-ahora', args[1]]);
+      if (r.fatal) throw Object.assign(new Error(r.fatal), { estado: 404 });
+      return r;
+    }, args[2]));
   }
   if (servidor && args[0] === 'imagen') return guardarImagen(await porSsh(servidor, { args, entrada }, true));
   if (servidor) return porSsh(servidor, { args, entrada });
-  // Del .env del servicio solo se miran el puerto y la carpeta de datos.
+  const pedirA = await cliente();
+  const consultar = () => pedirA(metodo, ruta, cuerpo);
+  // El chat y, de paso, las órdenes pendientes. Si el chat falla no se tocan las órdenes.
+  const conOrdenes = async () => {
+    const { mensajes } = await consultar();
+    const { ordenes = [] } = await pedirA('POST', '/agente/ordenes', {}).catch(() => ({}));
+    return { mensajes, ordenes };
+  };
+  if (unaVuelta) {
+    return imprimir(await conOrdenes().catch((e) => {
+      if (e.estado === 401 || e.estado === 404) return { fatal: e.message };
+      throw e;
+    }));
+  }
+  const respuesta = await (espera ? esperar(conOrdenes, args[2]) : args[0] === 'ordenes' ? esperarOrdenes(consultar) : consultar());
+  // Reenviado desde otro equipo: los bytes viajan tal cual y los guarda quien preguntó.
+  if (args[0] === 'imagen' && !reenviado) return guardarImagen(respuesta);
+  imprimir(respuesta);
+}
+
+const imprimir = (r) => console.log(JSON.stringify(r, null, 1));
+
+// Pide al servicio de este equipo. Del .env solo se miran el puerto y la carpeta de datos.
+async function cliente() {
   const env = await readFile(join(raiz, '.env'), 'utf8').catch(() => '');
   const deEnv = (nombre) => env.match(new RegExp(`^${nombre}=(.+)$`, 'm'))?.[1].trim();
   const carpeta = resolve(raiz, deEnv('DATOS_DIR') ?? 'datos');
   const clave = (await readFile(process.env.AJOLOTE_CLAVE_ARCHIVO ?? join(carpeta, 'clave-agente'), 'utf8')).trim();
-  const consultar = async () => {
+  return async (metodo, ruta, cuerpo) => {
     const r = await fetch(`${process.env.AJOLOTE_URL ?? `http://127.0.0.1:${deEnv('PUERTO') ?? 3100}`}${ruta}`, {
       method: metodo,
       headers: { 'x-clave-agente': clave, ...(cuerpo ? { 'content-type': 'application/json' } : {}) },
@@ -148,10 +187,6 @@ async function main() {
     if (!r.ok) throw Object.assign(new Error(datos.error ?? `El servicio respondió ${r.status}`), { estado: r.status });
     return datos;
   };
-  const respuesta = await (espera ? esperar(consultar, args[2]) : args[0] === 'ordenes' ? esperarOrdenes(consultar) : consultar());
-  // Reenviado desde otro equipo: los bytes viajan tal cual y los guarda quien preguntó.
-  if (args[0] === 'imagen' && !reenviado) return guardarImagen(respuesta);
-  console.log(JSON.stringify(respuesta, null, 1));
 }
 
 main().catch((e) => { console.error(e.message); process.exitCode = 1; });

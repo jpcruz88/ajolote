@@ -45,6 +45,8 @@ node <carpeta-de-esta-skill>/wa.mjs ordenes
 
 Después de enviar algo que espera respuesta, o si el usuario pide que le avises, lanza `esperar <id>` con la herramienta Bash y `run_in_background: true`, una vez por chat. No lo corras en primer plano ni hagas bucles de `sleep`: el comando termina solo cuando alguien contesta y eso te despierta.
 
+`esperar` también termina si el usuario da una orden con `@Gandalf`: entonces trae `ordenes` (ver abajo). Atiéndelas y vuelve a lanzar `esperar` con el `ultimo` que te dio.
+
 Al despertar, dile al usuario quién contestó y qué dijo. No respondas en el chat sin que él lo pida. Para seguir atento, vuelve a lanzarlo con el `ultimo` que te dio. A las 12 horas sin respuesta termina con `nuevos` vacío.
 
 ## Órdenes desde WhatsApp (`@Gandalf`)
