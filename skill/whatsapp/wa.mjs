@@ -13,6 +13,7 @@ const USO = `Uso: node wa.mjs <orden>
   buscar <texto>        buscar en los chats visibles
   estilo <id>           cómo contesta el dueño en ese chat
   imagen <id> <mensaje> guarda la imagen de un mensaje y dice en qué archivo quedó
+  archivo <id> <mensaje> guarda un documento (PDF, texto…) y dice en qué archivo quedó
   stickers              nombres de los stickers disponibles
   sticker <id> <nombre> [mensaje]  manda un sticker, citando si das el mensaje
   borrador <id>         deja un borrador; lee {"texto":"…","motivo":"…","responde":"…"} por la entrada
@@ -31,7 +32,7 @@ function pedido([orden, ...resto], entrada) {
   if (orden === 'buscar' && resto[0]) return ['GET', `/agente/buscar${q({ q: resto.join(' ') })}`];
   if (orden === 'estilo' && resto[0]) return ['GET', `/agente/estilo${q({ chat: resto[0] })}`];
   if (orden === 'ordenes' || orden === 'ordenes-ahora') return ['POST', '/agente/ordenes', {}];
-  if (orden === 'imagen' && resto[1]) return ['GET', `/agente/imagen${q({ chat: resto[0], mensaje: resto[1] })}`];
+  if ((orden === 'imagen' || orden === 'archivo') && resto[1]) return ['GET', `/agente/imagen${q({ chat: resto[0], mensaje: resto[1] })}`];
   if (orden === 'stickers') return ['GET', '/agente/stickers'];
   if (orden === 'sticker' && resto[1]) return ['POST', '/agente/sticker', { chat: resto[0], sticker: resto[1], responde: resto[2] }];
   if (orden === 'borrar' && resto[1]) return ['POST', '/agente/borrar', { chat: resto[0], mensaje: resto[1] }];
@@ -55,9 +56,10 @@ async function leerEntrada() {
 }
 
 // La imagen llega en base64 y se guarda en este equipo, que es donde el agente puede abrirla.
-async function guardarImagen({ mimetype, datos, descripcion }) {
-  const extension = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' }[mimetype] ?? 'bin';
-  const archivo = join(await mkdtemp(join(tmpdir(), 'ajolote-imagen-')), `imagen.${extension}`);
+async function guardarImagen({ mimetype, datos, descripcion, nombre }) {
+  // Del nombre original solo se toma la extensión: nunca decide dónde se escribe.
+  const extension = /\.([a-z0-9]{1,8})$/i.exec(nombre ?? '')?.[1].toLowerCase() ?? { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' }[mimetype] ?? 'bin';
+  const archivo = join(await mkdtemp(join(tmpdir(), 'ajolote-imagen-')), `${nombre ? 'documento' : 'imagen'}.${extension}`);
   await writeFile(archivo, Buffer.from(datos, 'base64'), { mode: 0o600 });
   console.log(JSON.stringify({ archivo, descripcion }, null, 1));
 }
@@ -151,7 +153,7 @@ async function main() {
       return r;
     }, args[2]));
   }
-  if (servidor && args[0] === 'imagen') return guardarImagen(await porSsh(servidor, { args, entrada }, true));
+  if (servidor && ['imagen', 'archivo'].includes(args[0])) return guardarImagen(await porSsh(servidor, { args, entrada }, true));
   if (servidor) return porSsh(servidor, { args, entrada });
   const pedirA = await cliente();
   const consultar = () => pedirA(metodo, ruta, cuerpo);
@@ -169,7 +171,7 @@ async function main() {
   }
   const respuesta = await (espera ? esperar(conOrdenes, args[2]) : args[0] === 'ordenes' ? esperarOrdenes(consultar) : consultar());
   // Reenviado desde otro equipo: los bytes viajan tal cual y los guarda quien preguntó.
-  if (args[0] === 'imagen' && !reenviado) return guardarImagen(respuesta);
+  if (['imagen', 'archivo'].includes(args[0]) && !reenviado) return guardarImagen(respuesta);
   imprimir(respuesta);
 }
 

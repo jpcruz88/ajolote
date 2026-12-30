@@ -174,11 +174,11 @@ export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = a
   async function imagen({ q }) {
     const c = await visible(q.get('chat'));
     if (!c) return noVisible;
-    const m = (await almacen.leer({ chat: c.chat })).find((x) => x.id === q.get('mensaje') && x.tipo === 'imagen');
+    const m = (await almacen.leer({ chat: c.chat })).find((x) => x.id === q.get('mensaje') && (x.tipo === 'imagen' || x.tipo === 'documento'));
     const hallado = m && await almacen.localizarMedio({ mediaId: m.mediaId, mimetype: m.mimetype });
-    if (!hallado) return { estado: 404, cuerpo: { error: 'No hay una imagen guardada en ese mensaje; si es antigua, pulsa «Cargar imagen» en el panel' } };
+    if (!hallado) return { estado: 404, cuerpo: { error: 'No hay una imagen ni un documento guardado en ese mensaje; si es antigua, pulsa «Cargar imagen» en el panel' } };
     await describirImagenes([m]);
-    return { estado: 200, cuerpo: { mimetype: hallado.mimetype, datos: (await readFile(hallado.ruta)).toString('base64'), descripcion: await descripcion(m) } };
+    return { estado: 200, cuerpo: { mimetype: hallado.mimetype, datos: (await readFile(hallado.ruta)).toString('base64'), descripcion: await descripcion(m), ...(m.archivoNombre ? { nombre: m.archivoNombre } : {}) } };
   }
 
   async function buscar({ q }) {

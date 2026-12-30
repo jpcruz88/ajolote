@@ -70,6 +70,8 @@ function normalizar(d) {
   let mimetype = null;
   let base64 = null;
   let medio = null;
+  let archivoNombre = null;
+  const documento = msg.documentMessage ?? msg.documentWithCaptionMessage?.message?.documentMessage;
 
   // Con webhook.base64 activo, Evolution manda el medio en el propio payload. La ruta documentada
   // es data.message.base64; se acepta también data.base64 por si la instancia lo pone ahí.
@@ -97,6 +99,13 @@ function normalizar(d) {
     base64 = leerBase64();
     const caption = msg.imageMessage.caption;
     texto = caption && caption.trim() ? caption.trim() : null;
+  } else if (documento) {
+    tipo = 'documento';
+    mediaId = d.key.id;
+    mimetype = documento.mimetype ?? null;
+    base64 = leerBase64();
+    archivoNombre = String(documento.fileName ?? documento.title ?? 'archivo').replace(/\s+/g, ' ').slice(0, 120);
+    texto = [`[documento: ${archivoNombre}]`, documento.caption?.trim()].filter(Boolean).join(' ');
   } else {
     return null;
   }
@@ -119,12 +128,13 @@ function normalizar(d) {
   };
   // Un reenviado lo escribió otra persona aunque salga de la cuenta del dueño: nunca cuenta como orden suya.
   // Evolution pone la marca en data.contextInfo; se miran también las del propio mensaje.
-  const contextos = [d.contextInfo, msg.extendedTextMessage?.contextInfo, msg.imageMessage?.contextInfo, msg.audioMessage?.contextInfo];
+  const contextos = [d.contextInfo, msg.extendedTextMessage?.contextInfo, msg.imageMessage?.contextInfo, msg.audioMessage?.contextInfo, documento?.contextInfo];
   if (contextos.some((c) => c?.isForwarded === true || Number(c?.forwardingScore) > 0)) parseado.reenviado = true;
   // Solo audio e imagen llevan el campo; el texto queda igual que antes.
   if (tipo !== 'texto') {
     parseado.base64 = base64;
     if (medio) parseado.medio = medio;
+    if (archivoNombre) parseado.archivoNombre = archivoNombre;
   }
   // En un grupo escriben varias personas: pushName es el nombre de quien escribió y participant su id.
   if (String(d.key.remoteJid ?? '').endsWith('@g.us')) {

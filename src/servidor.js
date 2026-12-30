@@ -105,7 +105,7 @@ export function crearManejador({ almacen, secreto, evolution, avisar = () => {},
       m.chat = chat;
       const nuevo = await almacen.guardar(m);
       if (nuevo && m.propio) alGuardarPropio(chat);
-      if (nuevo && (m.tipo === 'audio' || m.tipo === 'imagen')) {
+      if (nuevo && (m.tipo === 'audio' || m.tipo === 'imagen' || m.tipo === 'documento')) {
         // Con webhook.base64 el medio viaja en el payload: no se descarga nada de Evolution.
         const embebido = m.base64 ? Buffer.from(m.base64, 'base64') : null;
         try {
