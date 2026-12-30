@@ -40,7 +40,15 @@ function igual(a, b) {
 
 const sinAcentos = (t) => String(t ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = async () => new Map(), nombreDe, clave, describir, ahora = Date.now, archivoOrdenes }) {
+// Los nombres salen de Evolution, que mientras reconecta puede tardar minutos: pasado el límite se sigue sin ellos.
+function aTiempo(promesa, ms, respaldo) {
+  let reloj;
+  const limite = new Promise((resolver) => { reloj = setTimeout(resolver, ms, respaldo); });
+  return Promise.race([promesa.catch(() => respaldo), limite]).finally(() => clearTimeout(reloj));
+}
+
+export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = async () => new Map(), nombreDe, clave, describir, ahora = Date.now, archivoOrdenes, esperaNombresMs = 4000 }) {
+  const nombreDeChat = (c) => aTiempo(nombreDe(c), esperaNombresMs, c.nombreEnMensajes ?? 'Sin nombre');
   let cola = Promise.resolve();
   const seguidos = new Map(); // chat -> última consulta de quien lo sigue
   const arranque = ahora();
@@ -73,7 +81,7 @@ export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = a
         const orden = await textoOrden(m);
         if (orden === null) continue;
         entregadas[`${c.chat} ${m.id}`] = m.fecha;
-        ordenes.push({ chat: c.chat, nombre: await nombreDe(c), grupo: c.esGrupo, id: m.id, fecha: formatoLocal(m.fecha), orden });
+        ordenes.push({ chat: c.chat, nombre: await nombreDeChat(c), grupo: c.esGrupo, id: m.id, fecha: formatoLocal(m.fecha), orden });
       }
     }
     if (ordenes.length > 0) {
@@ -127,7 +135,7 @@ export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = a
   }
 
   // Lo que el agente necesita de un mensaje y nada más (el id sirve para responder citándolo).
-  const mapaNombres = () => nombres().catch(() => new Map());
+  const mapaNombres = () => aTiempo(nombres(), esperaNombresMs, new Map());
   const leer = async (chat, mapa) => conNombres(await almacen.leer({ chat }), mapa);
   async function compacto(m) {
     const leido = m.tipo === 'texto' ? null : await descripcion(m);
@@ -144,11 +152,10 @@ export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = a
   const noVisible = { estado: 404, cuerpo: { error: 'Ese chat no está visible para el agente' } };
 
   async function chats() {
-    const salida = [];
-    for (const c of await visibles()) {
+    const salida = await Promise.all((await visibles()).map(async (c) => {
       const ultimo = (await almacen.leer({ chat: c.chat })).at(-1);
-      salida.push({ chat: c.chat, nombre: await nombreDe(c), grupo: c.esGrupo, total: c.total, ultimo: formatoLocal(c.ultimo), pendiente: ultimo?.propio !== true, borrador: Boolean(await borradores.porChat(await almacen.formas(c.chat))) });
-    }
+      return { chat: c.chat, nombre: await nombreDeChat(c), grupo: c.esGrupo, total: c.total, ultimo: formatoLocal(c.ultimo), pendiente: ultimo?.propio !== true, borrador: Boolean(await borradores.porChat(await almacen.formas(c.chat))) };
+    }));
     return { estado: 200, cuerpo: { chats: salida } };
   }
 
@@ -161,7 +168,7 @@ export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = a
     await describirImagenes(todos.slice(-n));
     const mensajes = await Promise.all(conNombres(todos.slice(-n), mapa).map(compacto));
     const grupo = c.esGrupo ? { participantes: participantes(todos, mapa).map((p) => p.nombre) } : {};
-    return { estado: 200, cuerpo: { chat: c.chat, nombre: await nombreDe(c), ...grupo, mensajes } };
+    return { estado: 200, cuerpo: { chat: c.chat, nombre: await nombreDeChat(c), ...grupo, mensajes } };
   }
 
   async function imagen({ q }) {
@@ -180,7 +187,7 @@ export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = a
     const resultados = [];
     const mapa = await mapaNombres();
     for (const c of await visibles()) {
-      const nombre = await nombreDe(c);
+      const nombre = await nombreDeChat(c);
       for (const m of await leer(c.chat, mapa)) {
         const corto = await compacto(m);
         if (sinAcentos(corto.texto).includes(buscado)) resultados.push({ chat: c.chat, nombre, iso: m.fecha, ...corto });
