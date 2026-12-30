@@ -41,8 +41,16 @@ test('un fallo suelto no reinicia', async () => {
   assert.equal(m.reinicios, 0);
 });
 
-test('sin sesión abierta o sin respuesta de Evolution no reinicia', async () => {
-  for (const estado of ['close', 'connecting', null]) {
+test('reinicia Evolution si se queda en "connecting" dos revisiones seguidas', async () => {
+  const m = armar({ estado: 'connecting' });
+  await m.revisar();
+  assert.equal(m.reinicios, 0, 'una reconexión breve es normal');
+  await m.revisar();
+  assert.equal(m.reinicios, 1);
+});
+
+test('con la sesión cerrada o sin respuesta de Evolution no reinicia', async () => {
+  for (const estado of ['close', null]) {
     const m = armar({ estado });
     await m.revisar();
     await m.revisar();
