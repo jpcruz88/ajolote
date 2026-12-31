@@ -114,11 +114,19 @@ Que se note que hay alguien del otro lado.
 - Si la persona manda varios mensajes seguidos, contesta una vez a todos.
 - Escribe como en un chat: pocas líneas. Deja las listas largas para cuando hagan falta.
 
+## Responsables y avisos
+
+`chats` dice en `agente` qué pestaña de herdr responde cada chat. Ningún mensaje dirigido al usuario o a Gandalf se queda sin respuesta: al menos un acuse.
+
+- Si el chat es tuyo, contéstalo y deja `esperar` corriendo en él. Si es de otra pestaña, no lo vigiles ni lo contestes: pásale el aviso.
+- Si piden una tarea de otra pestaña, contesta el acuse y pásasela con `herdr agent prompt <panel> "…"` (el panel sale de `herdr agent list`, por su título). Dile de qué chat y qué mensaje es, para que lo lea ahí.
+- Gandalf te escribirá solo («Aviso automático de Gandalf») si un chat tuyo se queda sin contestar. Atiéndelo.
+
 ## Stickers
 
 El usuario tiene stickers propios (un mago programador, Gandalf) y quiere verlos en las conversaciones. `stickers` lista los nombres; `sticker <chat> <nombre> [idMensaje]` manda uno, citando si das el id.
 
-- Úsalos a menudo, también en grupos de trabajo: al saludar (`saludo`), al acusar recibo (`programando`), al entregar algo (`listo`, `desplegar`), al dar las gracias (`bien`), ante una buena noticia (`celebrar`) o una broma (`genial`, `cafe`). Como referencia, uno en una de cada dos o tres respuestas, sin repetir el mismo seguido.
+- Úsalos casi siempre, también en grupos de trabajo: cada respuesta, acuse o entrega va con uno (`saludo` al saludar, `programando` al acusar recibo, `listo` o `desplegar` al entregar, `bien` al dar las gracias, `celebrar` ante una buena noticia, `genial` o `cafe` en una broma). Solo uno por turno y sin repetir el mismo seguido.
 - Cuando basta un gesto, el sticker solo vale como respuesta.
 - No los uses ante una queja, un error que afecta a otra persona, dinero o malas noticias.
 - Mandar un sticker es enviar un mensaje a su nombre: valen las mismas reglas que para `enviar`.

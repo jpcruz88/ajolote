@@ -51,7 +51,7 @@ function aTiempo(promesa, ms, respaldo) {
   return Promise.race([promesa.catch(() => respaldo), limite]).finally(() => clearTimeout(reloj));
 }
 
-export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = async () => new Map(), nombreDe, clave, describir, ahora = Date.now, archivoOrdenes, enviados, esperaNombresMs = 4000 }) {
+export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = async () => new Map(), nombreDe, clave, describir, ahora = Date.now, archivoOrdenes, enviados, esperaNombresMs = 4000, asignados = async () => ({}) }) {
   const nombreDeChat = (c) => aTiempo(nombreDe(c), esperaNombresMs, c.nombreEnMensajes ?? 'Sin nombre');
   let cola = Promise.resolve();
   const seguidos = new Map(); // chat -> última consulta de quien lo sigue
@@ -83,14 +83,17 @@ export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = a
     return nombra && await enviados?.noEsDelAgente(chat, m) ? m.texto : null;
   }
 
+  const leerEntregadas = async () => JSON.parse(await readFile(archivoOrdenes, 'utf8').catch((e) => { if (e.code !== 'ENOENT') throw e; return '{}'; }));
+  const seguido = (chat) => ahora() - (seguidos.get(chat) ?? -Infinity) < SEGUIDO_MS;
+
   async function entregarOrdenes(mio) {
     const repartiendo = ahora() - arranque >= ARRANQUE_MS;
-    const entregadas = JSON.parse(await readFile(archivoOrdenes, 'utf8').catch((e) => { if (e.code !== 'ENOENT') throw e; return '{}'; }));
+    const entregadas = await leerEntregadas();
     const desde = new Date(ahora() - VIGENCIA_ORDEN_MS).toISOString();
     const ordenes = [];
     for (const c of await visibles()) {
       // Lo de un chat seguido es de quien lo sigue; lo demás, de quien esté escuchando.
-      if (c.chat !== mio && (!repartiendo || ahora() - (seguidos.get(c.chat) ?? -Infinity) < SEGUIDO_MS)) continue;
+      if (c.chat !== mio && (!repartiendo || seguido(c.chat))) continue;
       for (const m of await almacen.leer({ chat: c.chat })) {
         if (m.reenviado || m.fecha < desde || entregadas[`${c.chat} ${m.id}`]) continue;
         const orden = m.propio ? await textoOrden(m, c.chat) : await llamadoAjeno(m, c.chat);
@@ -166,10 +169,30 @@ export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = a
 
   const noVisible = { estado: 404, cuerpo: { error: 'Ese chat no está visible para el agente' } };
 
+  // La pestaña de herdr responsable de un chat, si tiene una.
+  async function responsable(chat, mapa) {
+    return (await almacen.formas(chat)).map((f) => mapa[f]).find(Boolean);
+  }
+
+  // Chats asignados cuyo último mensaje espera respuesta: de otra persona, o una orden que nadie recogió.
+  async function pendientes() {
+    const mapa = await asignados();
+    const entregadas = await leerEntregadas();
+    const salida = [];
+    for (const c of await visibles()) {
+      const agente = await responsable(c.chat, mapa);
+      const m = agente && (await almacen.leer({ chat: c.chat })).at(-1);
+      if (!m || (m.propio && (entregadas[`${c.chat} ${m.id}`] || await textoOrden(m, c.chat) === null))) continue;
+      salida.push({ chat: c.chat, agente, id: m.id, fecha: m.fecha, seguido: seguido(c.chat) });
+    }
+    return salida;
+  }
+
   async function chats() {
+    const mapa = await asignados();
     const salida = await Promise.all((await visibles()).map(async (c) => {
       const ultimo = (await almacen.leer({ chat: c.chat })).at(-1);
-      return { chat: c.chat, nombre: await nombreDeChat(c), grupo: c.esGrupo, total: c.total, ultimo: formatoLocal(c.ultimo), pendiente: ultimo?.propio !== true, borrador: Boolean(await borradores.porChat(await almacen.formas(c.chat))) };
+      return { chat: c.chat, nombre: await nombreDeChat(c), grupo: c.esGrupo, total: c.total, ultimo: formatoLocal(c.ultimo), pendiente: ultimo?.propio !== true, borrador: Boolean(await borradores.porChat(await almacen.formas(c.chat))), agente: await responsable(c.chat, mapa) };
     }));
     return { estado: 200, cuerpo: { chats: salida } };
   }
@@ -260,10 +283,11 @@ export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = a
 
   const rutas = { 'POST /agente/sticker': sticker, 'GET /agente/stickers': stickers, 'POST /agente/enviar': enviar, 'POST /agente/borrar': borrar, 'GET /agente/chats': chats, 'GET /agente/chat': chat, 'GET /agente/buscar': buscar, 'GET /agente/estilo': estilo, 'GET /agente/imagen': imagen, 'POST /agente/ordenes': ordenes, 'POST /agente/borrador': borrador };
 
-  return async function manejar({ metodo, ruta, consulta = '', cuerpo, cabeceras = {} }) {
+  async function manejar({ metodo, ruta, consulta = '', cuerpo, cabeceras = {} }) {
     const esperada = await clave();
     if (!esperada || !igual(cabeceras['x-clave-agente'], esperada)) return { estado: 401, cuerpo: { error: 'no autorizado' } };
     const atender = rutas[`${metodo} ${ruta.split('?')[0]}`];
     return atender ? atender({ q: new URLSearchParams(consulta || ruta.split('?')[1] || ''), cuerpo }) : { estado: 404, cuerpo: { error: 'no encontrado' } };
-  };
+  }
+  return Object.assign(manejar, { pendientes });
 }

@@ -46,10 +46,11 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { crearBorradores } from './borradores.js';
 import { crearEnvio, crearRegistroEnvios } from './envio.js';
 import { crearApiAgente, leerClaveAgente } from './api-agente.js';
+import { crearRelevo, crearHerdr } from './relevo.js';
 import { execFile } from 'node:child_process';
 import { crearSincronizacion } from './sincronizacion.js';
 import { crearVigilante } from './vigilante.js';
-import { tmpdir } from 'node:os';
+import { tmpdir, homedir } from 'node:os';
 
 function igual(a, b) {
   const x = Buffer.from(String(a ?? ''));
@@ -461,10 +462,14 @@ export async function arrancar(env = process.env) {
   };
   const claveAgente = join(dir, 'clave-agente');
   const hosts = [`127.0.0.1:${puerto}`, `localhost:${puerto}`, ...cfg.panelHosts];
+  // Qué pestaña de herdr responde cada chat: { "<id del chat>": "<título de la pestaña>" }.
+  const asignados = async () => JSON.parse(await readFile(join(dir, 'agentes-chats.json'), 'utf8').catch((e) => { if (e.code !== 'ENOENT') throw e; return '{}'; }));
+  const apiAgente = crearApiAgente({ asignados, almacen, marcas: marcasAgente, borradores, envio, enviados: registroEnvios, nombres, nombreDe: nombreDeChat, clave: () => leerClaveAgente(claveAgente), archivoOrdenes: join(dir, 'agente-ordenes.json'),
+      describir: (mensajes) => transcribirMedios({ mensajes, almacen, evolution, medios, avanza: () => {} }) });
+  const relevar = crearRelevo({ pendientes: apiAgente.pendientes, avisarAgente: crearHerdr({ bin: process.env.HERDR_BIN || join(homedir(), '.local/bin/herdr') }), avisar: avisarEnMac, archivo: join(dir, 'relevo.json') });
   const manejar = crearRouter({
     enlaces: enlacesDe,
-    agente: crearApiAgente({ almacen, marcas: marcasAgente, borradores, envio, enviados: registroEnvios, nombres, nombreDe: nombreDeChat, clave: () => leerClaveAgente(claveAgente), archivoOrdenes: join(dir, 'agente-ordenes.json'),
-      describir: (mensajes) => transcribirMedios({ mensajes, almacen, evolution, medios, avanza: () => {} }) }),
+    agente: apiAgente,
     webhook: crearManejador({ almacen, secreto: cfg.secreto, evolution, avisar: avisarEnMac, sincronizacion, alGuardarPropio: async (chat) => { if (chat === await propio()) revisarGuardados(); } }),
     conversacion: crearConversacion({ almacen, vigilados, nombrePara, nombres, version: pkg.version, dirReportes }),
     medios: crearMedios({ almacen, convertir }),
@@ -550,6 +555,7 @@ export async function arrancar(env = process.env) {
     revisarGuardados();
     setInterval(revisarGuardados, 10 * 60 * 1000).unref();
     setInterval(() => vigilar().catch((e) => console.error('vigilante:', e.message)), 5 * 60 * 1000).unref();
+    setInterval(() => relevar().catch((e) => console.error('relevo:', e.message)), 60 * 1000).unref();
   });
   return servidor;
 }
