@@ -6,7 +6,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { actualizar, publicarCompose } from '../src/actualizar-evolution.js';
+import { actualizar, publicarCompose, composeSinCambios } from '../src/actualizar-evolution.js';
 import { leerConfig } from '../src/config.js';
 import { crearClienteEvolution } from '../src/evolution.js';
 import { avisarEnMac } from '../src/servidor.js';
@@ -16,6 +16,9 @@ const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');
 const archivo = join(raiz, 'docker-compose.yml');
 const evolution = crearClienteEvolution(leerConfig(process.env).evolution);
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const git = async (args) => (await run('git', args, { cwd: raiz })).stdout;
+const limpio = await composeSinCambios({ git }).catch(() => false);
 
 const resultado = await actualizar({
   leerCompose: () => readFile(archivo, 'utf8'),
@@ -45,8 +48,8 @@ const resultado = await actualizar({
 if (resultado === 'actualizado') {
   // El cambio del compose se sube para que las demás copias del repo no se queden atrás.
   try {
-    const git = async (args) => (await run('git', args, { cwd: raiz })).stdout;
-    if (await publicarCompose({ git }) === 'sin-subir') avisarEnMac('Evolution se actualizó, pero la copia tiene commits sin subir: súbelos a mano.');
+    if (!limpio) avisarEnMac('Evolution se actualizó, pero el compose tenía cambios locales: súbelos a mano.');
+    else if (await publicarCompose({ git }) === 'sin-subir') avisarEnMac('Evolution se actualizó, pero la copia tiene commits sin subir: súbelos a mano.');
   } catch (e) {
     console.error('no se pudo subir el cambio del compose:', e.message);
     avisarEnMac('Evolution se actualizó, pero no se pudo subir el cambio. Revisa el log del actualizador.');

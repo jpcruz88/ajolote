@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { crearAdmision, crearServidorHttp } from '../src/servidor.js';
 import { crearVerificadorAccess } from '../src/access.js';
 import { leerConfig } from '../src/config.js';
-import { publicarCompose } from '../src/actualizar-evolution.js';
+import { publicarCompose, composeSinCambios } from '../src/actualizar-evolution.js';
 import { argumentosTar } from '../src/respaldar.js';
 
 const run = promisify(execFile);
@@ -227,12 +227,24 @@ test('el actualizador no sube nada si la copia tiene commits sin subir', async (
   });
 });
 
+test('el actualizador sabe si el compose tenía cambios antes de tocarlo', async () => {
+  await repoConRemoto(async ({ git, copia }) => {
+    assert.equal(await composeSinCambios({ git }), true);
+    await writeFile(join(copia, 'otro.txt'), 'no cuenta\n');
+    assert.equal(await composeSinCambios({ git }), true);
+    await writeFile(join(copia, 'docker-compose.yml'), 'ajuste a mano\n');
+    assert.equal(await composeSinCambios({ git }), false);
+    await git(['add', 'docker-compose.yml']);
+    assert.equal(await composeSinCambios({ git }), false);
+  });
+});
+
 test('el respaldo lleva los chats pero no las credenciales', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'respaldo-'));
   const datos = join(dir, 'datos');
   try {
     await mkdir(datos);
-    for (const n of ['chat.jsonl', 'clave-agente', 'claves-ia.json']) await writeFile(join(datos, n), 'x');
+    for (const n of ['chat.jsonl', 'clave-agente', 'claves-ia.json', 'clave-agente.tmp', 'claves-ia.json.tmp']) await writeFile(join(datos, n), 'x');
     const copia = join(dir, 'copia.tar.gz');
     await run('tar', argumentosTar(copia, datos));
     const { stdout } = await run('tar', ['-tzf', copia]);

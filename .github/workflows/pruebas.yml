@@ -17,3 +17,5 @@ jobs:
         with:
           node-version: 26
       - run: npm test
+      - run: npm run e2e # Chrome viene en el runner de macOS
+      - run: npm run e2e:conversacion

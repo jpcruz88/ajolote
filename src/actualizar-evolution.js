@@ -69,3 +69,8 @@ export async function publicarCompose({ git }) {
   await git(['push']);
   return 'subido';
 }
+
+// Antes de actualizar: si el compose ya tenía cambios sin subir, el commit automático los publicaría.
+export async function composeSinCambios({ git }) {
+  return (await git(['status', '--porcelain', '--', 'docker-compose.yml'])).trim() === '';
+}

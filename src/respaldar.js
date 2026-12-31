@@ -9,7 +9,7 @@ export function nombreRespaldo(fecha) {
 }
 
 // Las credenciales no viajan en la copia: la clave del agente se crea sola y las de IA se vuelven a poner en el panel.
-const SIN_RESPALDAR = ['clave-agente', 'claves-ia.json'];
+const SIN_RESPALDAR = ['clave-agente', 'claves-ia.json', 'clave-agente.tmp', 'claves-ia.json.tmp'];
 
 export function argumentosTar(destino, datos) {
   return [...SIN_RESPALDAR.map((n) => `--exclude=${n}`), '-czf', destino, '-C', dirname(datos), basename(datos)];

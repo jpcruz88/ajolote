@@ -20,8 +20,9 @@ async function montar() {
   const git = (dir, ...args) => execFileSync('git', ['-C', dir, ...args], { env, stdio: 'pipe' });
   await mkdir(join(repo, 'scripts'), { recursive: true });
   await mkdir(bin);
-  for (const nombre of ['ssh', 'launchctl']) {
-    await writeFile(join(bin, nombre), `#!/bin/sh\necho "${nombre} $*" >> "${registro}"\n`);
+  for (const nombre of ['ssh', 'launchctl', 'curl']) {
+    const fin = nombre === 'curl' ? 'exit ${CURL_SALE:-0}\n' : '';
+    await writeFile(join(bin, nombre), `#!/bin/sh\necho "${nombre} $*" >> "${registro}"\n${fin}`);
     await chmod(join(bin, nombre), 0o755);
   }
   await copyFile(SCRIPT, join(repo, 'scripts', 'desplegar.sh'));
@@ -36,7 +37,7 @@ async function montar() {
   execFileSync('git', ['clone', '-q', join(raiz, 'origen.git'), join(raiz, 'resumen-whatsapp')], { env });
   const desplegar = (extra = {}) => spawnSync(join(repo, 'scripts', 'desplegar.sh'), { env: { ...env, ...extra }, encoding: 'utf8' });
   const llamadas = () => readFile(registro, 'utf8').catch(() => '');
-  return { repo, git, desplegar, llamadas, limpiar: () => rm(raiz, { recursive: true, force: true }) };
+  return { raiz, repo, git, desplegar, llamadas, limpiar: () => rm(raiz, { recursive: true, force: true }) };
 }
 const con = (fn) => async () => { const m = await montar(); try { await fn(m); } finally { await m.limpiar(); } };
 
@@ -52,7 +53,7 @@ test('con servidor en la configuración de git despliega allí por ssh y no toca
   const r = desplegar();
   assert.equal(r.status, 0, r.stderr);
   const hechas = await llamadas();
-  assert.match(hechas, /^ssh .*alguien@otra\.local .*resumen-whatsapp.*pull --ff-only.*launchctl kickstart -k/ms);
+  assert.match(hechas, /^ssh .*alguien@otra\.local .*resumen-whatsapp.*merge -q --ff-only [0-9a-f]{40}.*launchctl kickstart -k.*curl .*127\.0\.0\.1:3100/ms);
   assert.doesNotMatch(hechas, /^launchctl/m);
 }));
 
@@ -61,4 +62,23 @@ test('con cambios sin commit no llama a nadie, y un servidor que parece una opci
   await writeFile(join(repo, 'nuevo.txt'), 'x');
   assert.notEqual(desplegar({ DESPLEGAR_EN: 'alguien@otra.local' }).status, 0);
   assert.equal(await llamadas(), '');
+}));
+
+test('si el servicio no responde tras reiniciar, lo dice y sale con error', con(async ({ desplegar, llamadas }) => {
+  const r = desplegar({ CURL_SALE: '7' });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /no responde/);
+  assert.doesNotMatch(r.stdout, /Desplegado/);
+  assert.match(await llamadas(), /^curl .*http:\/\/127\.0\.0\.1:3100\/$/m);
+}));
+
+test('despliega el commit que probó, aunque main avance mientras corren las pruebas', con(async ({ raiz, repo, git, desplegar }) => {
+  // La «prueba» del repositorio de mentira sube otro commit a main desde otra copia.
+  await writeFile(join(repo, 'package.json'), JSON.stringify({ scripts: { test: `git clone -q ${join(raiz, 'origen.git')} ${join(raiz, 'ajena')} && git -C ${join(raiz, 'ajena')} commit -q --allow-empty -m dos && git -C ${join(raiz, 'ajena')} push -q` } }));
+  git(repo, 'commit', '-qam', 'prueba que mueve main');
+  git(repo, 'push', '-q', 'origin', 'main');
+  const probado = git(repo, 'rev-parse', 'HEAD').toString();
+  const r = desplegar();
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(git(join(raiz, 'resumen-whatsapp'), 'rev-parse', 'HEAD').toString(), probado);
 }));
