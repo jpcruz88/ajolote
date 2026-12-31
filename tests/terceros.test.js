@@ -190,3 +190,29 @@ test('a un intento de engaño se le contesta, sin silenciar, sin pasar tarea ni 
   assert.match(hecho.enviados[0].texto, /no me vas a engañar/);
   assert.equal(hecho.tareas.length + hecho.duenio.length, 0);
 });
+
+test('quien ya platica con Gandalf no tiene que volver a nombrarlo durante 5 minutos', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'sigue-'));
+  try {
+    const almacen = new Almacen({ dir, vigilados: { todos: true, esVigilado: async () => true } });
+    const hace = (m) => new Date(AHORA - m * 60_000).toISOString();
+    const msg = (id, m, texto, autor = '99000001@lid') => ({ id, chat: G, fecha: hace(m), nombre: 'Ana', autor, propio: false, tipo: 'texto', texto, esGrupo: true });
+    await almacen.guardarLote([msg('m1', 4, 'Gandalf, hola'), msg('m2', 3, '¿y si te explotan?'), msg('m3', 2, 'sin relación', '99000002@lid'), { ...msg('m4', 1, '(sticker)'), tipo: 'sticker' }]);
+    const marcas = crearMarcas({ archivo: join(dir, 'a.json') });
+    await marcas.marcar(G, true);
+    const api = crearApiAgente({ almacen, marcas, envio: {}, borradores: crearBorradores({ archivo: join(dir, 'b.json') }), nombreDe: async () => 'Equipo', clave: async () => 'k', ahora: () => AHORA, archivoOrdenes: join(dir, 'o.json'), enviados: { noEsDelAgente: async () => true } });
+    assert.deepEqual((await api.llamados()).map((x) => x.id), ['m1']);
+    await api.atendido(G, 'm1');
+    assert.deepEqual((await api.llamados()).map((x) => [x.id, x.sigue]), [['m2', true]]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('si el seguimiento no era para Gandalf, no se manda nada', async () => {
+  const { responder, hecho } = armar({ lista: [llamado({ sigue: true })], salida: { respuesta: '', accion: 'nada' } });
+  await responder();
+  assert.match(hecho.pedidos[0], /"nada"/);
+  assert.equal(hecho.enviados.length + hecho.duenio.length, 0);
+  assert.ok(hecho.atendidos.has('m1'));
+});

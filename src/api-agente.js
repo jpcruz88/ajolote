@@ -21,6 +21,7 @@ const esOrden = (texto) => ORDEN.test(texto) || ORDEN_VOZ.test(texto);
 const MENCION = /(?<![\p{L}\p{N}_./-])@?gandalf(?![\p{L}\p{N}_]|[./-][\p{L}\p{N}])/iu;
 const VIGENCIA_ORDEN_MS = 12 * 60 * 60 * 1000;
 const VIGENCIA_LLAMADO_MS = 15 * 60 * 1000;
+const SEGUIMIENTO_MS = 5 * 60 * 1000;
 // Un chat está «seguido» si alguien lo consultó hace menos de esto: cubre lo que tarda en atender y volver a esperar.
 const SEGUIDO_MS = 3 * 60 * 1000;
 // Tras reiniciar no se sabe quién sigue qué: primero cada quien recibe solo lo de su chat.
@@ -201,9 +202,11 @@ export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = a
       const mensajes = await leer(c.chat, nombresDe);
       for (const m of mensajes) {
         if (m.propio || m.reenviado || m.fecha < desde || entregadas[`${c.chat} ${m.id}`]) continue;
-        if (await llamadoAjeno(m, c.chat) === null) continue;
+        // Quien ya platica con Gandalf no tiene que volver a nombrarlo.
+        const sigue = (m.tipo === 'texto' || m.tipo === 'imagen') && mensajes.some((x) => !x.propio && x.autor === m.autor && x.fecha < m.fecha && entregadas[`${c.chat} ${x.id}`] && Date.parse(m.fecha) - Date.parse(x.fecha) <= SEGUIMIENTO_MS);
+        if (!sigue && await llamadoAjeno(m, c.chat) === null) continue;
         const historial = await Promise.all(mensajes.slice(-15).map(async (x) => { const { quien, texto, fecha } = await compacto(x); return { quien, texto, fecha }; }));
-        salida.push({ chat: c.chat, id: m.id, autor: m.autor ?? c.chat, de: String(m.nombre ?? '').trim() || 'Alguien', texto: m.texto, agente: await responsable(c.chat, mapa), historial });
+        salida.push({ chat: c.chat, id: m.id, autor: m.autor ?? c.chat, sigue, de: String(m.nombre ?? '').trim() || 'Alguien', texto: m.texto, agente: await responsable(c.chat, mapa), historial });
       }
     }
     return salida;
