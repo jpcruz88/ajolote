@@ -130,12 +130,23 @@ export function crearEnvio({ almacen, evolution, borradores, nombres = async () 
   // Respuestas a mano ya mandadas: si la página repite una (se cortó la red), no vuelve a salir.
   const intentos = new Set();
 
+  // Los que no se usaron hace poco en el chat: así se usa todo el repertorio y no siempre los mismos.
+  async function stickersLibres(chat) {
+    const hay = await stickers();
+    const recientes = (await almacen.leer({ chat })).flatMap((m) => (m.propio && m.texto?.match(/^\(sticker: (.+)\)$/)?.[1]) || []);
+    const usados = new Set(recientes.slice(-Math.min(20, Math.floor(hay.length / 2)) || recientes.length));
+    return hay.filter((n) => !usados.has(n));
+  }
+
   return {
     stickers,
+    stickersLibres,
     async enviarSticker({ chat, nombre, responde }) {
       const destino = await chatExistente(chat);
       const hay = await stickers();
       if (!hay.includes(nombre)) throw errorDeEntrada(`No hay un sticker con ese nombre. Disponibles: ${hay.join(', ') || 'ninguno'}`);
+      const libres = await stickersLibres(destino);
+      if (!libres.includes(nombre)) throw errorDeEntrada(`Ese sticker ya se usó hace poco en este chat. Elige otro: ${libres.join(', ')}`);
       const { extra } = await preparar(destino, '', responde);
       const datos = (await readFile(join(dirStickers, `${nombre}.webp`))).toString('base64');
       await conPausa('', (demora) => entregar(destino, `(sticker: ${nombre})`, () => evolution.enviarSticker(destino, datos, demora ? { ...extra, demora } : extra)));

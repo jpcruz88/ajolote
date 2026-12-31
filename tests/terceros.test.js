@@ -21,7 +21,7 @@ function armar({ salida, lista = [llamado()], permiso = 'pruebas en test', falla
     llamados: async () => lista.filter((l) => !hecho.atendidos.has(l.id)),
     atendido: async (chat, id) => { hecho.atendidos.add(id); },
     ia: { generar: async ({ prompt }) => { if (falla) throw new Error('sin saldo'); hecho.pedidos.push(prompt); return { texto: JSON.stringify(salida) }; } },
-    envio: { enviar: async (p) => hecho.enviados.push(p), enviarSticker: async (p) => hecho.stickers.push(p) },
+    envio: { stickersLibres: async () => ['saludo', 'bien', 'detective'], enviar: async (p) => hecho.enviados.push(p), enviarSticker: async (p) => hecho.stickers.push(p) },
     permisos: async () => (permiso ? { [G]: permiso } : {}),
     avisarAgente: async (agente, texto) => hecho.tareas.push({ agente, texto }),
     avisarDuenio: async (l) => hecho.duenio.push(l.chat),
