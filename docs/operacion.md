@@ -17,7 +17,7 @@ Para abrir el panel desde el celular u otro lugar, con acceso protegido por Clou
 
 ## Pausa al enviar
 
-Lo que manda el agente sale tras 3 a 15 segundos de «escribiendo…», según su largo, y de uno en uno. Lo que el dueño envía desde el panel sale al momento. Reduce el riesgo de suspensión, no lo elimina: la conexión por Evolution no es oficial.
+Lo que manda el agente sale tras 6 a 60 segundos de «escribiendo…», según su largo, y de uno en uno. Lo que el dueño envía desde el panel sale al momento. Reduce el riesgo de suspensión, no lo elimina: la conexión por Evolution no es oficial.
 
 ## Cuando otra persona llama a Gandalf
 

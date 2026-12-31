@@ -3,12 +3,13 @@
 import { unirChats } from './chats.js';
 
 export function crearClienteEvolution({ url, apiKey, instancia, fetchFn = fetch, timeoutMs = 30000, timeoutRecuperarMs = 90000, memoriaGrupos, ahora = Date.now }) {
+  // Con `delay`, Evolution responde hasta que pasa la pausa: hay que sumarla a la espera.
   async function post(ruta, cuerpo) {
     const r = await fetchFn(`${url}${ruta}/${instancia}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', apikey: apiKey },
       body: JSON.stringify(cuerpo),
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: AbortSignal.timeout(timeoutMs + (cuerpo.delay ?? 0)),
     });
     if (!r.ok) throw new Error(`Evolution respondió ${r.status} en ${ruta}`);
     return r.json();

@@ -45,7 +45,7 @@ export const secretoEn = (texto) => SECRETOS.find(([, forma]) => forma.test(text
 // Un número que contesta al instante y en ráfaga parece un robot, y WhatsApp suspende por eso. La pausa
 // (que se ve como «escribiendo…») crece con lo que se manda y no es siempre igual.
 export function crearPausa({ azar = Math.random } = {}) {
-  return (texto) => Math.min(15000, Math.round(3000 + 40 * texto.length + 3000 * azar()));
+  return (texto) => Math.min(60000, Math.round(6000 + 180 * texto.length + 6000 * azar()));
 }
 
 export function crearEnvio({ almacen, evolution, borradores, nombres = async () => new Map(), ahora = () => new Date(), dirStickers, registro, pausa }) {

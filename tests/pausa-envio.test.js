@@ -11,12 +11,12 @@ import { crearClienteEvolution } from '../src/evolution.js';
 
 const G = '120363000000000001@g.us';
 
-test('la pausa crece con el texto, varía y nunca pasa de 15 segundos', () => {
+test('la pausa se parece a leer y teclear: crece con el texto, varía y nunca pasa de un minuto', () => {
   const corta = crearPausa({ azar: () => 0 });
-  assert.equal(corta(''), 3000);
-  assert.ok(corta('a'.repeat(100)) > corta('va'));
-  assert.equal(corta('a'.repeat(5000)), 15000);
-  assert.equal(crearPausa({ azar: () => 1 })(''), 6000);
+  assert.equal(corta(''), 6000);
+  assert.equal(corta('a'.repeat(200)), 42000);
+  assert.equal(corta('a'.repeat(5000)), 60000);
+  assert.equal(crearPausa({ azar: () => 1 })(''), 12000);
 });
 
 async function con(fn) {
@@ -61,4 +61,15 @@ test('la pausa llega a Evolution como «delay»', async () => {
   await cliente.enviarSticker(G, 'eA==', { demora: 3000 });
   await cliente.enviarTexto(G, 'va');
   assert.deepEqual(cuerpos.map((c) => c.delay), [4000, 3000, undefined]);
+});
+
+test('Evolution tarda lo que dura la pausa: la pausa no cuenta contra el tiempo de espera', async () => {
+  const fetchFn = async (u, o) => {
+    await new Promise((r) => setTimeout(r, 60));
+    o.signal.throwIfAborted();
+    return { ok: true, json: async () => ({}) };
+  };
+  const cliente = crearClienteEvolution({ url: 'http://evolution.test', apiKey: 'k', instancia: 'i', fetchFn, timeoutMs: 20 });
+  await cliente.enviarTexto(G, 'va', { demora: 1000 });
+  await cliente.enviarSticker(G, 'eA==', { demora: 1000 });
 });
