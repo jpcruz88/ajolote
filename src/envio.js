@@ -141,12 +141,12 @@ export function crearEnvio({ almacen, evolution, borradores, nombres = async () 
   return {
     stickers,
     stickersLibres,
-    async enviarSticker({ chat, nombre, responde }) {
+    async enviarSticker({ chat, nombre, responde, repetir = false }) {
       const destino = await chatExistente(chat);
       const hay = await stickers();
       if (!hay.includes(nombre)) throw errorDeEntrada(`No hay un sticker con ese nombre. Disponibles: ${hay.join(', ') || 'ninguno'}`);
       const libres = await stickersLibres(destino);
-      if (!libres.includes(nombre)) throw errorDeEntrada(`Ese sticker ya se usó hace poco en este chat. Elige otro: ${libres.join(', ')}`);
+      if (!repetir && !libres.includes(nombre)) throw errorDeEntrada(`Ese sticker ya se usó hace poco en este chat. Elige otro: ${libres.join(', ')}`);
       const { extra } = await preparar(destino, '', responde);
       const datos = (await readFile(join(dirStickers, `${nombre}.webp`))).toString('base64');
       await conPausa('', (demora) => entregar(destino, `(sticker: ${nombre})`, () => evolution.enviarSticker(destino, datos, demora ? { ...extra, demora } : extra)));

@@ -28,6 +28,8 @@ test('los usados hace poco en el chat no se ofrecen ni se pueden repetir', async
     await envio.enviarSticker({ chat: G, nombre: 'dj' });
     // Con la mitad del repertorio usada después, el primero vuelve a estar libre.
     assert.deepEqual(await envio.stickersLibres(G), ['bien', 'zen']);
+    // El de enojo sí puede repetirse.
+    await envio.enviarSticker({ chat: G, nombre: 'dj', repetir: true });
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

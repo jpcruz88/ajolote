@@ -157,7 +157,7 @@ test('el aviso dice cómo salir, y quien promete no seguir se desbloquea', async
   }
 });
 
-test('el desbloqueo vale una vez al día; al insistir se le contesta una sola vez', async () => {
+test('el desbloqueo vale una vez; después solo un sticker enojado de vez en cuando, sin explicaciones', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'perdon-'));
   try {
     let reloj = AHORA;
@@ -173,8 +173,13 @@ test('el desbloqueo vale una vez al día; al insistir se le contesta una sola ve
     assert.doesNotMatch(hecho.enviados.at(-1).texto, /desbloquee/);
     lista.push(de('m4', 'Gandalf ya no'), de('m5', 'Gandalf ya no, perdón'));
     await responder();
-    assert.equal(hecho.enviados.length, 4);
-    assert.match(hecho.enviados[3].texto, /ya usaste tu perdón/);
+    assert.equal(hecho.enviados.length, 3);
+    assert.deepEqual(hecho.stickers, [{ chat: G, nombre: 'enojado', responde: 'm4', repetir: true }]);
+    reloj += 31 * 60_000;
+    lista.push(de('m6', 'Gandalf, contéstame'));
+    await responder();
+    assert.equal(hecho.stickers.length, 2);
+    assert.equal(hecho.enviados.length, 3);
     assert.equal(await silencios.callado('99000001@lid'), true);
     reloj += 24 * 60 * 60_000;
     assert.equal(await silencios.yaPerdonado('99000001@lid'), false);
