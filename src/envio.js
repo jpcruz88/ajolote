@@ -30,6 +30,18 @@ export function crearRegistroEnvios({ archivo, ahora = Date.now }) {
   };
 }
 
+// Lo que un agente nunca debe mandar, lo pida quien lo pida: un mensaje de un tercero podría convencerlo.
+// No entiende el contenido: solo detiene lo que tiene forma de credencial o ruta de la computadora.
+const SECRETOS = [
+  ['una clave de API', /\b(sk-[\w-]{20,}|AIza[\w-]{30,}|AKIA[0-9A-Z]{16}|gh[pousr]_\w{30,}|github_pat_\w{30,}|xox[abp]-[\w-]{10,})/],
+  ['una clave privada', /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
+  ['un token', /\beyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]{10,}|\b[0-9a-f]{64}\b/i],
+  ['una contraseña', /(password|contraseña|passwd|secret|token|api[_-]?key)[\w ]{0,8}[:=]\s*\S{6,}/i],
+  ['una contraseña', /\b[a-z][a-z0-9+.-]*:\/\/[^\s/:@]+:[^\s/@]+@/i],
+  ['una ruta de la computadora', /(\/Users\/|\/Volumes\/|~\/\.|(^|[\s/])\.env\b)/],
+];
+export const secretoEn = (texto) => SECRETOS.find(([, forma]) => forma.test(texto ?? ''))?.[0] ?? null;
+
 // Un número que contesta al instante y en ráfaga parece un robot, y WhatsApp suspende por eso. La pausa
 // (que se ve como «escribiendo…») crece con lo que se manda y no es siempre igual.
 export function crearPausa({ azar = Math.random } = {}) {
@@ -82,6 +94,8 @@ export function crearEnvio({ almacen, evolution, borradores, nombres = async () 
     .filter((f) => /^[a-z0-9-]+\.webp$/.test(f)).map((f) => f.slice(0, -5)).sort();
 
   async function mandar(chat, original, responde, estricto) {
+    const secreto = estricto && secretoEn(original);
+    if (secreto) throw errorDeEntrada(`No se envió: el mensaje lleva ${secreto}. Quítalo; si el usuario quiere mandarlo, que lo haga él desde el panel.`);
     const { texto, extra } = await preparar(chat, original, responde, estricto);
     const salir = (demora) => entregar(chat, texto, () => evolution.enviarTexto(chat, texto, demora ? { ...extra, demora } : extra));
     // Solo lo del agente (estricto): lo que el dueño escribe o aprueba en el panel sale al momento.
