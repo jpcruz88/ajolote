@@ -52,7 +52,7 @@ function aTiempo(promesa, ms, respaldo) {
   return Promise.race([promesa.catch(() => respaldo), limite]).finally(() => clearTimeout(reloj));
 }
 
-export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = async () => new Map(), nombreDe, clave, describir, ahora = Date.now, archivoOrdenes, enviados, esperaNombresMs = 4000, asignados = async () => ({}), respondeTerceros = false }) {
+export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = async () => new Map(), nombreDe, clave, describir, ahora = Date.now, archivoOrdenes, enviados, esperaNombresMs = 4000, asignados = async () => ({}), respondeTerceros = false, silenciado = async () => false }) {
   const nombreDeChat = (c) => aTiempo(nombreDe(c), esperaNombresMs, c.nombreEnMensajes ?? 'Sin nombre');
   let cola = Promise.resolve();
   const seguidos = new Map(); // chat -> última consulta de quien lo sigue
@@ -184,6 +184,7 @@ export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = a
       const agente = await responsable(c.chat, mapa);
       const m = agente && (await almacen.leer({ chat: c.chat })).at(-1);
       if (!m || (m.propio && (entregadas[`${c.chat} ${m.id}`] || await textoOrden(m, c.chat) === null))) continue;
+      if (!m.propio && await silenciado(m.autor ?? c.chat)) continue;
       salida.push({ chat: c.chat, agente, id: m.id, fecha: m.fecha, seguido: seguido(c.chat) });
     }
     return salida;
@@ -202,7 +203,7 @@ export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = a
         if (m.propio || m.reenviado || m.fecha < desde || entregadas[`${c.chat} ${m.id}`]) continue;
         if (await llamadoAjeno(m, c.chat) === null) continue;
         const historial = await Promise.all(mensajes.slice(-15).map(async (x) => { const { quien, texto, fecha } = await compacto(x); return { quien, texto, fecha }; }));
-        salida.push({ chat: c.chat, id: m.id, de: String(m.nombre ?? '').trim() || 'Alguien', texto: m.texto, agente: await responsable(c.chat, mapa), historial });
+        salida.push({ chat: c.chat, id: m.id, autor: m.autor ?? c.chat, de: String(m.nombre ?? '').trim() || 'Alguien', texto: m.texto, agente: await responsable(c.chat, mapa), historial });
       }
     }
     return salida;

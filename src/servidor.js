@@ -47,7 +47,7 @@ import { crearBorradores } from './borradores.js';
 import { crearPausa, crearEnvio, crearRegistroEnvios } from './envio.js';
 import { crearApiAgente, leerClaveAgente } from './api-agente.js';
 import { crearRelevo, crearHerdr } from './relevo.js';
-import { crearTerceros } from './terceros.js';
+import { crearTerceros, crearSilencios } from './terceros.js';
 import { execFile } from 'node:child_process';
 import { crearSincronizacion } from './sincronizacion.js';
 import { crearVigilante } from './vigilante.js';
@@ -465,13 +465,14 @@ export async function arrancar(env = process.env) {
   const hosts = [`127.0.0.1:${puerto}`, `localhost:${puerto}`, ...cfg.panelHosts];
   // Qué pestaña de herdr responde cada chat: { "<id del chat>": "<título de la pestaña>" }.
   const asignados = async () => JSON.parse(await readFile(join(dir, 'agentes-chats.json'), 'utf8').catch((e) => { if (e.code !== 'ENOENT') throw e; return '{}'; }));
-  const apiAgente = crearApiAgente({ asignados, respondeTerceros: true, almacen, marcas: marcasAgente, borradores, envio, enviados: registroEnvios, nombres, nombreDe: nombreDeChat, clave: () => leerClaveAgente(claveAgente), archivoOrdenes: join(dir, 'agente-ordenes.json'),
+  const silencios = crearSilencios({ archivo: join(dir, 'silenciados.json') });
+  const apiAgente = crearApiAgente({ silenciado: silencios.callado, asignados, respondeTerceros: true, almacen, marcas: marcasAgente, borradores, envio, enviados: registroEnvios, nombres, nombreDe: nombreDeChat, clave: () => leerClaveAgente(claveAgente), archivoOrdenes: join(dir, 'agente-ordenes.json'),
       describir: (mensajes) => transcribirMedios({ mensajes, almacen, evolution, medios, avanza: () => {} }) });
   const avisarAgente = crearHerdr({ bin: process.env.HERDR_BIN || join(homedir(), '.local/bin/herdr') });
   // Qué tareas de terceros se permiten en cada chat: { "<id del chat>": "<descripción>" }. Sin entrada, ninguna.
   const permisos = async () => JSON.parse(await readFile(join(dir, 'tareas-permitidas.json'), 'utf8').catch((e) => { if (e.code !== 'ENOENT') throw e; return '{}'; }));
   const responderTerceros = crearTerceros({
-    llamados: apiAgente.llamados, atendido: apiAgente.atendido, ia, envio, permisos, avisarAgente,
+    llamados: apiAgente.llamados, atendido: apiAgente.atendido, ia, envio, permisos, avisarAgente, silencios,
     async avisarDuenio({ chat, de }) {
       avisarEnMac('Alguien pidió a Gandalf algo que necesita tu visto bueno.');
       const n = await propio();

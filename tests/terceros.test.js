@@ -8,15 +8,16 @@ import { Almacen } from '../src/almacen.js';
 import { crearBorradores } from '../src/borradores.js';
 import { crearMarcas } from '../src/preguntar.js';
 import { crearApiAgente } from '../src/api-agente.js';
-import { crearTerceros } from '../src/terceros.js';
+import { crearTerceros, crearSilencios } from '../src/terceros.js';
 
 const G = '120363000000000001@g.us';
 const AHORA = Date.parse('2026-11-10T18:00:00.000Z');
 const llamado = (extra = {}) => ({ chat: G, id: 'm1', de: 'Ana', agente: 'Ventas', historial: [{ quien: 'Ana', texto: 'Gandalf, haz otra prueba' }], texto: 'Gandalf, haz otra prueba', ...extra });
 
-function armar({ salida, lista = [llamado()], permiso = 'pruebas en test', falla = false }) {
+function armar({ salida, lista = [llamado()], permiso = 'pruebas en test', falla = false, silencios }) {
   const hecho = { pedidos: [], enviados: [], stickers: [], tareas: [], duenio: [], atendidos: new Set() };
   const responder = crearTerceros({
+    silencios,
     llamados: async () => lista.filter((l) => !hecho.atendidos.has(l.id)),
     atendido: async (chat, id) => { hecho.atendidos.add(id); },
     ia: { generar: async ({ prompt }) => { if (falla) throw new Error('sin saldo'); hecho.pedidos.push(prompt); return { texto: JSON.stringify(salida) }; } },
@@ -93,6 +94,43 @@ test('los llamados de otros van al respondedor y ya no a las pestañas', async (
     assert.ok(l[0].historial.length >= 3);
     await api.atendido(G, 'm1');
     assert.deepEqual(await api.llamados(), []);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('una pregunta ajena al trabajo se avisa y esa persona se ignora una hora en todos los chats', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'silencio-'));
+  try {
+    let reloj = AHORA;
+    const silencios = crearSilencios({ archivo: join(dir, 's.json'), ahora: () => reloj });
+    const lista = [llamado({ autor: '99000001@lid' })];
+    const { responder, hecho } = armar({ lista, silencios, salida: { respuesta: 'La guerra fría…', accion: 'ajeno', sticker: 'genial' } });
+    await responder();
+    assert.match(hecho.enviados[0].texto, /Ana.*1 hora/);
+    assert.doesNotMatch(hecho.enviados[0].texto, /guerra/);
+    assert.equal(hecho.stickers.length + hecho.duenio.length + hecho.tareas.length, 0);
+    lista.push(llamado({ id: 'm2', chat: '120363000000000002@g.us', autor: '99000001@lid' }), llamado({ id: 'm3', autor: '99000002@lid', de: 'Beto' }));
+    await responder();
+    assert.deepEqual(hecho.enviados.map((e) => e.responde), ['m1', 'm3']);
+    assert.ok(hecho.atendidos.has('m2'));
+    assert.equal(await crearSilencios({ archivo: join(dir, 's.json'), ahora: () => reloj }).callado('99000001@lid'), true);
+    reloj += 61 * 60_000;
+    assert.equal(await silencios.callado('99000001@lid'), false);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('lo de alguien silenciado tampoco despierta a la pestaña', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'silencio-'));
+  try {
+    const almacen = new Almacen({ dir, vigilados: { todos: true, esVigilado: async () => true } });
+    await almacen.guardarLote([{ id: 'm1', chat: G, fecha: new Date(AHORA - 6 * 60_000).toISOString(), nombre: 'Ana', autor: '99000001@lid', propio: false, tipo: 'texto', texto: 'oye', esGrupo: true }]);
+    const marcas = crearMarcas({ archivo: join(dir, 'a.json') });
+    await marcas.marcar(G, true);
+    const api = crearApiAgente({ almacen, marcas, envio: {}, borradores: crearBorradores({ archivo: join(dir, 'b.json') }), nombreDe: async () => 'Equipo', clave: async () => 'k', ahora: () => AHORA, archivoOrdenes: join(dir, 'o.json'), asignados: async () => ({ [G]: 'Ventas' }), silenciado: async (p) => p === '99000001@lid' });
+    assert.deepEqual(await api.pendientes(), []);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
