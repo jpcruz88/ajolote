@@ -47,6 +47,7 @@ import { crearBorradores } from './borradores.js';
 import { crearPausa, crearEnvio, crearRegistroEnvios } from './envio.js';
 import { crearApiAgente, leerClaveAgente } from './api-agente.js';
 import { crearRelevo, crearHerdr } from './relevo.js';
+import { crearTerceros } from './terceros.js';
 import { execFile } from 'node:child_process';
 import { crearSincronizacion } from './sincronizacion.js';
 import { crearVigilante } from './vigilante.js';
@@ -464,9 +465,20 @@ export async function arrancar(env = process.env) {
   const hosts = [`127.0.0.1:${puerto}`, `localhost:${puerto}`, ...cfg.panelHosts];
   // Qué pestaña de herdr responde cada chat: { "<id del chat>": "<título de la pestaña>" }.
   const asignados = async () => JSON.parse(await readFile(join(dir, 'agentes-chats.json'), 'utf8').catch((e) => { if (e.code !== 'ENOENT') throw e; return '{}'; }));
-  const apiAgente = crearApiAgente({ asignados, almacen, marcas: marcasAgente, borradores, envio, enviados: registroEnvios, nombres, nombreDe: nombreDeChat, clave: () => leerClaveAgente(claveAgente), archivoOrdenes: join(dir, 'agente-ordenes.json'),
+  const apiAgente = crearApiAgente({ asignados, respondeTerceros: true, almacen, marcas: marcasAgente, borradores, envio, enviados: registroEnvios, nombres, nombreDe: nombreDeChat, clave: () => leerClaveAgente(claveAgente), archivoOrdenes: join(dir, 'agente-ordenes.json'),
       describir: (mensajes) => transcribirMedios({ mensajes, almacen, evolution, medios, avanza: () => {} }) });
-  const relevar = crearRelevo({ pendientes: apiAgente.pendientes, avisarAgente: crearHerdr({ bin: process.env.HERDR_BIN || join(homedir(), '.local/bin/herdr') }), avisar: avisarEnMac, archivo: join(dir, 'relevo.json') });
+  const avisarAgente = crearHerdr({ bin: process.env.HERDR_BIN || join(homedir(), '.local/bin/herdr') });
+  // Qué tareas de terceros se permiten en cada chat: { "<id del chat>": "<descripción>" }. Sin entrada, ninguna.
+  const permisos = async () => JSON.parse(await readFile(join(dir, 'tareas-permitidas.json'), 'utf8').catch((e) => { if (e.code !== 'ENOENT') throw e; return '{}'; }));
+  const responderTerceros = crearTerceros({
+    llamados: apiAgente.llamados, atendido: apiAgente.atendido, ia, envio, permisos, avisarAgente,
+    async avisarDuenio({ chat, de }) {
+      avisarEnMac('Alguien pidió a Gandalf algo que necesita tu visto bueno.');
+      const n = await propio();
+      if (n) await envio.enviar({ chat: n, texto: `Te busca ${de} en ${await nombreDeChat({ chat })}: pidió algo que necesita tu visto bueno.` });
+    },
+  });
+  const relevar = crearRelevo({ pendientes: apiAgente.pendientes, avisarAgente, avisar: avisarEnMac, archivo: join(dir, 'relevo.json') });
   const manejar = crearRouter({
     enlaces: enlacesDe,
     agente: apiAgente,
@@ -556,6 +568,7 @@ export async function arrancar(env = process.env) {
     setInterval(revisarGuardados, 10 * 60 * 1000).unref();
     setInterval(() => vigilar().catch((e) => console.error('vigilante:', e.message)), 5 * 60 * 1000).unref();
     setInterval(() => relevar().catch((e) => console.error('relevo:', e.message)), 60 * 1000).unref();
+    setInterval(() => responderTerceros().catch((e) => console.error('terceros:', e.message)), 20 * 1000).unref();
   });
   return servidor;
 }

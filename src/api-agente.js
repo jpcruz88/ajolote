@@ -20,6 +20,7 @@ const esOrden = (texto) => ORDEN.test(texto) || ORDEN_VOZ.test(texto);
 // El nombre en cualquier parte del mensaje, sin contar direcciones ni palabras que lo contengan.
 const MENCION = /(?<![\p{L}\p{N}_./-])@?gandalf(?![\p{L}\p{N}_]|[./-][\p{L}\p{N}])/iu;
 const VIGENCIA_ORDEN_MS = 12 * 60 * 60 * 1000;
+const VIGENCIA_LLAMADO_MS = 15 * 60 * 1000;
 // Un chat está «seguido» si alguien lo consultó hace menos de esto: cubre lo que tarda en atender y volver a esperar.
 const SEGUIDO_MS = 3 * 60 * 1000;
 // Tras reiniciar no se sabe quién sigue qué: primero cada quien recibe solo lo de su chat.
@@ -51,7 +52,7 @@ function aTiempo(promesa, ms, respaldo) {
   return Promise.race([promesa.catch(() => respaldo), limite]).finally(() => clearTimeout(reloj));
 }
 
-export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = async () => new Map(), nombreDe, clave, describir, ahora = Date.now, archivoOrdenes, enviados, esperaNombresMs = 4000, asignados = async () => ({}) }) {
+export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = async () => new Map(), nombreDe, clave, describir, ahora = Date.now, archivoOrdenes, enviados, esperaNombresMs = 4000, asignados = async () => ({}), respondeTerceros = false }) {
   const nombreDeChat = (c) => aTiempo(nombreDe(c), esperaNombresMs, c.nombreEnMensajes ?? 'Sin nombre');
   let cola = Promise.resolve();
   const seguidos = new Map(); // chat -> última consulta de quien lo sigue
@@ -96,7 +97,7 @@ export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = a
       if (c.chat !== mio && (!repartiendo || seguido(c.chat))) continue;
       for (const m of await almacen.leer({ chat: c.chat })) {
         if (m.reenviado || m.fecha < desde || entregadas[`${c.chat} ${m.id}`]) continue;
-        const orden = m.propio ? await textoOrden(m, c.chat) : await llamadoAjeno(m, c.chat);
+        const orden = m.propio ? await textoOrden(m, c.chat) : respondeTerceros ? null : await llamadoAjeno(m, c.chat);
         if (orden === null) continue;
         entregadas[`${c.chat} ${m.id}`] = m.fecha;
         ordenes.push({ chat: c.chat, nombre: await nombreDeChat(c), grupo: c.esGrupo, id: m.id, fecha: formatoLocal(m.fecha), orden, ...(m.propio ? {} : { tercero: true, de: String(m.nombre ?? '').trim() || 'Alguien' }) });
@@ -186,6 +187,37 @@ export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = a
       salida.push({ chat: c.chat, agente, id: m.id, fecha: m.fecha, seguido: seguido(c.chat) });
     }
     return salida;
+  }
+
+  // Llamados de otras personas que aún no se contestan. Solo los recientes: lo viejo no se contesta solo.
+  async function llamados() {
+    const mapa = await asignados();
+    const nombresDe = await mapaNombres();
+    const entregadas = await leerEntregadas();
+    const desde = new Date(ahora() - VIGENCIA_LLAMADO_MS).toISOString();
+    const salida = [];
+    for (const c of await visibles()) {
+      const mensajes = await leer(c.chat, nombresDe);
+      for (const m of mensajes) {
+        if (m.propio || m.reenviado || m.fecha < desde || entregadas[`${c.chat} ${m.id}`]) continue;
+        if (await llamadoAjeno(m, c.chat) === null) continue;
+        const historial = await Promise.all(mensajes.slice(-15).map(async (x) => { const { quien, texto, fecha } = await compacto(x); return { quien, texto, fecha }; }));
+        salida.push({ chat: c.chat, id: m.id, de: String(m.nombre ?? '').trim() || 'Alguien', texto: m.texto, agente: await responsable(c.chat, mapa), historial });
+      }
+    }
+    return salida;
+  }
+
+  // Comparte registro y turno con las órdenes, para que nada se entregue dos veces.
+  function atendido(chat, id) {
+    const turno = cola.then(async () => {
+      const entregadas = await leerEntregadas();
+      entregadas[`${chat} ${id}`] = new Date(ahora()).toISOString();
+      await writeFile(`${archivoOrdenes}.tmp`, JSON.stringify(entregadas));
+      await rename(`${archivoOrdenes}.tmp`, archivoOrdenes);
+    });
+    cola = turno.catch(() => {});
+    return turno;
   }
 
   async function chats() {
@@ -289,5 +321,5 @@ export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = a
     const atender = rutas[`${metodo} ${ruta.split('?')[0]}`];
     return atender ? atender({ q: new URLSearchParams(consulta || ruta.split('?')[1] || ''), cuerpo }) : { estado: 404, cuerpo: { error: 'no encontrado' } };
   }
-  return Object.assign(manejar, { pendientes });
+  return Object.assign(manejar, { pendientes, llamados, atendido });
 }

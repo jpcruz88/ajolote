@@ -19,6 +19,10 @@ Para abrir el panel desde el celular u otro lugar, con acceso protegido por Clou
 
 Lo que manda el agente sale tras 3 a 15 segundos de «escribiendo…», según su largo, y de uno en uno. Lo que el dueño envía desde el panel sale al momento. Reduce el riesgo de suspensión, no lo elimina: la conexión por Evolution no es oficial.
 
+## Cuando otra persona llama a Gandalf
+
+Le contesta el propio servicio con los proveedores de IA del panel, sin herramientas y viendo solo ese chat (como mucho 10 respuestas por chat y hora, y solo mensajes de los últimos 15 minutos). A una pestaña de herdr solo llega una tarea si `datos/tareas-permitidas.json` la permite en ese chat: `{ "<id del chat>": "<qué se permite>" }`. Lo demás se le avisa al dueño.
+
 ## Ver la conversación
 
 En el panel, **Ver conversación** abre los mensajes del chat y del periodo elegido como en WhatsApp: con hora, quién escribió, imágenes que se abren y audios con reproductor (y su transcripción si ya se generó un resumen). También hay un botón en cada reporte. No usa Gemini. Los audios de WhatsApp son `.ogg`; si hay `ffmpeg` instalado se convierten a `.m4a` para que suenen en el iPhone y en Safari.

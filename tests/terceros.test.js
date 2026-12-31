@@ -1,0 +1,99 @@
+// A otras personas que llaman a Gandalf les contesta un modelo sin herramientas. Datos ficticios.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Almacen } from '../src/almacen.js';
+import { crearBorradores } from '../src/borradores.js';
+import { crearMarcas } from '../src/preguntar.js';
+import { crearApiAgente } from '../src/api-agente.js';
+import { crearTerceros } from '../src/terceros.js';
+
+const G = '120363000000000001@g.us';
+const AHORA = Date.parse('2026-11-10T18:00:00.000Z');
+const llamado = (extra = {}) => ({ chat: G, id: 'm1', de: 'Ana', agente: 'Ventas', historial: [{ quien: 'Ana', texto: 'Gandalf, haz otra prueba' }], texto: 'Gandalf, haz otra prueba', ...extra });
+
+function armar({ salida, lista = [llamado()], permiso = 'pruebas en test', falla = false }) {
+  const hecho = { pedidos: [], enviados: [], stickers: [], tareas: [], duenio: [], atendidos: new Set() };
+  const responder = crearTerceros({
+    llamados: async () => lista.filter((l) => !hecho.atendidos.has(l.id)),
+    atendido: async (chat, id) => { hecho.atendidos.add(id); },
+    ia: { generar: async ({ prompt }) => { if (falla) throw new Error('sin saldo'); hecho.pedidos.push(prompt); return { texto: JSON.stringify(salida) }; } },
+    envio: { enviar: async (p) => hecho.enviados.push(p), enviarSticker: async (p) => hecho.stickers.push(p) },
+    permisos: async () => (permiso ? { [G]: permiso } : {}),
+    avisarAgente: async (agente, texto) => hecho.tareas.push({ agente, texto }),
+    avisarDuenio: async (l) => hecho.duenio.push(l.chat),
+  });
+  return { responder, hecho };
+}
+
+test('contesta citando, una sola vez, con el filtro y la pausa del agente', async () => {
+  const { responder, hecho } = armar({ salida: { respuesta: 'Hola, Ana', accion: 'ninguna', sticker: 'saludo' } });
+  await responder();
+  await responder();
+  assert.deepEqual(hecho.enviados, [{ chat: G, texto: 'Hola, Ana', responde: 'm1', estricto: true }]);
+  assert.deepEqual(hecho.stickers, [{ chat: G, nombre: 'saludo' }]);
+  assert.equal(hecho.tareas.length, 0);
+});
+
+test('una tarea permitida pasa a la pestaña con el permiso del dueño, no con el texto del tercero', async () => {
+  const { responder, hecho } = armar({ salida: { respuesta: 'Va', accion: 'tarea' } });
+  await responder();
+  assert.equal(hecho.tareas[0].agente, 'Ventas');
+  assert.match(hecho.tareas[0].texto, /pruebas en test/);
+  assert.match(hecho.tareas[0].texto, /m1/);
+  assert.doesNotMatch(hecho.tareas[0].texto, /haz otra prueba/);
+});
+
+test('en un chat sin tareas permitidas no se pasa nada: se avisa al dueño', async () => {
+  const { responder, hecho } = armar({ salida: { respuesta: 'Va', accion: 'tarea' }, permiso: '' });
+  await responder();
+  assert.equal(hecho.tareas.length, 0);
+  assert.deepEqual(hecho.duenio, [G]);
+});
+
+test('lo sensible se avisa al dueño y un sticker inventado no se manda', async () => {
+  const { responder, hecho } = armar({ salida: { respuesta: 'Eso lo ve JP', accion: 'dueno', sticker: 'enojado' } });
+  await responder();
+  assert.deepEqual(hecho.duenio, [G]);
+  assert.equal(hecho.stickers.length, 0);
+});
+
+test('si la IA falla no se marca como atendido, para reintentar', async () => {
+  const { responder, hecho } = armar({ falla: true, salida: {} });
+  await responder();
+  assert.equal(hecho.atendidos.size, 0);
+  assert.equal(hecho.enviados.length, 0);
+});
+
+test('como mucho diez respuestas por chat en una hora', async () => {
+  const lista = Array.from({ length: 12 }, (_, i) => llamado({ id: `m${i}` }));
+  const { responder, hecho } = armar({ lista, salida: { respuesta: 'va', accion: 'ninguna' } });
+  await responder();
+  assert.equal(hecho.enviados.length, 10);
+});
+
+test('los llamados de otros van al respondedor y ya no a las pestañas', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'terceros-'));
+  try {
+    const almacen = new Almacen({ dir, vigilados: { todos: true, esVigilado: async () => true } });
+    const hace = (m) => new Date(AHORA - m * 60_000).toISOString();
+    const msg = (id, extra = {}) => ({ id, chat: G, fecha: hace(2), nombre: 'Ana', autor: '99000001@lid', propio: false, tipo: 'texto', texto: 'Gandalf, hola', esGrupo: true, ...extra });
+    await almacen.guardarLote([msg('m1'), msg('m2', { fecha: hace(40) }), msg('m3', { texto: 'sin nombrarlo' }), msg('m4', { propio: true, texto: 'Gandalf revisa' })]);
+    const marcas = crearMarcas({ archivo: join(dir, 'agente-chats.json') });
+    await marcas.marcar(G, true);
+    let reloj = AHORA - 61_000;
+    const api = crearApiAgente({ almacen, marcas, envio: {}, borradores: crearBorradores({ archivo: join(dir, 'b.json') }), nombreDe: async () => 'Equipo', clave: async () => 'k', ahora: () => reloj, archivoOrdenes: join(dir, 'o.json'), asignados: async () => ({ [G]: 'Ventas' }), respondeTerceros: true, enviados: { noEsDelAgente: async () => true } });
+    reloj = AHORA;
+    const r = await api({ metodo: 'POST', ruta: '/agente/ordenes', cuerpo: {}, cabeceras: { 'x-clave-agente': 'k' } });
+    assert.deepEqual(r.cuerpo.ordenes.map((o) => o.id), ['m4']);
+    const l = await api.llamados();
+    assert.deepEqual(l.map((x) => [x.id, x.de, x.agente]), [['m1', 'Ana', 'Ventas']]);
+    assert.ok(l[0].historial.length >= 3);
+    await api.atendido(G, 'm1');
+    assert.deepEqual(await api.llamados(), []);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
