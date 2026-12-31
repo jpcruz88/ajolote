@@ -3,6 +3,7 @@
 //   Requiere Google Chrome (otra ruta con CHROME_PATH). "vacio" prueba el panel sin ningún mensaje guardado.
 // Falla con código 1 si alguna comprobación no se cumple. Guarda capturas en claro y oscuro,
 // móvil y escritorio, en e2e/capturas (ignorada por git).
+import { paginaDeChrome } from './chrome.mjs';
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
 import { mkdtemp, mkdir, writeFile } from 'node:fs/promises';
@@ -122,9 +123,7 @@ const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Conte
 const perfil = await mkdtemp(join(tmpdir(), 'panel-e2e-chrome-'));
 const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=9333', `--user-data-dir=${perfil}`,
   '--no-first-run', '--disable-gpu', 'about:blank'], { stdio: 'ignore' });
-await new Promise((r) => setTimeout(r, 2500));
-const lista = await (await fetch('http://127.0.0.1:9333/json/list')).json();
-const ws = new WebSocket(lista.find((t) => t.type === 'page').webSocketDebuggerUrl);
+const ws = new WebSocket(await paginaDeChrome(9333));
 await new Promise((r) => ws.addEventListener('open', r));
 let n = 0; const esperando = new Map();
 ws.addEventListener('message', (m) => {

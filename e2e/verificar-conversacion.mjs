@@ -1,6 +1,7 @@
 // Prueba de navegador de la conversación: servidor real, datos FICTICIOS, una imagen PNG y un audio reales.
 // Uso: npm run e2e:conversacion [carpeta-de-capturas]   (requiere Google Chrome; ffmpeg es opcional).
 // Falla con código 1 si algo no se cumple. Capturas en e2e/capturas (ignorada por git).
+import { paginaDeChrome } from './chrome.mjs';
 import { spawn, spawnSync } from 'node:child_process';
 import { request } from 'node:http';
 import { mkdtemp, mkdir, writeFile } from 'node:fs/promises';
@@ -88,9 +89,7 @@ const servidor = crearServidorHttp({ manejar }).listen(PUERTO, '127.0.0.1');
 const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const perfil = await mkdtemp(join(tmpdir(), 'conv-e2e-chrome-'));
 const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=9336', `--user-data-dir=${perfil}`, '--no-first-run', '--disable-gpu', 'about:blank'], { stdio: 'ignore' });
-await new Promise((r) => setTimeout(r, 2500));
-const lista = await (await fetch('http://127.0.0.1:9336/json/list')).json();
-const ws = new WebSocket(lista.find((t) => t.type === 'page').webSocketDebuggerUrl);
+const ws = new WebSocket(await paginaDeChrome(9336));
 await new Promise((r) => ws.addEventListener('open', r));
 let n = 0; const espera = new Map();
 ws.addEventListener('message', (m) => { const d = JSON.parse(m.data); if (d.id && espera.has(d.id)) { espera.get(d.id)(d); espera.delete(d.id); } });
