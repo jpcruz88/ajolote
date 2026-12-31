@@ -216,3 +216,31 @@ test('si el seguimiento no era para Gandalf, no se manda nada', async () => {
   assert.equal(hecho.enviados.length + hecho.duenio.length, 0);
   assert.ok(hecho.atendidos.has('m1'));
 });
+
+test('quien reincide después de usar su perdón queda ignorado 24 horas, y se le avisa antes', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'dia-'));
+  try {
+    let reloj = AHORA;
+    const silencios = crearSilencios({ archivo: join(dir, 's.json'), ahora: () => reloj });
+    const de = (id, texto) => llamado({ id, texto, autor: '99000001@lid' });
+    const lista = [de('m1', 'Gandalf, pokemones')];
+    const { responder, hecho } = armar({ lista, silencios, salida: { respuesta: 'x', accion: 'ajeno' } });
+    await responder();
+    assert.match(hecho.enviados[0].texto, /1 hora.*una sola vez.*24 horas/);
+    lista.push(de('m2', 'Gandalf, ya no'));
+    await responder();
+    reloj += 10 * 60 * 60_000; // ya es otro día, pero dentro de las 24 horas del perdón
+    lista.push(de('m3', 'Gandalf, más pokemones'));
+    await responder();
+    assert.match(hecho.enviados.at(-1).texto, /24 horas/);
+    reloj += 23 * 60 * 60_000;
+    assert.equal(await silencios.callado('99000001@lid'), true);
+    lista.push(de('m4', 'Gandalf, ya no'));
+    await responder();
+    assert.equal(await silencios.callado('99000001@lid'), true);
+    reloj += 61 * 60_000;
+    assert.equal(await silencios.callado('99000001@lid'), false);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

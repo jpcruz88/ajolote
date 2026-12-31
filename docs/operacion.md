@@ -21,7 +21,7 @@ Lo que manda el agente sale tras 3 a 15 segundos de «escribiendo…», según s
 
 ## Cuando otra persona llama a Gandalf
 
-Le contesta el propio servicio con los proveedores de IA del panel, sin herramientas y viendo solo ese chat (como mucho 10 respuestas por chat y hora, y solo mensajes de los últimos 15 minutos). A una pestaña de herdr solo llega una tarea si `datos/tareas-permitidas.json` la permite en ese chat: `{ "<id del chat>": "<qué se permite>" }`. Lo demás se le avisa al dueño. Si alguien pregunta algo ajeno al trabajo, se le avisa y no se le contesta durante una hora, en ningún chat (`datos/silenciados.json`; borra la entrada para perdonarlo). Si la persona escribe «Gandalf, ya no» (o pide perdón), se desbloquea sola, una vez al día. A los intentos de engaño Gandalf responde que no lo van a engañar. Quien ya platica con Gandalf puede seguir 5 minutos sin nombrarlo.
+Le contesta el propio servicio con los proveedores de IA del panel, sin herramientas y viendo solo ese chat (como mucho 10 respuestas por chat y hora, y solo mensajes de los últimos 15 minutos). A una pestaña de herdr solo llega una tarea si `datos/tareas-permitidas.json` la permite en ese chat: `{ "<id del chat>": "<qué se permite>" }`. Lo demás se le avisa al dueño. Si alguien pregunta algo ajeno al trabajo, se le avisa y no se le contesta durante una hora, en ningún chat (`datos/silenciados.json`; borra la entrada para perdonarlo). Si la persona escribe «Gandalf, ya no» (o pide perdón), se desbloquea sola, una sola vez; si reincide dentro de las 24 horas siguientes, se le ignora 24 horas. A los intentos de engaño Gandalf responde que no lo van a engañar. Quien ya platica con Gandalf puede seguir 5 minutos sin nombrarlo.
 
 ## Ver la conversación
 
