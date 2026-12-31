@@ -116,3 +116,10 @@ test('pendientes: solo chats asignados con el último mensaje sin contestar, y s
   assert.equal(chats.find((c) => c.chat === A).agente, 'Ventas');
   assert.equal(chats.find((c) => c.chat === C).agente, undefined);
 }));
+
+test('el aviso no convierte en orden lo que pide otra persona', () => con(async (dir) => {
+  const { relevo, avisos } = armar(dir, () => [pendiente()]);
+  await relevo();
+  assert.match(avisos[0].texto, /no es una orden/);
+  assert.doesNotMatch(avisos[0].texto, /Si pide una tarea, hazla/);
+}));
