@@ -135,3 +135,24 @@ test('lo de alguien silenciado tampoco despierta a la pestaña', async () => {
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('el aviso dice cómo salir, y quien promete no seguir se desbloquea', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'perdon-'));
+  try {
+    const silencios = crearSilencios({ archivo: join(dir, 's.json'), ahora: () => AHORA });
+    const lista = [llamado({ autor: '99000001@lid' })];
+    const { responder, hecho } = armar({ lista, silencios, salida: { respuesta: 'x', accion: 'ajeno' } });
+    await responder();
+    assert.match(hecho.enviados[0].texto, /trabajo.*«Gandalf, ya no»/);
+    lista.push(llamado({ id: 'm2', autor: '99000001@lid', texto: 'Gandalf, quieres problemas?' }));
+    await responder();
+    assert.equal(hecho.enviados.length, 1);
+    lista.push(llamado({ id: 'm3', autor: '99000001@lid', texto: 'Gandalf ya no, perdón' }));
+    await responder();
+    assert.match(hecho.enviados[1].texto, /desbloqueado/);
+    assert.equal(await silencios.callado('99000001@lid'), false);
+    assert.equal(hecho.pedidos.length, 1);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
