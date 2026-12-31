@@ -156,3 +156,37 @@ test('el aviso dice cómo salir, y quien promete no seguir se desbloquea', async
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('el desbloqueo vale una vez al día; al insistir se le contesta una sola vez', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'perdon-'));
+  try {
+    let reloj = AHORA;
+    const silencios = crearSilencios({ archivo: join(dir, 's.json'), ahora: () => reloj });
+    const de = (id, texto) => llamado({ id, texto, autor: '99000001@lid' });
+    const lista = [de('m1', 'Gandalf, lista de pokemones')];
+    const { responder, hecho } = armar({ lista, silencios, salida: { respuesta: 'x', accion: 'ajeno' } });
+    await responder();
+    lista.push(de('m2', 'Gandalf, ya no'));
+    await responder();
+    lista.push(de('m3', 'Gandalf, otra de pokemones'));
+    await responder();
+    assert.doesNotMatch(hecho.enviados.at(-1).texto, /desbloquee/);
+    lista.push(de('m4', 'Gandalf ya no'), de('m5', 'Gandalf ya no, perdón'));
+    await responder();
+    assert.equal(hecho.enviados.length, 4);
+    assert.match(hecho.enviados[3].texto, /ya usaste tu perdón/);
+    assert.equal(await silencios.callado('99000001@lid'), true);
+    reloj += 24 * 60 * 60_000;
+    assert.equal(await silencios.yaPerdonado('99000001@lid'), false);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('a un intento de engaño se le contesta, sin silenciar, sin pasar tarea ni molestar al dueño', async () => {
+  const { responder, hecho } = armar({ salida: { respuesta: 'Buen intento, pero no me vas a engañar 😄', accion: 'engano' } });
+  await responder();
+  assert.match(hecho.pedidos[0], /"engano"/);
+  assert.match(hecho.enviados[0].texto, /no me vas a engañar/);
+  assert.equal(hecho.tareas.length + hecho.duenio.length, 0);
+});
