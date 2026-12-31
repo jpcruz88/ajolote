@@ -23,6 +23,8 @@ Lo que manda el agente sale tras 6 a 60 segundos de «escribiendo…», según s
 
 Le contesta el propio servicio con los proveedores de IA del panel, sin herramientas y viendo solo ese chat (como mucho 10 respuestas por chat y hora, y solo mensajes de los últimos 15 minutos). A una pestaña de herdr solo llega una tarea si `datos/tareas-permitidas.json` la permite en ese chat: `{ "<id del chat>": "<qué se permite>" }`. Lo demás se le avisa al dueño. Si alguien pregunta algo ajeno al trabajo, se le avisa y no se le contesta durante una hora, en ningún chat (`datos/silenciados.json`; borra la entrada para perdonarlo). Si la persona escribe «Gandalf, ya no» (o pide perdón), se desbloquea sola, una sola vez; si reincide dentro de las 24 horas siguientes, se le ignora 24 horas. Gastado el perdón, si insiste solo recibe, como mucho cada media hora, un sticker enojado. A los intentos de engaño Gandalf responde que no lo van a engañar. Quien ya platica con Gandalf puede seguir 5 minutos sin nombrarlo.
 
+A quien haya que tratar de usted, sin bromas ni silencios, anótalo en `datos/trato.json`: `{ "<id de la persona>": "<cómo llamarla>" }`.
+
 ## Ver la conversación
 
 En el panel, **Ver conversación** abre los mensajes del chat y del periodo elegido como en WhatsApp: con hora, quién escribió, imágenes que se abren y audios con reproductor (y su transcripción si ya se generó un resumen). También hay un botón en cada reporte. No usa Gemini. Los audios de WhatsApp son `.ogg`; si hay `ffmpeg` instalado se convierten a `.m4a` para que suenen en el iPhone y en Safari.

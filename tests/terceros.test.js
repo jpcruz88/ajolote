@@ -14,14 +14,15 @@ const G = '120363000000000001@g.us';
 const AHORA = Date.parse('2026-11-10T18:00:00.000Z');
 const llamado = (extra = {}) => ({ chat: G, id: 'm1', de: 'Ana', agente: 'Ventas', historial: [{ quien: 'Ana', texto: 'Gandalf, haz otra prueba' }], texto: 'Gandalf, haz otra prueba', ...extra });
 
-function armar({ salida, lista = [llamado()], permiso = 'pruebas en test', falla = false, silencios }) {
+function armar({ salida, lista = [llamado()], permiso = 'pruebas en test', falla = false, silencios, trato }) {
   const hecho = { pedidos: [], enviados: [], stickers: [], tareas: [], duenio: [], atendidos: new Set() };
   const responder = crearTerceros({
     silencios,
+    trato,
     llamados: async () => lista.filter((l) => !hecho.atendidos.has(l.id)),
     atendido: async (chat, id) => { hecho.atendidos.add(id); },
     ia: { generar: async ({ prompt }) => { if (falla) throw new Error('sin saldo'); hecho.pedidos.push(prompt); return { texto: JSON.stringify(salida) }; } },
-    envio: { stickersLibres: async () => ['saludo', 'bien', 'detective'], enviar: async (p) => hecho.enviados.push(p), enviarSticker: async (p) => hecho.stickers.push(p) },
+    envio: { stickersLibres: async () => ['saludo', 'bien', 'detective', 'enojado'], enviar: async (p) => hecho.enviados.push(p), enviarSticker: async (p) => hecho.stickers.push(p) },
     permisos: async () => (permiso ? { [G]: permiso } : {}),
     avisarAgente: async (agente, texto) => hecho.tareas.push({ agente, texto }),
     avisarDuenio: async (l) => hecho.duenio.push(l.chat),
@@ -55,7 +56,7 @@ test('en un chat sin tareas permitidas no se pasa nada: se avisa al dueño', asy
 });
 
 test('lo sensible se avisa al dueño y un sticker inventado no se manda', async () => {
-  const { responder, hecho } = armar({ salida: { respuesta: 'Eso lo ve JP', accion: 'dueno', sticker: 'enojado' } });
+  const { responder, hecho } = armar({ salida: { respuesta: 'Eso lo ve JP', accion: 'dueno', sticker: 'inventado' } });
   await responder();
   assert.deepEqual(hecho.duenio, [G]);
   assert.equal(hecho.stickers.length, 0);
@@ -247,5 +248,18 @@ test('quien reincide después de usar su perdón queda ignorado 24 horas, y se l
     assert.equal(await silencios.callado('99000001@lid'), false);
   } finally {
     await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('a quien se trata con cortesía no se le silencia, ni bromas, ni sticker enojado', async () => {
+  const autor = '99000001@lid';
+  const silencios = { callado: async () => true, yaPerdonado: async () => true, tocaEnfado: async () => true, callar: async () => assert.fail('no se silencia') };
+  for (const accion of ['ajeno', 'engano']) {
+    const { responder, hecho } = armar({ lista: [llamado({ autor })], silencios, trato: async () => ({ [autor]: 'Jefe Luis' }), salida: { respuesta: 'Jefe Luis, con gusto le apoyo en temas de trabajo.', accion, sticker: 'enojado' } });
+    await responder();
+    assert.match(hecho.pedidos[0], /Jefe Luis.*de usted/s);
+    assert.doesNotMatch(hecho.pedidos[0], /"engano"|enojado/);
+    assert.match(hecho.enviados[0].texto, /con gusto/);
+    assert.equal(hecho.stickers.length + hecho.duenio.length, 0);
   }
 });

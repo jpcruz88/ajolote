@@ -471,7 +471,10 @@ export async function arrancar(env = process.env) {
   const avisarAgente = crearHerdr({ bin: process.env.HERDR_BIN || join(homedir(), '.local/bin/herdr') });
   // Qué tareas de terceros se permiten en cada chat: { "<id del chat>": "<descripción>" }. Sin entrada, ninguna.
   const permisos = async () => JSON.parse(await readFile(join(dir, 'tareas-permitidas.json'), 'utf8').catch((e) => { if (e.code !== 'ENOENT') throw e; return '{}'; }));
+  // A quién tratar de usted y sin bromas: { "<id de la persona>": "<cómo llamarla>" }.
+  const trato = async () => JSON.parse(await readFile(join(dir, 'trato.json'), 'utf8').catch((e) => { if (e.code !== 'ENOENT') throw e; return '{}'; }));
   const responderTerceros = crearTerceros({
+    trato,
     llamados: apiAgente.llamados, atendido: apiAgente.atendido, ia, envio, permisos, avisarAgente, silencios,
     async avisarDuenio({ chat, de }) {
       avisarEnMac('Alguien pidió a Gandalf algo que necesita tu visto bueno.');
