@@ -60,6 +60,12 @@ export function crearSilencios({ archivo, ahora = Date.now }) {
       if (!(await vigente(`perdon ${persona}`))) return marcar({ [persona]: ahora() + HORA });
       return marcar({ [persona]: ahora() + DIA, [`perdon ${persona}`]: ahora() + DIA });
     },
+    silenciados: async () => Object.entries(await leer()).filter(([k, hasta]) => !k.includes(' ') && hasta > ahora()).map(([k]) => k),
+    // Por orden del dueño: se quita el silencio y también la cuenta del perdón.
+    async liberar(persona) {
+      const todo = await leer();
+      await guardar(Object.fromEntries(Object.entries(todo).filter(([k]) => k !== persona && !k.endsWith(` ${persona}`))));
+    },
     // Una vez cada 24 horas.
     async perdonar(persona) {
       if (await vigente(`perdon ${persona}`)) return false;
@@ -75,11 +81,22 @@ export function crearSilencios({ archivo, ahora = Date.now }) {
   };
 }
 
+const llano = (s) => String(s).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+// A quiénes nombra el pedido. «todos» vale por todos; sin nombre, solo si hay un único silenciado.
+function aQuienes(texto, silenciados, nombres) {
+  const resto = llano(texto).split(/desbloqu\w*/)[1] ?? '';
+  const dichas = resto.split(/[^a-z0-9]+/).filter((p) => p.length >= 4 && p !== 'gandalf');
+  if (dichas.includes('todos')) return silenciados;
+  const hallados = silenciados.filter((p) => llano(nombres(p)).split(/[^a-z0-9]+/).some((n) => n.length >= 4 && dichas.some((d) => n.includes(d) || d.includes(n))));
+  return hallados.length || dichas.length ? hallados : silenciados.length === 1 ? silenciados : [];
+}
+
 function leerJson(texto) {
   try { return JSON.parse(String(texto).replace(/^```(?:json)?|```$/g, '').trim()); } catch { return null; }
 }
 
-export function crearTerceros({ llamados, atendido, ia, envio, permisos, avisarAgente, avisarDuenio, silencios, trato = async () => ({}), ahora = Date.now }) {
+export function crearTerceros({ llamados, atendido, ia, envio, permisos, avisarAgente, avisarDuenio, silencios, trato = async () => ({}), desbloqueos, ahora = Date.now }) {
   const respuestas = new Map(); // chat -> cuándo se contestó, en la última hora
   let ocupado = false;
 
@@ -119,10 +136,29 @@ export function crearTerceros({ llamados, atendido, ia, envio, permisos, avisarA
     else if (!['ninguna', 'engano', ...(nombre ? ['ajeno'] : [])].includes(r.accion)) await avisarDuenio(l);
   }
 
+  async function liberar() {
+    if (!desbloqueos || !silencios) return;
+    const { pedidos, nombres } = await desbloqueos();
+    if (!pedidos.length) return;
+    const especiales = await trato();
+    const nombreDe = (p) => [nombres.get(p), especiales[p]].filter(Boolean).join(' ');
+    for (const { chat, id, texto } of pedidos) {
+      const silenciados = await silencios.silenciados();
+      const quienes = aQuienes(texto, silenciados, nombreDe);
+      await atendido(`desbloqueo ${chat}`, id);
+      for (const p of quienes) await silencios.liberar(p);
+      const lista = (ps) => ps.map((p) => especiales[p] ?? nombres.get(p) ?? 'alguien').join(', ');
+      const respuesta = quienes.length ? `Listo, desbloqueado: ${lista(quienes)} 🙌`
+        : silenciados.length ? `No supe a quién. Ahora están bloqueados: ${lista(silenciados)}.` : 'No hay nadie bloqueado.';
+      await envio.enviar({ chat, texto: respuesta, responde: id, estricto: true });
+    }
+  }
+
   return async function responder() {
     if (ocupado) return;
     ocupado = true;
     try {
+      await liberar().catch((e) => console.error('desbloqueo:', e.message));
       const permitido = await permisos();
       for (const l of await llamados()) {
         await atender(l, permitido[l.chat] ?? '').catch((e) => console.error('terceros:', e.message));

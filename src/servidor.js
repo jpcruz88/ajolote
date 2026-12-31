@@ -475,7 +475,7 @@ export async function arrancar(env = process.env) {
   const trato = async () => JSON.parse(await readFile(join(dir, 'trato.json'), 'utf8').catch((e) => { if (e.code !== 'ENOENT') throw e; return '{}'; }));
   const responderTerceros = crearTerceros({
     trato,
-    llamados: apiAgente.llamados, atendido: apiAgente.atendido, ia, envio, permisos, avisarAgente, silencios,
+    llamados: apiAgente.llamados, desbloqueos: apiAgente.desbloqueos, atendido: apiAgente.atendido, ia, envio, permisos, avisarAgente, silencios,
     async avisarDuenio({ chat, de }) {
       avisarEnMac('Alguien pidió a Gandalf algo que necesita tu visto bueno.');
       const n = await propio();

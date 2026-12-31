@@ -22,6 +22,7 @@ const MENCION = /(?<![\p{L}\p{N}_./-])@?gandalf(?![\p{L}\p{N}_]|[./-][\p{L}\p{N}
 const VIGENCIA_ORDEN_MS = 12 * 60 * 60 * 1000;
 const VIGENCIA_LLAMADO_MS = 15 * 60 * 1000;
 const SEGUIMIENTO_MS = 5 * 60 * 1000;
+const PIDE_DESBLOQUEO = /\bdesbloqu(ea|ear|éalo|ealo|éala|eala|een|éen)\b/i;
 // Un chat está «seguido» si alguien lo consultó hace menos de esto: cubre lo que tarda en atender y volver a esperar.
 const SEGUIDO_MS = 3 * 60 * 1000;
 // Tras reiniciar no se sabe quién sigue qué: primero cada quien recibe solo lo de su chat.
@@ -212,6 +213,28 @@ export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = a
     return salida;
   }
 
+  // Pedidos del dueño para desbloquear a alguien. Solo cuentan sus mensajes, nunca los de otros ni los del agente.
+  async function desbloqueos() {
+    const nombresDe = await mapaNombres();
+    const entregadas = await leerEntregadas();
+    const desde = new Date(ahora() - VIGENCIA_LLAMADO_MS).toISOString();
+    const pedidos = [];
+    const nombres = new Map(); // persona -> cómo se llama en los chats
+    for (const c of await visibles()) {
+      for (const m of await leer(c.chat, nombresDe)) {
+        if (!m.propio) {
+          if (m.autor && m.nombre) nombres.set(m.autor, String(m.nombre));
+          continue;
+        }
+        if (m.reenviado || m.fecha < desde || entregadas[`desbloqueo ${c.chat} ${m.id}`]) continue;
+        const texto = await textoOrden(m, c.chat);
+        if (texto === null || !PIDE_DESBLOQUEO.test(m.texto ?? texto) || !(await enviados?.noEsDelAgente(c.chat, m))) continue;
+        pedidos.push({ chat: c.chat, id: m.id, texto });
+      }
+    }
+    return { pedidos, nombres };
+  }
+
   // Comparte registro y turno con las órdenes, para que nada se entregue dos veces.
   function atendido(chat, id) {
     const turno = cola.then(async () => {
@@ -325,5 +348,5 @@ export function crearApiAgente({ almacen, marcas, borradores, envio, nombres = a
     const atender = rutas[`${metodo} ${ruta.split('?')[0]}`];
     return atender ? atender({ q: new URLSearchParams(consulta || ruta.split('?')[1] || ''), cuerpo }) : { estado: 404, cuerpo: { error: 'no encontrado' } };
   }
-  return Object.assign(manejar, { pendientes, llamados, atendido });
+  return Object.assign(manejar, { pendientes, llamados, desbloqueos, atendido });
 }

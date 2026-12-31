@@ -263,3 +263,37 @@ test('a quien se trata con cortesía no se le silencia, ni bromas, ni sticker en
     assert.equal(hecho.stickers.length + hecho.duenio.length, 0);
   }
 });
+
+test('solo un mensaje del dueño desbloquea: por nombre, y lo confirma una vez', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'liberar-'));
+  try {
+    const almacen = new Almacen({ dir, vigilados: { todos: true, esVigilado: async () => true } });
+    const msg = (id, extra) => ({ id, chat: G, fecha: new Date(AHORA - 60_000).toISOString(), nombre: '', autor: null, propio: true, tipo: 'texto', texto: '', esGrupo: true, ...extra });
+    await almacen.guardarLote([
+      msg('a1', { propio: false, nombre: 'ENambo', autor: '99000001@lid', texto: 'hola' }),
+      msg('a2', { propio: false, nombre: 'Beto', autor: '99000002@lid', texto: 'Gandalf desbloquea a Nambo' }),
+      msg('a3', { texto: 'Gandalf desbloquea a Nambo' }),
+      msg('a4', { texto: 'Aviso: si quieres que te desbloquee, dilo a Gandalf' }),
+    ]);
+    const marcas = crearMarcas({ archivo: join(dir, 'a.json') });
+    await marcas.marcar(G, true);
+    const api = crearApiAgente({ almacen, marcas, envio: {}, borradores: crearBorradores({ archivo: join(dir, 'b.json') }), nombreDe: async () => 'Equipo', clave: async () => 'k', ahora: () => AHORA, archivoOrdenes: join(dir, 'o.json'), enviados: { noEsDelAgente: async (chat, m) => m.id !== 'a4' } });
+    const silencios = crearSilencios({ archivo: join(dir, 's.json'), ahora: () => AHORA });
+    await silencios.callar('99000001@lid');
+    await silencios.perdonar('99000001@lid');
+    await silencios.callar('99000001@lid');
+    await silencios.callar('99000002@lid');
+    const enviados = [];
+    const responder = crearTerceros({ llamados: async () => [], desbloqueos: api.desbloqueos, atendido: api.atendido, ia: {}, envio: { enviar: async (p) => enviados.push(p) }, permisos: async () => ({}), silencios });
+    await responder();
+    await responder();
+    assert.equal(await silencios.callado('99000001@lid'), false);
+    assert.equal(await silencios.yaPerdonado('99000001@lid'), false);
+    assert.equal(await silencios.callado('99000002@lid'), true);
+    assert.equal(enviados.length, 1);
+    assert.match(enviados[0].texto, /desbloqueado.*ENambo/i);
+    assert.equal(enviados[0].responde, 'a3');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
