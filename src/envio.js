@@ -30,7 +30,22 @@ export function crearRegistroEnvios({ archivo, ahora = Date.now }) {
   };
 }
 
-export function crearEnvio({ almacen, evolution, borradores, nombres = async () => new Map(), ahora = () => new Date(), dirStickers, registro }) {
+// Un número que contesta al instante y en ráfaga parece un robot, y WhatsApp suspende por eso. La pausa
+// (que se ve como «escribiendo…») crece con lo que se manda y no es siempre igual.
+export function crearPausa({ azar = Math.random } = {}) {
+  return (texto) => Math.min(15000, Math.round(3000 + 40 * texto.length + 3000 * azar()));
+}
+
+export function crearEnvio({ almacen, evolution, borradores, nombres = async () => new Map(), ahora = () => new Date(), dirStickers, registro, pausa }) {
+  // Lo del agente sale de uno en uno: dos pestañas a la vez no hacen una ráfaga.
+  let cola = Promise.resolve();
+  function conPausa(texto, hacer) {
+    if (!pausa) return hacer();
+    const turno = cola.then(() => hacer(pausa(texto)));
+    cola = turno.catch(() => {});
+    return turno;
+  }
+
   // Solo a conversaciones que ya existen y no están ocultas ni eliminadas: nunca a un número cualquiera.
   async function chatExistente(chat) {
     if (typeof chat !== 'string' || !DE_WHATSAPP.test(chat)) throw errorDeEntrada('Ese chat no se puede responder');
@@ -68,7 +83,9 @@ export function crearEnvio({ almacen, evolution, borradores, nombres = async () 
 
   async function mandar(chat, original, responde, estricto) {
     const { texto, extra } = await preparar(chat, original, responde, estricto);
-    await entregar(chat, texto, () => evolution.enviarTexto(chat, texto, extra));
+    const salir = (demora) => entregar(chat, texto, () => evolution.enviarTexto(chat, texto, demora ? { ...extra, demora } : extra));
+    // Solo lo del agente (estricto): lo que el dueño escribe o aprueba en el panel sale al momento.
+    await (estricto ? conPausa(texto, salir) : salir());
   }
 
   async function entregar(chat, texto, hacer) {
@@ -107,7 +124,7 @@ export function crearEnvio({ almacen, evolution, borradores, nombres = async () 
       if (!hay.includes(nombre)) throw errorDeEntrada(`No hay un sticker con ese nombre. Disponibles: ${hay.join(', ') || 'ninguno'}`);
       const { extra } = await preparar(destino, '', responde);
       const datos = (await readFile(join(dirStickers, `${nombre}.webp`))).toString('base64');
-      await entregar(destino, `(sticker: ${nombre})`, () => evolution.enviarSticker(destino, datos, extra));
+      await conPausa('', (demora) => entregar(destino, `(sticker: ${nombre})`, () => evolution.enviarSticker(destino, datos, demora ? { ...extra, demora } : extra)));
     },
     // Borra para todos un mensaje propio. Si WhatsApp no lo acepta, se conserva.
     async borrar({ chat, id }) {

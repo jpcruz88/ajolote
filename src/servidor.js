@@ -44,7 +44,7 @@ import { crearGuardados } from './guardados.js';
 import { fichasDeReporte, seccionEnlaces } from './enlaces-reporte.js';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { crearBorradores } from './borradores.js';
-import { crearEnvio, crearRegistroEnvios } from './envio.js';
+import { crearPausa, crearEnvio, crearRegistroEnvios } from './envio.js';
 import { crearApiAgente, leerClaveAgente } from './api-agente.js';
 import { crearRelevo, crearHerdr } from './relevo.js';
 import { execFile } from 'node:child_process';
@@ -413,7 +413,7 @@ export async function arrancar(env = process.env) {
   const marcasAgente = crearMarcas({ archivo: join(dir, 'agente-chats.json') });
   const borradores = crearBorradores({ archivo: join(dir, 'borradores.json') });
   const registroEnvios = crearRegistroEnvios({ archivo: join(dir, 'agente-enviados.json') });
-  const envio = crearEnvio({ registro: registroEnvios, almacen, evolution, borradores, nombres: () => nombres(), dirStickers: join(dir, 'stickers') });
+  const envio = crearEnvio({ registro: registroEnvios, almacen, evolution, borradores, nombres: () => nombres(), dirStickers: join(dir, 'stickers'), pausa: crearPausa() });
   borradores.recuperar().catch((e) => console.error('borradores:', e.message));
   const paraTranscribir = { leer: async () => new Set([...await marcas.leer(), ...await marcasAgente.leer()]) };
   const ponerAlDia = crearTranscriptorDeMarcados({ almacen, marcas: paraTranscribir, transcribirLocal });

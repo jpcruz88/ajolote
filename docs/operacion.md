@@ -15,6 +15,10 @@ Para abrir el panel desde el celular u otro lugar, con acceso protegido por Clou
 
 `datos/agentes-chats.json` dice qué pestaña de herdr responde cada chat: `{ "<id del chat>": "<título de la pestaña>" }`. Cada minuto el servicio le escribe a esa pestaña si el último mensaje lleva 5 minutos sin nadie vigilando (`esperar`), o 30 minutos sin respuesta aunque se vigile. Un aviso por mensaje, como mucho uno cada 10 minutos por chat, y solo de las últimas 12 horas. El aviso lleva el id del chat, nunca lo que dicen los mensajes. Si la pestaña no existe, sale una notificación en la Mac. Hace falta `herdr` en `~/.local/bin` (o `HERDR_BIN`).
 
+## Pausa al enviar
+
+Lo que manda el agente sale tras 3 a 15 segundos de «escribiendo…», según su largo, y de uno en uno. Lo que el dueño envía desde el panel sale al momento. Reduce el riesgo de suspensión, no lo elimina: la conexión por Evolution no es oficial.
+
 ## Ver la conversación
 
 En el panel, **Ver conversación** abre los mensajes del chat y del periodo elegido como en WhatsApp: con hora, quién escribió, imágenes que se abren y audios con reproductor (y su transcripción si ya se generó un resumen). También hay un botón en cada reporte. No usa Gemini. Los audios de WhatsApp son `.ogg`; si hay `ffmpeg` instalado se convierten a `.m4a` para que suenen en el iPhone y en Safari.

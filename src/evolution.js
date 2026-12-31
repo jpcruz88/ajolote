@@ -54,11 +54,11 @@ export function crearClienteEvolution({ url, apiKey, instancia, fetchFn = fetch,
       if (!r.ok) throw new Error(`Evolution respondió ${r.status} en connectionState`);
       return (await r.json())?.instance?.state;
     },
-    async enviarTexto(chat, texto, { menciones = [], cita } = {}) {
-      return post('/message/sendText', { number: chat, text: texto, ...(menciones.length ? { mentioned: menciones } : {}), ...(cita ? { quoted: cita } : {}) });
+    async enviarTexto(chat, texto, { menciones = [], cita, demora } = {}) {
+      return post('/message/sendText', { number: chat, text: texto, ...(demora ? { delay: demora } : {}), ...(menciones.length ? { mentioned: menciones } : {}), ...(cita ? { quoted: cita } : {}) });
     },
-    async enviarSticker(chat, sticker, { cita } = {}) {
-      return post('/message/sendSticker', { number: chat, sticker, ...(cita ? { quoted: cita } : {}) });
+    async enviarSticker(chat, sticker, { cita, demora } = {}) {
+      return post('/message/sendSticker', { number: chat, sticker, ...(demora ? { delay: demora } : {}), ...(cita ? { quoted: cita } : {}) });
     },
     async borrarMensaje(clave) {
       const r = await fetchFn(`${url}/chat/deleteMessageForEveryone/${instancia}`, {
