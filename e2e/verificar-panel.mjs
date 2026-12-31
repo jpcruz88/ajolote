@@ -33,10 +33,12 @@ contactos.push({ jid: '120363000000000001@g.us', nombre: 'Equipo Ventas', grupo:
 
 // Cada contacto con mensajes guardados; el primero tuvo mensajes hoy y el resto, días atrás.
 const ahora = Date.now();
+// «Hace una hora» sin salir de hoy: entre las 0:00 y la 1:00 caería en ayer.
+const haceUnRatoHoy = Math.max(ahora - 3600000, new Date(ahora).setHours(0, 0, 0, 0));
 const chats = contactos.map((c, i) => ({
   chat: c.jid, esGrupo: !!c.grupo, total: 5 + ((i * 37) % 900),
   primero: new Date(ahora - (200 + i) * 86400000).toISOString(),
-  ultimo: new Date(ahora - (i === 0 ? 3600000 : (i + 1) * 3 * 3600000 * 4)).toISOString(),
+  ultimo: new Date(i === 0 ? haceUnRatoHoy : ahora - (i + 1) * 3 * 3600000 * 4).toISOString(),
 }));
 const llamadasGenerar = []; let reutilizar = false;
 const quitados = new Map();
